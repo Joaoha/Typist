@@ -45,6 +45,19 @@
     Install the tools and set up SSH for remote builds instead of building now.
 .PARAMETER PublicKey
     The Mac's SSH public key (one line) that -EnableRemote authorises.
+.PARAMETER Version
+    Stamp this version (MAJOR.MINOR.PATCH) into the build instead of the one in
+    tauri.conf.json, without editing the file. Every build distributed to
+    managed devices needs a new, higher version: MSI upgrades and Intune
+    detection compare it. MSI limits: MAJOR and MINOR <= 255, PATCH <= 65535.
+.PARAMETER Enterprise
+    Build the managed-deployment variant (src-tauri/tauri.enterprise.conf.json):
+    per-machine NSIS install, no WebView2 bootstrapper download (WebView2 is a
+    deployment prerequisite instead), no updater artifacts. Also writes
+    SHA256SUMS.txt next to the installers. See docs/enterprise/intune-windows.md.
+.PARAMETER ExtraConfig
+    Path of an additional Tauri config file merged last, e.g. the CI-generated
+    src-tauri/tauri.signing.conf.json that sets the Authenticode signCommand.
 #>
 param(
     [string]$Dir = (Join-Path $env:USERPROFILE "Typist"),
@@ -54,7 +67,10 @@ param(
     [switch]$Native,
     [switch]$NoFetch,
     [switch]$EnableRemote,
-    [string]$PublicKey = ""
+    [string]$PublicKey = "",
+    [string]$Version = "",
+    [switch]$Enterprise,
+    [string]$ExtraConfig = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -96,6 +112,12 @@ function Require($command, $hint) {
 if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") {
     Fail "This script builds on 64-bit Intel/AMD Windows (x64). This PC reports '$env:PROCESSOR_ARCHITECTURE'."
 }
+if ($Version) {
+    if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$' -or [int]$Matches[1] -gt 255 -or
+        [int]$Matches[2] -gt 255 -or [int]$Matches[3] -gt 65535) {
+        Fail "-Version must be MAJOR.MINOR.PATCH with MAJOR/MINOR <= 255 and PATCH <= 65535 (MSI limits)."
+    }
+}
 if ($EnableRemote -and $PublicKey -notmatch '^ssh-(ed25519|rsa) \S+') {
     Fail "-EnableRemote needs the Mac's public key: -PublicKey `"ssh-ed25519 AAAA...`"."
 }
@@ -115,6 +137,9 @@ if (-not $isAdmin) {
         "-Dir", "`"$Dir`"", "-Branch", $Branch, "-OutDir", "`"$OutDir`"")
     if ($SkipInstall) { $forward += "-SkipInstall" }
     if ($Native) { $forward += "-Native" }
+    if ($Version) { $forward += @("-Version", $Version) }
+    if ($Enterprise) { $forward += "-Enterprise" }
+    if ($ExtraConfig) { $forward += @("-ExtraConfig", "`"$ExtraConfig`"") }
     if ($EnableRemote) { $forward += @("-EnableRemote", "-PublicKey", "`"$PublicKey`"") }
     Start-Process powershell -Verb RunAs -ArgumentList $forward
     exit 0
@@ -276,13 +301,27 @@ Step "Installing frontend dependencies"
 Invoke-Native "bun install"
 if ($LASTEXITCODE -ne 0) { Fail "bun install failed." }
 
+# Extra Tauri config layers (merged over tauri.conf.json, files untouched).
+$configArgs = ""
+if ($Enterprise) { $configArgs += " --config src-tauri/tauri.enterprise.conf.json" }
+if ($Version) {
+    $versionConfig = Join-Path $env:TEMP "typist-version.conf.json"
+    Set-Content -Path $versionConfig -Value "{ `"version`": `"$Version`" }" -Encoding ascii
+    $configArgs += " --config `"$versionConfig`""
+}
+if ($ExtraConfig) {
+    if (-not (Test-Path $ExtraConfig)) { Fail "-ExtraConfig file not found: $ExtraConfig" }
+    $configArgs += " --config `"$ExtraConfig`""
+}
+
 Step "Building Typist (the first build takes 20-40 minutes; later builds are much faster)"
-Invoke-Native "bun run tauri build"
+Invoke-Native "bun run tauri build$configArgs"
 if ($LASTEXITCODE -ne 0) {
+    if ($Enterprise) { Fail "Build failed. The enterprise build needs the MSI; the error is just above this line." }
     # The MSI step (WiX) is the usual casualty, e.g. when Windows' optional
     # VBSCRIPT feature is turned off. The setup .exe doesn't need it.
     Write-Host "Full build failed; retrying with the setup .exe only..." -ForegroundColor Yellow
-    Invoke-Native "bun run tauri build --bundles nsis"
+    Invoke-Native "bun run tauri build --bundles nsis$configArgs"
     if ($LASTEXITCODE -ne 0) { Fail "Build failed. The error is just above this line." }
 }
 
@@ -296,6 +335,20 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 # Only this build's installers: an older version's files would look current.
 Get-ChildItem -Path $OutDir -Filter "Typist_*" -ErrorAction SilentlyContinue | Remove-Item -Force
 $installers | Copy-Item -Destination $OutDir -Force
+
+# Checksums for provenance and for the Intune package record.
+$sums = Get-ChildItem -Path $OutDir -Filter "Typist_*" -File | ForEach-Object {
+    "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower(), $_.Name
+}
+Set-Content -Path (Join-Path $OutDir "SHA256SUMS.txt") -Value $sums -Encoding ascii
+$commit = (cmd /c "git -C `"$Dir`" rev-parse HEAD 2>nul")
+Set-Content -Path (Join-Path $OutDir "BUILDINFO.txt") -Encoding ascii -Value @(
+    "commit: $commit",
+    "version: $(if ($Version) { $Version } else { 'from tauri.conf.json' })",
+    "enterprise: $([bool]$Enterprise)",
+    "native-cpu: $([bool]$Native)",
+    "signed: false (sign with Azure Trusted Signing / your code-signing certificate before distribution)"
+)
 
 Step "Done"
 $installers | ForEach-Object { Write-Host "  $OutDir\$($_.Name)" -ForegroundColor Green }

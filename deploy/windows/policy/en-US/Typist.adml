@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Typist</displayName>
+  <description>Managed settings for the Typist dictation app.</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_Typist_1_0">Typist 1.0 or later (security remediation release)</string>
+      <string id="Cat_Typist">Typist</string>
+      <string id="DisableExternalProcessing">Offline only: disable external AI processing</string>
+      <string id="DisableExternalProcessing_Explain">When enabled, Typist never sends transcripts to any HTTP post-processing provider (hosted or local/loopback), for any entry point: shortcut, command line, signal, history retry or model listing. Speech recognition stays on the device. On-device post-processing (Apple Intelligence on macOS) is unaffected unless also excluded by the allowed-providers policy. Users cannot override this from settings, the UI or command-line flags.</string>
+      <string id="AllowCustomProviderEndpoint">Allow the custom (user-entered URL) provider</string>
+      <string id="AllowCustomProviderEndpoint_Explain">When disabled, users cannot select or use the "Custom" post-processing provider, whose URL they control. When not configured or enabled, the custom provider is allowed (HTTPS, or plain HTTP to this computer only).</string>
+      <string id="AllowedPostProcessProviders">Allowed post-processing providers</string>
+      <string id="AllowedPostProcessProviders_Explain">Only the listed provider ids may be used for post-processing. Ids: openai, anthropic, openrouter, groq, cerebras, zai, bedrock_mantle, custom, apple_intelligence. An empty list allows none.</string>
+      <string id="DisableUpdateChecks">Disable the built-in update checker</string>
+      <string id="DisableUpdateChecks_Explain">When enabled, Typist does not check for or install updates itself (the updater plugin is not loaded). Use this when updates are delivered by Intune or another deployment tool.</string>
+      <string id="DisableModelDownloads">Disable speech model downloads</string>
+      <string id="DisableModelDownloads_Explain">When enabled, Typist does not download models from the internet. Models pre-staged by an administrator in %ProgramData%\Typist\models are still installed (after SHA-256 verification).</string>
+      <string id="RecordingRetention">Recording retention period</string>
+      <string id="RecordingRetention_Explain">Forces how long unsaved recordings and their transcripts are kept. Expiry runs at start-up and every hour. Users cannot change this setting while the policy applies.</string>
+      <string id="Retention_days3">3 days</string>
+      <string id="Retention_weeks2">2 weeks</string>
+      <string id="Retention_months3">3 months</string>
+      <string id="Retention_preserve_limit">Keep the most recent N entries (see Maximum history entries)</string>
+      <string id="Retention_never">Never delete (not recommended)</string>
+      <string id="MaxHistoryEntries">Maximum history entries</string>
+      <string id="MaxHistoryEntries_Explain">Upper limit for the number of unsaved history entries kept in "keep the most recent" mode. Users can choose a lower number, not a higher one.</string>
+      <string id="MaxLogLevel">Maximum log level</string>
+      <string id="MaxLogLevel_Explain">Caps how verbose Typist's log files can be, including with the --debug flag. Logs never contain transcripts, prompts, vocabulary or API keys at any level; this limits operational detail.</string>
+      <string id="Log_error">Error</string>
+      <string id="Log_warn">Warning</string>
+      <string id="Log_info">Information</string>
+      <string id="Log_debug">Debug</string>
+      <string id="Log_trace">Trace</string>
+      <string id="DisableDebugMode">Disable debug mode</string>
+      <string id="DisableDebugMode_Explain">When enabled, users cannot turn on debug mode and the --debug command-line flag has no effect.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="AllowedPostProcessProviders">
+        <multiTextBox refId="AllowedPostProcessProvidersList">Provider ids (one per line):</multiTextBox>
+      </presentation>
+      <presentation id="RecordingRetention">
+        <dropdownList refId="RecordingRetentionValue" noSort="true" defaultItem="0">Keep recordings for:</dropdownList>
+      </presentation>
+      <presentation id="MaxHistoryEntries">
+        <decimalTextBox refId="MaxHistoryEntriesValue" defaultValue="10">Maximum entries:</decimalTextBox>
+      </presentation>
+      <presentation id="MaxLogLevel">
+        <dropdownList refId="MaxLogLevelValue" noSort="true" defaultItem="2">Most verbose level:</dropdownList>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

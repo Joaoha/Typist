@@ -733,4 +733,72 @@ mod tests {
             assert!(p.disable_external_processing);
         }
     }
+
+    /// The policy templates shipped in deploy/ must only use keys and values
+    /// this module accepts, so an administrator never deploys a policy that
+    /// silently fails closed.
+    #[test]
+    fn shipped_policy_templates_are_valid() {
+        const ALL_KEYS: &[&str] = &[
+            keys::DISABLE_EXTERNAL_PROCESSING,
+            keys::ALLOWED_POST_PROCESS_PROVIDERS,
+            keys::ALLOW_CUSTOM_PROVIDER_ENDPOINT,
+            keys::DISABLE_UPDATE_CHECKS,
+            keys::DISABLE_MODEL_DOWNLOADS,
+            keys::RECORDING_RETENTION,
+            keys::MAX_HISTORY_ENTRIES,
+            keys::MAX_LOG_LEVEL,
+            keys::DISABLE_DEBUG_MODE,
+        ];
+
+        // Linux JSON example.
+        let json = include_str!("../../../deploy/linux/policy.example.json");
+        let p = parse_policy(
+            PolicySource::LinuxPolicyFile,
+            &values_from_json(json).unwrap(),
+        )
+        .expect("linux example policy must parse");
+        assert!(p.disable_external_processing);
+
+        // Windows .reg: parse the dword/string values it writes.
+        let reg = include_str!("../../../deploy/windows/policy/typist-offline-only.reg");
+        let mut values = BTreeMap::new();
+        for line in reg.lines().map(str::trim) {
+            let Some((name, value)) = line.split_once('=') else {
+                continue;
+            };
+            let name = name.trim_matches('"');
+            let value = if let Some(hex) = value.strip_prefix("dword:") {
+                PolicyValue::Int(i64::from_str_radix(hex, 16).unwrap())
+            } else {
+                PolicyValue::Str(value.trim_matches('"').to_string())
+            };
+            assert!(ALL_KEYS.contains(&name), "unknown key in .reg: {name}");
+            values.insert(name.to_string(), value);
+        }
+        let p = parse_policy(PolicySource::WindowsRegistry, &values).expect(".reg must parse");
+        assert!(p.disable_external_processing && p.disable_update_checks);
+        assert_eq!(p.recording_retention, Some(RecordingRetentionPeriod::Days3));
+
+        // ADMX: every valueName is a known key, and enum values are accepted.
+        let admx = include_str!("../../../deploy/windows/policy/Typist.admx");
+        for chunk in admx.split("valueName=\"").skip(1) {
+            let name = chunk.split('"').next().unwrap();
+            assert!(ALL_KEYS.contains(&name), "unknown key in ADMX: {name}");
+        }
+        for chunk in admx.split("<string>").skip(1) {
+            let value = chunk.split('<').next().unwrap();
+            let ok = as_retention("x", &PolicyValue::Str(value.into())).is_ok()
+                || as_log_level("x", &PolicyValue::Str(value.into())).is_ok();
+            assert!(ok, "ADMX enum value not accepted: {value}");
+        }
+
+        // macOS preference file: every key is known (values checked on macOS
+        // where the plist reader is compiled).
+        let plist = include_str!("../../../deploy/macos/com.joao.typist.plist");
+        for chunk in plist.split("<key>").skip(1) {
+            let name = chunk.split('<').next().unwrap();
+            assert!(ALL_KEYS.contains(&name), "unknown key in plist: {name}");
+        }
+    }
 }

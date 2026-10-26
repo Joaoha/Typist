@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AllowCustomProviderEndpoint</key>
+	<false/>
+	<key>DisableDebugMode</key>
+	<true/>
+	<key>DisableExternalProcessing</key>
+	<true/>
+	<key>DisableModelDownloads</key>
+	<true/>
+	<key>DisableUpdateChecks</key>
+	<true/>
+	<key>MaxLogLevel</key>
+	<string>info</string>
+	<key>RecordingRetention</key>
+	<string>days3</string>
+</dict>
+</plist>

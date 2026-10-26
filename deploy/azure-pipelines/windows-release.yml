@@ -1,0 +1,90 @@
+# Azure Pipelines TEMPLATE for the Azure DevOps copy of this repository
+# (dev.azure.com/xenonsystems/typist). It is NOT registered as a pipeline:
+# creating the pipeline, the `typist-release-signing` environment (with
+# approvals and a main-only branch check), the service connection and the
+# variable group requires an Azure DevOps administrator and is out of scope
+# for code changes. It mirrors the GitHub trust boundary (docs/security/ci.md):
+#
+#   Validate  - any branch or PR: unsigned build, no secrets, no publishing.
+#   SignedBuild - main only, gated by the environment approval: builds the
+#               trusted commit with Authenticode signing during bundling, then
+#               publishes installers + SHA256SUMS as a pipeline artifact.
+#
+# The template has not been run. Validate it on a non-production project
+# first; expect to adjust agent tooling (Bun, Vulkan SDK, LLVM) per pool.
+
+trigger: none
+pr: none
+
+parameters:
+  - name: version
+    displayName: "Version to stamp (MAJOR.MINOR.PATCH, must increase every release)"
+    type: string
+
+variables:
+  - name: CARGO_TARGET_DIR
+    value: 'C:\t'
+  - name: CMAKE_POLICY_VERSION_MINIMUM
+    value: "3.5"
+
+stages:
+  - stage: Validate
+    displayName: Unsigned build (no secrets)
+    jobs:
+      - job: build
+        pool:
+          vmImage: windows-2022
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - pwsh: |
+              if ('${{ parameters.version }}' -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version" }
+              ./scripts/build-windows.ps1 -NoFetch -Enterprise -Version '${{ parameters.version }}' -OutDir "$(Build.ArtifactStagingDirectory)/unsigned"
+            displayName: Build (unsigned)
+          - publish: $(Build.ArtifactStagingDirectory)/unsigned
+            artifact: typist-unsigned
+
+  - stage: SignedBuild
+    displayName: Signed build (main only, approval required)
+    dependsOn: Validate
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: sign
+        environment: typist-release-signing
+        pool:
+          vmImage: windows-2022
+        variables:
+          # Variable group holding AZURE_TRUSTED_SIGNING_ENDPOINT/ACCOUNT/CERT_PROFILE
+          # and the signing identity, linked to Key Vault. Created by an admin.
+          - group: typist-release-signing
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  persistCredentials: false
+                - pwsh: cargo install --locked trusted-signing-cli@0.9.0
+                  displayName: Install trusted-signing-cli
+                - pwsh: |
+                    $cmd = "trusted-signing-cli -e $env:TS_ENDPOINT -a $env:TS_ACCOUNT -c $env:TS_PROFILE -d Typist %1"
+                    @{ bundle = @{ windows = @{ signCommand = $cmd } } } | ConvertTo-Json -Depth 5 |
+                      Set-Content src-tauri/tauri.signing.conf.json
+                  displayName: Configure Authenticode signing
+                  env:
+                    TS_ENDPOINT: $(AZURE_TRUSTED_SIGNING_ENDPOINT)
+                    TS_ACCOUNT: $(AZURE_TRUSTED_SIGNING_ACCOUNT)
+                    TS_PROFILE: $(AZURE_TRUSTED_SIGNING_CERT_PROFILE)
+                # Signing credentials reach the build only inside this approved job.
+                - pwsh: |
+                    ./scripts/build-windows.ps1 -NoFetch -Enterprise -Version '${{ parameters.version }}' -ExtraConfig src-tauri/tauri.signing.conf.json -OutDir "$(Build.ArtifactStagingDirectory)/signed"
+                    Get-ChildItem "$(Build.ArtifactStagingDirectory)/signed" -Include *.msi,*.exe -Recurse | ForEach-Object {
+                      $s = Get-AuthenticodeSignature $_.FullName
+                      if ($s.Status -ne 'Valid') { throw "$($_.Name) is not signed ($($s.Status))" }
+                    }
+                  displayName: Build, sign and verify signatures
+                  env:
+                    AZURE_CLIENT_ID: $(AZURE_CLIENT_ID)
+                    AZURE_TENANT_ID: $(AZURE_TENANT_ID)
+                    AZURE_CLIENT_SECRET: $(AZURE_CLIENT_SECRET)
+                - publish: $(Build.ArtifactStagingDirectory)/signed
+                  artifact: typist-signed
