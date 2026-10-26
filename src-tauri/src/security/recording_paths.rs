@@ -111,7 +111,7 @@ mod tests {
         let dir = Path::new("/data/recordings");
         assert_eq!(
             recording_path(dir, "typist-1.wav").unwrap(),
-            PathBuf::from("/data/recordings/typist-1.wav")
+            dir.join("typist-1.wav")
         );
     }
 }

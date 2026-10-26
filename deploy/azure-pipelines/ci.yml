@@ -1,0 +1,82 @@
+# Continuous integration for the Azure DevOps copy of Typist.
+#
+# Mirrors .github/workflows/test.yml and code-quality.yml, and adds native
+# Windows and macOS test runs. Like the GitHub test workflow it swaps in the
+# mock transcription engine, so whisper.cpp / Vulkan / Metal are not built and
+# no real speech inference runs; everything else (security modules, policy
+# readers for the host OS, keyring backends at compile time, settings,
+# retention, webview config) is compiled and unit-tested natively.
+#
+# No secrets, no signing, no publishing: safe for any branch or pull request.
+
+trigger:
+  branches:
+    include: [typist-main, main]
+pr:
+  branches:
+    include: [typist-main, main]
+
+variables:
+  CARGO_TERM_COLOR: always
+
+stages:
+  - stage: Test
+    jobs:
+      - job: frontend
+        displayName: Frontend checks
+        pool:
+          vmImage: ubuntu-24.04
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - bash: |
+              set -euo pipefail
+              curl -fsSL https://bun.sh/install | bash
+              echo "##vso[task.prependpath]$HOME/.bun/bin"
+            displayName: Install Bun
+          - bash: bun install --frozen-lockfile
+            displayName: bun install
+          - bash: bunx tsc --noEmit
+            displayName: TypeScript
+          - bash: bun run lint
+            displayName: ESLint
+          - bash: bun scripts/check-workflow-security.ts
+            displayName: Workflow trust boundary
+
+      - job: rust
+        displayName: Rust tests
+        strategy:
+          matrix:
+            linux:
+              image: ubuntu-24.04
+            windows:
+              image: windows-2022
+            macos:
+              image: macos-14
+        pool:
+          vmImage: $(image)
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - bash: |
+              set -euo pipefail
+              sudo apt-get update
+              sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev libssl-dev libgtk-layer-shell-dev libxdo-dev libevdev-dev
+            displayName: Linux system packages
+            condition: eq(variables['Agent.OS'], 'Linux')
+          - bash: |
+              set -euo pipefail
+              rustup update stable
+              rustup default stable
+              rustc --version
+            displayName: Rust toolchain
+          - bash: |
+              set -euo pipefail
+              cd src-tauri
+              # Same mock swap as .github/workflows/test.yml.
+              cp src/managers/transcription_mock.rs src/managers/transcription.rs
+              sed -i.bak '/^transcribe-rs/d' Cargo.toml && rm Cargo.toml.bak
+            displayName: Use mock transcription engine
+          - bash: cargo test
+            workingDirectory: src-tauri
+            displayName: cargo test
