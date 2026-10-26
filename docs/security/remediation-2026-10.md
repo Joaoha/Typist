@@ -42,6 +42,31 @@ registry and managed-preferences reading, webview CSP, audio playback) and
 installer tests remain unverified until run on real devices or in
 platform CI.
 
+### Native CI on Azure DevOps (hosted agents)
+
+Pipelines in `xenonsystems/typist` (no secrets; signing stage not enabled):
+
+| Run  | Pipeline                                                                                              | Commit    | Result                                                                                                                                                                                                                                                                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2345 | `typist-ci` (`deploy/azure-pipelines/ci.yml`)                                                         | `5c72b0c` | Frontend (`bun install --frozen-lockfile`, `tsc --noEmit`, ESLint, workflow guard): passed. `cargo test` natively, mock transcription engine and real `vad-rs`: **Linux (ubuntu-24.04) 144 passed, Windows (windows-2022, MSVC) 142 passed, macOS (macos-14, Intel x86_64) 146 passed**, 0 failed (counts differ by platform-specific tests). |
+| 2346 | `typist-windows-release` (`deploy/azure-pipelines/windows-release.yml`, `-Enterprise -Version 1.0.1`) | `5c72b0c` | Full native Windows x64 release build (whisper.cpp + Vulkan, MSVC, about 28 minutes) and bundling: passed. **Unsigned** artifacts below.                                                                                                                                                                                                      |
+
+Unsigned enterprise artifacts from run 2346 (checksums match the build's own
+`SHA256SUMS.txt`; `BUILDINFO.txt` records commit `5c72b0c`, version 1.0.1,
+enterprise true, signed false):
+
+| File                         | Size (bytes) | SHA-256                                                            |
+| ---------------------------- | ------------ | ------------------------------------------------------------------ |
+| `Typist_1.0.1_x64_en-US.msi` | 44982272     | `0fd4319d46d6fbf69ec3b20576e2e9b9878a25520c467fb415520647f7837704` |
+| `Typist_1.0.1_x64-setup.exe` | 18172324     | `96e84f5b62aa56b3f83d3466ce5e2ee041c2d171de5ca569563800a7a002ea72` |
+
+Native CI found and fixed two more problems that the Linux-only checks could
+not: the Intel macOS agent needs the Intel ONNX Runtime archive (`5eeb782`),
+and the custom NSIS template needed rebasing on the Tauri CLI 2.12.4 template
+(`5c72b0c`). Still not done natively: installing or running the app on a
+device, the arm64 macOS build, the real macOS Swift bridge in a release
+bundle, signing, and real speech inference in tests.
+
 An independent review of the full diff reported 13 findings (one high: a
 source file hidden by `.gitignore`; one high: CI caches shared between
 untrusted and signed builds). All were fixed in `d3c8d10`, `768e400`, `0f4a138` and `88106bf`; see
@@ -210,7 +235,7 @@ patched releases; unused zod and plugin-sql removed. Remaining: zip via the
 updater (mitigated by minisign verification and the `DisableUpdateChecks`
 policy), Linux-only GTK3 notices, unmaintained-crate notices and a dev-only
 yaml. Model download HTTPS and pinned SHA-256 retained and now tested.
-Windows and macOS: cross-target type-checks pass; native builds and runtime not verified (see "Verification performed").
+Windows and macOS: native CI tests pass (run 2345) and an unsigned native Windows release build succeeds (run 2346); installed-app runtime not verified (see "Verification performed").
 
 ## Enterprise readiness
 
