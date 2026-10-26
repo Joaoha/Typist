@@ -119,8 +119,15 @@ stages:
               $alive = -not $p.HasExited
               Write-Host "Process alive after 25 s: $alive"
               if ($alive) { Stop-Process -Id $p.Id -Force }
-              $log = Join-Path $env:LOCALAPPDATA "com.joao.typist\logs\typist.log"
-              if (-not (Test-Path $log)) { throw "No app log at $log" }
+              Start-Sleep -Seconds 3
+              $roots = @((Join-Path $env:LOCALAPPDATA "com.joao.typist"), (Join-Path $env:APPDATA "com.joao.typist"))
+              foreach ($r in $roots) {
+                Write-Host "== $r"
+                if (Test-Path $r) { Get-ChildItem $r -Recurse -Depth 2 | Where-Object { -not $_.PSIsContainer -or $_.Name -in 'logs','recordings','models' } | Select-Object -First 30 | ForEach-Object { Write-Host "   $($_.FullName)" } }
+              }
+              $log = Get-ChildItem $roots -Recurse -Filter "typist*.log" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+              if (-not $log) { throw "No app log found under $($roots -join ', ')" }
+              Write-Host "App log: $log"
               Get-Content $log | Select-Object -First 40
               if (-not (Select-String -Path $log -SimpleMatch "Managed policy active" -Quiet)) { throw "Managed policy line not logged" }
               if (Select-String -Path $log -Pattern "\[DEBUG\]|\[TRACE\]" -Quiet) { throw "Debug/trace records at default level" }
