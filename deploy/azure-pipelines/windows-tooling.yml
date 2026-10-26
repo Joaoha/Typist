@@ -1,0 +1,32 @@
+# Steps template: build prerequisites for Typist on a hosted Windows agent
+# (windows-2022 already has Rust, Visual Studio Build Tools, CMake and LLVM).
+# Downloads are pinned and, where the vendor publishes a hash, verified.
+
+steps:
+  - pwsh: |
+      New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force | Out-Null
+      git config --system core.longpaths true
+    displayName: Enable long paths
+
+  - pwsh: |
+      $ErrorActionPreference = "Stop"
+      $version = "1.4.309.0"
+      # Hash published by LunarG: https://vulkan.lunarg.com/sdk/sha/1.4.309.0/windows/VulkanSDK-1.4.309.0-Installer.exe.json
+      $expected = "48b132169b64fe65cdb0f20970195335a65354e73f1ea5373032c2a8bbad4297"
+      $installer = Join-Path $env:AGENT_TEMPDIRECTORY "VulkanSDK-$version-Installer.exe"
+      Invoke-WebRequest -Uri "https://sdk.lunarg.com/sdk/download/$version/windows/VulkanSDK-$version-Installer.exe" -OutFile $installer
+      $actual = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLower()
+      if ($actual -ne $expected) { throw "Vulkan SDK hash mismatch: $actual" }
+      & $installer --root "C:\VulkanSDK\$version" --accept-licenses --default-answer --confirm-command install | Out-Host
+      if (-not (Test-Path "C:\VulkanSDK\$version\Bin\glslc.exe")) { throw "Vulkan SDK install failed" }
+      Write-Host "##vso[task.setvariable variable=VULKAN_SDK]C:\VulkanSDK\$version"
+      Write-Host "##vso[task.prependpath]C:\VulkanSDK\$version\Bin"
+    displayName: Install Vulkan SDK (hash-verified)
+
+  - pwsh: |
+      $ErrorActionPreference = "Stop"
+      npm install --global bun@1.4.4
+      $bin = Join-Path (npm prefix -g) ""
+      Write-Host "##vso[task.prependpath]$bin"
+      bun --version
+    displayName: Install Bun (pinned, from npm)
