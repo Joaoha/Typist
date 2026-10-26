@@ -113,6 +113,26 @@ stages:
             displayName: Detection after install (version and signature rules)
 
           - pwsh: |
+              # The Windows build links vulkan-1.dll (whisper's Vulkan backend).
+              # Machines without GPU drivers (VMs, VDI, basic display) have no
+              # Vulkan loader, so the exe cannot start (0xC0000135). If this
+              # build does not ship the loader yet, place the hash-verified
+              # Khronos loader next to typist.exe to show whether bundling it
+              # is sufficient (it falls back to CPU when no Vulkan driver).
+              $dir = Join-Path $env:ProgramFiles "Typist"
+              if (Test-Path "$dir\vulkan-1.dll") { Write-Host "Build ships vulkan-1.dll"; exit 0 }
+              if (Test-Path "$env:SystemRoot\System32\vulkan-1.dll") { Write-Host "System has a Vulkan loader"; exit 0 }
+              Write-Host "##vso[task.logissue type=warning]Build does not ship vulkan-1.dll; adding the Khronos loader for this test"
+              $zip = "$(Agent.TempDirectory)\vulkanrt.zip"
+              Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/1.4.309.0/windows/VulkanRT-1.4.309.0-Components.zip" -OutFile $zip
+              # Hash published by LunarG (vulkan.lunarg.com/sdk/sha/1.4.309.0/windows/VulkanRT-1.4.309.0-Components.zip.json)
+              if ((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower() -ne "7d969f4d7b44e387667d3148f61559497c22d50cbe3d50adc9e5409afbce2df1") { throw "Vulkan RT hash mismatch" }
+              Expand-Archive $zip "$(Agent.TempDirectory)\vulkanrt" -Force
+              Copy-Item "$(Agent.TempDirectory)\vulkanrt\VulkanRT-1.4.309.0-Components\x64\vulkan-1.dll" $dir
+              exit 0
+            displayName: Vulkan loader present (or added for this test)
+
+          - pwsh: |
               $exe = Join-Path $env:ProgramFiles "Typist\typist.exe"
               $out = "$(Agent.TempDirectory)\typist-stdout.txt"
               $err = "$(Agent.TempDirectory)\typist-stderr.txt"
