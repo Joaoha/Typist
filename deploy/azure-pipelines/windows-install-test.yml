@@ -1,0 +1,147 @@
+# Automated Windows install test for the Intune scripts, on a hosted
+# windows-2022 agent (fresh VM per run, destroyed afterwards).
+#
+# Uses the latest successful `typist-windows-release` artifact (unsigned, so
+# the scripts' lab-only switches are used and stated in the step names).
+# Exercises, as Intune would: requirements script, install and uninstall from
+# a 32-bit PowerShell (the Intune management extension is 32-bit), detection,
+# managed policy pick-up, a hidden app start, then deliberate data removal.
+# Not covered here (needs a person at a desktop): microphone, standard-user
+# UI, dictation into another app.
+
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: release
+      source: typist-windows-release
+      branch: typist-main
+      # Run automatically after every successful release build on typist-main.
+      trigger:
+        branches:
+          include: [typist-main]
+
+variables:
+  PS32: C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe
+  INTUNE: $(Build.SourcesDirectory)\deploy\windows\intune
+
+stages:
+  - stage: InstallTest
+    jobs:
+      - job: install
+        pool:
+          vmImage: windows-2022
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - download: release
+            artifact: typist-unsigned
+
+          - pwsh: |
+              $dir = "$(Pipeline.Workspace)\release\typist-unsigned"
+              Get-ChildItem $dir | Format-Table Name, Length
+              Get-Content "$dir\BUILDINFO.txt"
+              Push-Location $dir
+              Get-Content SHA256SUMS.txt | ForEach-Object {
+                $hash, $name = $_ -split '\s+', 2
+                $actual = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLower()
+                if ($actual -ne $hash) { throw "Checksum mismatch for $name" }
+                Write-Host "OK $name $actual"
+              }
+              Pop-Location
+              # Stage the package exactly as the .intunewin folder would be.
+              $pkg = "$(Agent.TempDirectory)\pkg"
+              New-Item -ItemType Directory -Force $pkg | Out-Null
+              Copy-Item "$dir\Typist_*_x64_en-US.msi", "$(INTUNE)\*.ps1" $pkg
+              Write-Host "##vso[task.setvariable variable=PKG]$pkg"
+            displayName: Verify artifact checksums and stage the package
+
+          - pwsh: |
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Requirements-Typist.ps1"
+              Write-Host "Requirements output: '$out'"
+              if ($out -ne "True") { throw "Requirement script returned '$out'" }
+            displayName: Requirements script (32-bit host) returns True
+
+          - pwsh: |
+              # Detection before install must report "not installed".
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1 -AllowUnsigned
+              if ($LASTEXITCODE -eq 0 -or $out) { throw "Detected before install: $out" }
+              Write-Host "Not detected before install (exit $LASTEXITCODE): OK"
+            displayName: Detection before install reports not installed
+
+          - pwsh: |
+              & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Install-Typist.ps1" -OfflineOnly -AllowUnsignedForLabPilot
+              $code = $LASTEXITCODE
+              Write-Host "Install exit code: $code"
+              Get-ChildItem "$env:ProgramData\Typist\Logs" | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 15 }
+              if ($code -ne 0 -and $code -ne 3010) { throw "Install failed with $code" }
+            displayName: Install (32-bit host, lab-only unsigned switch, offline policy)
+
+          - pwsh: |
+              $ErrorActionPreference = "Stop"
+              # Policy must land in the 64-bit view the app reads.
+              $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64').OpenSubKey('SOFTWARE\Policies\Typist')
+              if (-not $key -or $key.GetValue('DisableExternalProcessing') -ne 1) { throw "Offline policy not in the 64-bit registry view" }
+              Write-Host "Policy (64-bit view): DisableExternalProcessing=$($key.GetValue('DisableExternalProcessing')) DisableUpdateChecks=$($key.GetValue('DisableUpdateChecks'))"
+              $wow = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').OpenSubKey('SOFTWARE\Policies\Typist')
+              Write-Host "Policy present in 32-bit view as well (shared key): $([bool]$wow)"
+              $exe = Join-Path $env:ProgramFiles "Typist\typist.exe"
+              if (-not (Test-Path $exe)) { throw "typist.exe not found at $exe" }
+              Write-Host "Installed: $exe $((Get-Item $exe).VersionInfo.ProductVersion)"
+            displayName: Installed files and policy in the 64-bit registry view
+
+          - pwsh: |
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1 -AllowUnsigned
+              Write-Host "Detection output: '$out' (exit $LASTEXITCODE)"
+              if ($LASTEXITCODE -ne 0 -or -not $out) { throw "Not detected after install" }
+              $out2 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.2 -AllowUnsigned
+              if ($LASTEXITCODE -eq 0) { throw "A higher required version must not be detected" }
+              $out3 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1
+              if ($LASTEXITCODE -eq 0) { throw "Unsigned build must not pass signature-checking detection" }
+              Write-Host "Detection: version match OK, higher version rejected, unsigned rejected without lab switch"
+            displayName: Detection after install (version and signature rules)
+
+          - pwsh: |
+              $exe = Join-Path $env:ProgramFiles "Typist\typist.exe"
+              $p = Start-Process -FilePath $exe -ArgumentList "--start-hidden" -PassThru
+              Start-Sleep -Seconds 25
+              $alive = -not $p.HasExited
+              Write-Host "Process alive after 25 s: $alive"
+              if ($alive) { Stop-Process -Id $p.Id -Force }
+              $log = Join-Path $env:LOCALAPPDATA "com.joao.typist\logs\typist.log"
+              if (-not (Test-Path $log)) { throw "No app log at $log" }
+              Get-Content $log | Select-Object -First 40
+              if (-not (Select-String -Path $log -SimpleMatch "Managed policy active" -Quiet)) { throw "Managed policy line not logged" }
+              if (Select-String -Path $log -Pattern "\[DEBUG\]|\[TRACE\]" -Quiet) { throw "Debug/trace records at default level" }
+              $settings = Join-Path $env:APPDATA "com.joao.typist\settings_store.json"
+              if (Test-Path $settings) {
+                $json = Get-Content $settings -Raw
+                if ($json -match '"post_process_enabled"\s*:\s*true') { throw "External processing enabled by default" }
+                Write-Host "settings_store.json: post_process_enabled is not true"
+              }
+              if (-not $alive) { throw "App exited early" }
+            displayName: App starts hidden, reads policy, logs at Info only
+
+          - pwsh: |
+              & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Uninstall-Typist.ps1"
+              $code = $LASTEXITCODE
+              Write-Host "Uninstall exit code: $code"
+              if ($code -ne 0 -and $code -ne 3010) { throw "Uninstall failed with $code" }
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1 -AllowUnsigned
+              if ($LASTEXITCODE -eq 0) { throw "Still detected after uninstall: $out" }
+              if (Test-Path (Join-Path $env:ProgramFiles "Typist\typist.exe")) { throw "Program files left behind" }
+              if (-not (Test-Path (Join-Path $env:APPDATA "com.joao.typist"))) { throw "Uninstall must keep user data" }
+              Write-Host "Uninstalled; user data kept as designed"
+            displayName: Uninstall (32-bit host) removes the app and keeps user data
+
+          - pwsh: |
+              $dry = & powershell -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Remove-TypistUserData.ps1"
+              $dry | ForEach-Object { Write-Host "dry-run: $_" }
+              if (-not (Test-Path (Join-Path $env:APPDATA "com.joao.typist"))) { throw "Dry run deleted data" }
+              & powershell -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Remove-TypistUserData.ps1" -Delete | ForEach-Object { Write-Host "delete: $_" }
+              foreach ($d in (Join-Path $env:APPDATA "com.joao.typist"), (Join-Path $env:LOCALAPPDATA "com.joao.typist")) {
+                if (Test-Path $d) { throw "Not removed: $d" }
+              }
+              Write-Host "User data removed only with -Delete"
+            displayName: Data removal is a dry run unless -Delete

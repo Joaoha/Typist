@@ -856,6 +856,18 @@ pub fn run(cli_args: CliArgs) {
             // viewer is the sole consumer and only exists in debug mode). This also
             // honors the runtime `--debug` override applied to `settings` above.
             WEBVIEW_LOG_STREAMING.store(settings.debug_mode, Ordering::Relaxed);
+            // The policy is first read before the log plugin is running, so
+            // record its state here, where it reaches the log file.
+            if policy.is_managed() {
+                log::info!(
+                    "Managed policy active (source: {:?}, offline-only: {}, invalid: {})",
+                    policy.source,
+                    policy.disable_external_processing,
+                    policy.invalid_reason.is_some()
+                );
+            } else {
+                log::info!("No managed policy configured");
+            }
             let app_handle = app.handle().clone();
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
 
