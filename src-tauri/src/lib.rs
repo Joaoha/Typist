@@ -12,6 +12,7 @@ mod llm_client;
 mod managers;
 mod overlay;
 pub mod portable;
+mod security;
 mod settings;
 mod shortcut;
 mod signal_handle;
@@ -48,7 +49,7 @@ use crate::settings::get_settings;
 
 // Global atomic to store the file log level filter
 // We use u8 to store the log::LevelFilter as a number
-pub static FILE_LOG_LEVEL: AtomicU8 = AtomicU8::new(log::LevelFilter::Debug as u8);
+pub static FILE_LOG_LEVEL: AtomicU8 = AtomicU8::new(log::LevelFilter::Info as u8);
 
 /// When `true`, log records are also forwarded to the webview via the
 /// `log://log` event for the debug panel's live log viewer. Gated on debug
@@ -173,6 +174,31 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
 
+    // Retention runs at startup and then periodically, independent of user
+    // activity (it also retries deletions that failed earlier).
+    history_manager.start_retention_worker();
+
+    // The webview may load recordings for playback, and nothing else: the
+    // static asset/fs scopes cover the default data directory, and the exact
+    // recordings directory is added here so portable installs work too
+    // (non-recursive, so sub-directories are not exposed).
+    let recordings_dir = history_manager.recordings_dir().to_path_buf();
+    if let Err(e) = app_handle
+        .asset_protocol_scope()
+        .allow_directory(&recordings_dir, false)
+    {
+        log::warn!("Failed to scope asset protocol to recordings: {}", e);
+    }
+    {
+        use tauri_plugin_fs::FsExt;
+        if let Err(e) = app_handle
+            .fs_scope()
+            .allow_directory(&recordings_dir, false)
+        {
+            log::warn!("Failed to scope fs plugin to recordings: {}", e);
+        }
+    }
+
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
     // after permissions are confirmed (on macOS) or after onboarding completes.
@@ -218,7 +244,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             "check_updates" => {
                 let settings = settings::get_settings(app);
-                if settings.update_checks_enabled {
+                if security::managed_policy::current()
+                    .update_checks_allowed(settings.update_checks_enabled)
+                {
                     show_main_window(app);
                     let _ = app.emit("check-for-updates", ());
                 }
@@ -306,7 +334,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 #[specta::specta]
 fn trigger_update_check(app: AppHandle) -> Result<(), String> {
     let settings = settings::get_settings(&app);
-    if !settings.update_checks_enabled {
+    if !security::managed_policy::current().update_checks_allowed(settings.update_checks_enabled) {
         return Ok(());
     }
     app.emit("check-for-updates", ())
@@ -480,6 +508,33 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     0
 }
 
+/// One-time (and retried on every start until it succeeds) move of legacy
+/// plaintext API keys from `settings_store.json` into the OS credential store.
+fn migrate_legacy_api_keys(app: &AppHandle, settings: &mut settings::AppSettings) {
+    use security::secret_store::{migrate_legacy_keys, KeyringBackend};
+    let providers = settings.post_process_providers.clone();
+    let origin_for = |id: &str| {
+        providers
+            .iter()
+            .find(|p| p.id == id)
+            .and_then(|p| url::Url::parse(p.base_url.trim()).ok())
+            .map(|u| u.origin().ascii_serialization())
+            .unwrap_or_default()
+    };
+    let mut legacy: std::collections::HashMap<String, String> = settings
+        .post_process_api_keys
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let report = migrate_legacy_keys(&KeyringBackend, &mut legacy, origin_for);
+    if report.changed() {
+        for (k, v) in legacy {
+            settings.post_process_api_keys.insert(k, v);
+        }
+        settings::write_settings(app, settings.clone());
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run(cli_args: CliArgs) {
     // Detect portable mode before anything else
@@ -520,6 +575,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_post_process_model_setting,
             shortcut::set_post_process_provider,
             shortcut::fetch_post_process_models,
+            shortcut::get_post_process_api_key_status,
+            shortcut::get_managed_policy,
             shortcut::add_post_process_prompt,
             shortcut::update_post_process_prompt,
             shortcut::delete_post_process_prompt,
@@ -689,10 +746,16 @@ pub fn run(cli_args: CliArgs) {
         }));
     }
 
+    // Managed deployments update through their own channel (e.g. Intune), so
+    // the self-updater is not even registered when policy disables it; the
+    // webview then cannot reach it.
+    if !security::managed_policy::current().disable_update_checks {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+
     builder
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_macos_permissions::init())
@@ -758,7 +821,16 @@ pub fn run(cli_args: CliArgs) {
                     .min_inner_size(680.0, 570.0)
                     .resizable(true)
                     .maximizable(false)
-                    .visible(false);
+                    .visible(false)
+                    // Only the bundled frontend may load in a window with IPC.
+                    .on_navigation(|url| {
+                        let allowed =
+                            security::webview::is_allowed_navigation(url, cfg!(debug_assertions));
+                        if !allowed {
+                            log::warn!("Blocked webview navigation to a non-app origin");
+                        }
+                        allowed
+                    });
 
             if let Some(data_dir) = portable::data_dir() {
                 win_builder = win_builder.data_directory(data_dir.join("webview"));
@@ -768,11 +840,14 @@ pub fn run(cli_args: CliArgs) {
 
             let mut settings = get_settings(&app.handle());
 
-            // CLI --debug flag overrides debug_mode and log level (runtime-only, not persisted)
-            if cli_args.debug {
-                settings.debug_mode = true;
-                settings.log_level = settings::LogLevel::Trace;
-            }
+            // Move any legacy plaintext API keys into the OS credential store.
+            migrate_legacy_api_keys(app.handle(), &mut settings);
+
+            // Precedence: managed policy > CLI flags > user settings. CLI
+            // --debug is runtime-only (not persisted) and cannot exceed policy.
+            let policy = security::managed_policy::current();
+            settings.log_level = policy.effective_log_level(settings.log_level, cli_args.debug);
+            settings.debug_mode = policy.effective_debug_mode(settings.debug_mode, cli_args.debug);
 
             let tauri_log_level: tauri_plugin_log::LogLevel = settings.log_level.into();
             let file_log_level: log::Level = tauri_log_level.into();

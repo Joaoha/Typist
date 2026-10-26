@@ -383,7 +383,12 @@
         "apiKey": {
           "title": "API-nyckel",
           "description": "API-nyckel för den valda leverantören.",
-          "placeholder": "sk-..."
+          "placeholder": "sk-...",
+          "savedPlaceholder": "Saved in the system credential store. Enter a new key to replace it.",
+          "clear": "Remove key",
+          "boundToOtherEndpoint": "The saved key belongs to a different URL and will not be sent. Enter the key again for this URL.",
+          "migrationPending": "Your existing key could not be moved into the system credential store yet, so it is not being used. Re-enter it to try again.",
+          "storageUnavailable": "The system credential store is unavailable, so API keys cannot be saved or used."
         },
         "model": {
           "title": "Modell",
@@ -416,6 +421,10 @@
         "cancel": "Avbryt",
         "selectToEdit": "Välj en prompt ovan för att visa och redigera dess detaljer.",
         "createFirst": "Klicka på 'Skapa ny prompt' ovan för att skapa din första prompt för efterbearbetning."
+      },
+      "managedPolicy": {
+        "offlineOnly": "Your administrator has disabled external AI processing on this device. Only on-device processing is available.",
+        "invalid": "Your administrator's policy could not be read, so external AI processing, model downloads and update checks are disabled."
       }
     },
     "history": {
@@ -612,7 +621,8 @@
     "noInputDeviceTitle": "Ingen mikrofon hittades",
     "noInputDevice": "Ingen ljudenhet hittades. Anslut en mikrofon eller ett headset och försök igen.",
     "pasteFailedTitle": "Det gick inte att klistra in texten",
-    "pasteFailed": "Texten kunde inte klistras in i det aktiva programmet."
+    "pasteFailed": "Texten kunde inte klistras in i det aktiva programmet.",
+    "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {
     "title": "Applikationsspråk",

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { RefreshCcw } from "lucide-react";
-import { commands } from "@/bindings";
+import { commands, type ManagedPolicy } from "@/bindings";
 
 import { Alert } from "../../ui/Alert";
 import {
@@ -85,14 +85,43 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
               <ApiKeyField
                 value={state.apiKey}
                 onBlur={state.handleApiKeyChange}
-                placeholder={t(
-                  "settings.postProcessing.api.apiKey.placeholder",
-                )}
-                disabled={state.isApiKeyUpdating}
+                placeholder={
+                  state.apiKeyStatus?.is_set
+                    ? t("settings.postProcessing.api.apiKey.savedPlaceholder")
+                    : t("settings.postProcessing.api.apiKey.placeholder")
+                }
+                disabled={
+                  state.isApiKeyUpdating ||
+                  (state.apiKeyStatus?.storage_unavailable ?? false)
+                }
                 className="min-w-[320px]"
               />
+              {(state.apiKeyStatus?.is_set ||
+                state.apiKeyStatus?.bound_to_other_endpoint) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={state.handleApiKeyClear}
+                  disabled={state.isApiKeyUpdating}
+                >
+                  {t("settings.postProcessing.api.apiKey.clear")}
+                </Button>
+              )}
             </div>
           </SettingContainer>
+          {state.apiKeyStatus?.storage_unavailable ? (
+            <Alert variant="error" contained>
+              {t("settings.postProcessing.api.apiKey.storageUnavailable")}
+            </Alert>
+          ) : state.apiKeyStatus?.migration_pending ? (
+            <Alert variant="warning" contained>
+              {t("settings.postProcessing.api.apiKey.migrationPending")}
+            </Alert>
+          ) : state.apiKeyStatus?.bound_to_other_endpoint ? (
+            <Alert variant="warning" contained>
+              {t("settings.postProcessing.api.apiKey.boundToOtherEndpoint")}
+            </Alert>
+          ) : null}
         </>
       )}
 
@@ -424,11 +453,42 @@ export const PostProcessingSettingsPrompts = React.memo(
 );
 PostProcessingSettingsPrompts.displayName = "PostProcessingSettingsPrompts";
 
+/** Explains settings locked by the administrator's managed policy. */
+const ManagedPolicyNotice: React.FC = () => {
+  const { t } = useTranslation();
+  const [policy, setPolicy] = useState<ManagedPolicy | null>(null);
+
+  useEffect(() => {
+    commands
+      .getManagedPolicy()
+      .then(setPolicy)
+      .catch((error) => console.error("Failed to read managed policy:", error));
+  }, []);
+
+  if (!policy) return null;
+  if (policy.invalid_reason) {
+    return (
+      <Alert variant="error">
+        {t("settings.postProcessing.managedPolicy.invalid")}
+      </Alert>
+    );
+  }
+  if (policy.disable_external_processing) {
+    return (
+      <Alert variant="info">
+        {t("settings.postProcessing.managedPolicy.offlineOnly")}
+      </Alert>
+    );
+  }
+  return null;
+};
+
 export const PostProcessingSettings: React.FC = () => {
   const { t } = useTranslation();
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
+      <ManagedPolicyNotice />
       <SettingsGroup title={t("settings.postProcessing.hotkey.title")}>
         <ShortcutInput
           shortcutId="transcribe_with_post_process"

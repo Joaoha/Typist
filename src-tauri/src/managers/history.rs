@@ -1,12 +1,14 @@
+use crate::security::recording_paths::{is_app_generated_recording_name, recording_path};
+use crate::settings::RecordingRetentionPeriod;
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Local, Utc};
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use rusqlite::{params, Connection, OptionalExtension};
 use rusqlite_migration::{Migrations, M};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::AppHandle;
 use tauri_specta::Event;
 
@@ -31,7 +33,54 @@ static MIGRATIONS: &[M] = &[
     M::up("ALTER TABLE transcription_history ADD COLUMN post_processed_text TEXT;"),
     M::up("ALTER TABLE transcription_history ADD COLUMN post_process_prompt TEXT;"),
     M::up("ALTER TABLE transcription_history ADD COLUMN post_process_requested BOOLEAN NOT NULL DEFAULT 0;"),
+    // Audio files whose history row is gone but whose deletion has not yet
+    // succeeded (e.g. the file was locked). Retried by the retention worker.
+    M::up(
+        "CREATE TABLE IF NOT EXISTS pending_file_deletions (
+            file_name TEXT PRIMARY KEY,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            last_attempt INTEGER NOT NULL DEFAULT 0
+        );",
+    ),
 ];
+
+/// How often the background worker re-applies retention.
+const RETENTION_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+/// Unreferenced recordings younger than this are left alone: the WAV is
+/// written before its history row, so a brand-new file may simply be mid-save.
+const ORPHAN_GRACE_SECS: i64 = 30 * 60;
+
+/// File deletion, injectable so tests can simulate locked/undeletable files.
+pub trait FileRemover: Send + Sync {
+    fn remove(&self, path: &Path) -> std::io::Result<()>;
+}
+
+pub struct FsRemover;
+
+impl FileRemover for FsRemover {
+    fn remove(&self, path: &Path) -> std::io::Result<()> {
+        fs::remove_file(path)
+    }
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct RetentionReport {
+    pub entries_removed: usize,
+    pub files_deleted: usize,
+    pub deletions_pending: usize,
+    pub orphans_deleted: usize,
+}
+
+/// Cut-off timestamp for time-based retention, or `None` for other modes.
+fn retention_cutoff(period: RecordingRetentionPeriod, now: i64) -> Option<i64> {
+    const DAY: i64 = 24 * 60 * 60;
+    match period {
+        RecordingRetentionPeriod::Days3 => Some(now - 3 * DAY),
+        RecordingRetentionPeriod::Weeks2 => Some(now - 14 * DAY),
+        RecordingRetentionPeriod::Months3 => Some(now - 90 * DAY),
+        RecordingRetentionPeriod::Never | RecordingRetentionPeriod::PreserveLimit => None,
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct PaginatedHistory {
@@ -327,124 +376,256 @@ impl HistoryManager {
         Ok(entry)
     }
 
+    /// Apply the retention policy in force (user settings, capped by managed
+    /// policy), retry pending deletions and reconcile orphaned recordings.
     pub fn cleanup_old_entries(&self) -> Result<()> {
-        let retention_period = crate::settings::get_recording_retention_period(&self.app_handle);
+        let (period, limit) = crate::settings::get_effective_retention(&self.app_handle);
+        let report = self.apply_retention(period, limit, Utc::now().timestamp(), &FsRemover)?;
+        if report != RetentionReport::default() {
+            info!(
+                "Retention: {} entries removed, {} files deleted, {} orphans deleted, {} deletions pending",
+                report.entries_removed,
+                report.files_deleted,
+                report.orphans_deleted,
+                report.deletions_pending
+            );
+        }
+        Ok(())
+    }
 
-        match retention_period {
-            crate::settings::RecordingRetentionPeriod::Never => {
-                // Don't delete anything
-                return Ok(());
-            }
-            crate::settings::RecordingRetentionPeriod::PreserveLimit => {
-                // Use the old count-based logic with history_limit
-                let limit = crate::settings::get_history_limit(&self.app_handle);
-                return self.cleanup_by_count(limit);
+    /// Run retention now and then every [`RETENTION_INTERVAL`] for the life of
+    /// the app, so expiry does not depend on the user recording or opening
+    /// settings.
+    pub fn start_retention_worker(self: &std::sync::Arc<Self>) {
+        let manager = std::sync::Arc::clone(self);
+        std::thread::Builder::new()
+            .name("history-retention".into())
+            .spawn(move || loop {
+                if let Err(e) = manager.cleanup_old_entries() {
+                    error!("Retention run failed: {}", e);
+                }
+                std::thread::sleep(RETENTION_INTERVAL);
+            })
+            .map(|_| ())
+            .unwrap_or_else(|e| error!("Failed to start retention worker: {}", e));
+    }
+
+    pub(crate) fn apply_retention(
+        &self,
+        period: RecordingRetentionPeriod,
+        limit: usize,
+        now: i64,
+        remover: &dyn FileRemover,
+    ) -> Result<RetentionReport> {
+        let mut conn = self.get_connection()?;
+        Self::apply_retention_with(&mut conn, &self.recordings_dir, period, limit, now, remover)
+    }
+
+    pub(crate) fn apply_retention_with(
+        conn: &mut Connection,
+        recordings_dir: &Path,
+        period: RecordingRetentionPeriod,
+        limit: usize,
+        now: i64,
+        remover: &dyn FileRemover,
+    ) -> Result<RetentionReport> {
+        let mut report = RetentionReport::default();
+
+        let expired = Self::select_expired(conn, period, limit, now)?;
+        report.entries_removed = expired.len();
+        Self::remove_rows_and_queue_files(conn, &expired)?;
+
+        let (deleted, pending) =
+            Self::process_pending_deletions(conn, recordings_dir, now, remover)?;
+        report.files_deleted = deleted;
+        report.deletions_pending = pending;
+
+        // With "keep forever" nothing is ever expired, so an unreferenced file
+        // can only come from a crash or a lost database; keep it in that case.
+        if period != RecordingRetentionPeriod::Never {
+            report.orphans_deleted = Self::reconcile_orphans(conn, recordings_dir, now, remover)?;
+        }
+        Ok(report)
+    }
+
+    fn select_expired(
+        conn: &Connection,
+        period: RecordingRetentionPeriod,
+        limit: usize,
+        now: i64,
+    ) -> Result<Vec<(i64, String)>> {
+        let collect = |mut stmt: rusqlite::Statement<'_>,
+                       p: &[&dyn rusqlite::ToSql]|
+         -> Result<Vec<(i64, String)>> {
+            let rows = stmt.query_map(p, |row| {
+                Ok((row.get::<_, i64>("id")?, row.get::<_, String>("file_name")?))
+            })?;
+            Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+        };
+        match period {
+            RecordingRetentionPeriod::Never => Ok(Vec::new()),
+            RecordingRetentionPeriod::PreserveLimit => {
+                let stmt = conn.prepare(
+                    "SELECT id, file_name FROM transcription_history WHERE saved = 0
+                     ORDER BY timestamp DESC, id DESC LIMIT -1 OFFSET ?1",
+                )?;
+                collect(stmt, &[&(limit as i64)])
             }
             _ => {
-                // Use time-based logic
-                return self.cleanup_by_time(retention_period);
+                let cutoff = retention_cutoff(period, now).unwrap_or(i64::MIN);
+                let stmt = conn.prepare(
+                    "SELECT id, file_name FROM transcription_history WHERE saved = 0 AND timestamp < ?1",
+                )?;
+                collect(stmt, &[&cutoff])
             }
         }
     }
 
-    fn delete_entries_and_files(&self, entries: &[(i64, String)]) -> Result<usize> {
+    /// Delete history rows and queue their audio files for deletion in one
+    /// transaction, so a file is never forgotten even if deleting it fails.
+    fn remove_rows_and_queue_files(conn: &mut Connection, entries: &[(i64, String)]) -> Result<()> {
         if entries.is_empty() {
-            return Ok(0);
+            return Ok(());
         }
-
-        let conn = self.get_connection()?;
-        let mut deleted_count = 0;
-
+        let tx = conn.transaction()?;
         for (id, file_name) in entries {
-            // Delete database entry
-            conn.execute(
+            tx.execute(
                 "DELETE FROM transcription_history WHERE id = ?1",
                 params![id],
             )?;
+            tx.execute(
+                "INSERT OR IGNORE INTO pending_file_deletions (file_name) VALUES (?1)",
+                params![file_name],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
 
-            // Delete WAV file
-            let file_path = self.recordings_dir.join(file_name);
-            if file_path.exists() {
-                if let Err(e) = fs::remove_file(&file_path) {
-                    error!("Failed to delete WAV file {}: {}", file_name, e);
-                } else {
-                    debug!("Deleted old WAV file: {}", file_name);
-                    deleted_count += 1;
+    /// Try every queued deletion. Returns (deleted, still pending).
+    fn process_pending_deletions(
+        conn: &Connection,
+        recordings_dir: &Path,
+        now: i64,
+        remover: &dyn FileRemover,
+    ) -> Result<(usize, usize)> {
+        let names: Vec<String> = {
+            let mut stmt = conn.prepare("SELECT file_name FROM pending_file_deletions")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+            rows.collect::<std::result::Result<Vec<_>, _>>()?
+        };
+        let (mut deleted, mut pending) = (0, 0);
+        for name in names {
+            // A file still referenced by a history row (e.g. re-imported) is
+            // not deleted; just drop the queue entry.
+            let referenced: bool = conn.query_row(
+                "SELECT COUNT(*) > 0 FROM transcription_history WHERE file_name = ?1",
+                params![name],
+                |row| row.get(0),
+            )?;
+            let done = if referenced {
+                true
+            } else {
+                match recording_path(recordings_dir, &name) {
+                    // Never touch a path outside the recordings directory.
+                    None => {
+                        warn!("Dropping queued deletion with an invalid file name");
+                        true
+                    }
+                    Some(path) => match remover.remove(&path) {
+                        Ok(()) => {
+                            deleted += 1;
+                            true
+                        }
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+                        Err(e) => {
+                            warn!(
+                                "Could not delete a recording yet ({}); will retry",
+                                e.kind()
+                            );
+                            false
+                        }
+                    },
+                }
+            };
+            if done {
+                conn.execute(
+                    "DELETE FROM pending_file_deletions WHERE file_name = ?1",
+                    params![name],
+                )?;
+            } else {
+                pending += 1;
+                conn.execute(
+                    "UPDATE pending_file_deletions SET attempts = attempts + 1, last_attempt = ?2 WHERE file_name = ?1",
+                    params![name, now],
+                )?;
+            }
+        }
+        Ok((deleted, pending))
+    }
+
+    /// Delete app-generated recordings that no history row references.
+    /// Only direct, regular (non-symlink) children of the recordings
+    /// directory whose names match the app's own pattern are considered.
+    fn reconcile_orphans(
+        conn: &Connection,
+        recordings_dir: &Path,
+        now: i64,
+        remover: &dyn FileRemover,
+    ) -> Result<usize> {
+        let read_dir = match fs::read_dir(recordings_dir) {
+            Ok(rd) => rd,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+            Err(e) => return Err(e.into()),
+        };
+        let mut deleted = 0;
+        for item in read_dir.flatten() {
+            let name = match item.file_name().into_string() {
+                Ok(n) => n,
+                Err(_) => continue,
+            };
+            if !is_app_generated_recording_name(&name) {
+                continue;
+            }
+            let meta = match fs::symlink_metadata(item.path()) {
+                Ok(m) => m,
+                Err(_) => continue,
+            };
+            if !meta.file_type().is_file() {
+                continue;
+            }
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs() as i64)
+                .unwrap_or(now);
+            if now - modified < ORPHAN_GRACE_SECS {
+                continue;
+            }
+            let referenced: bool = conn.query_row(
+                "SELECT COUNT(*) > 0 FROM transcription_history WHERE file_name = ?1",
+                params![name],
+                |row| row.get(0),
+            )?;
+            if referenced {
+                continue;
+            }
+            let Some(path) = recording_path(recordings_dir, &name) else {
+                continue;
+            };
+            match remover.remove(&path) {
+                Ok(()) => deleted += 1,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => {
+                    conn.execute(
+                        "INSERT OR IGNORE INTO pending_file_deletions (file_name) VALUES (?1)",
+                        params![name],
+                    )?;
                 }
             }
         }
-
-        Ok(deleted_count)
-    }
-
-    fn cleanup_by_count(&self, limit: usize) -> Result<()> {
-        let conn = self.get_connection()?;
-
-        // Get all entries that are not saved, ordered by timestamp desc
-        let mut stmt = conn.prepare(
-            "SELECT id, file_name FROM transcription_history WHERE saved = 0 ORDER BY timestamp DESC"
-        )?;
-
-        let rows = stmt.query_map([], |row| {
-            Ok((row.get::<_, i64>("id")?, row.get::<_, String>("file_name")?))
-        })?;
-
-        let mut entries: Vec<(i64, String)> = Vec::new();
-        for row in rows {
-            entries.push(row?);
-        }
-
-        if entries.len() > limit {
-            let entries_to_delete = &entries[limit..];
-            let deleted_count = self.delete_entries_and_files(entries_to_delete)?;
-
-            if deleted_count > 0 {
-                debug!("Cleaned up {} old history entries by count", deleted_count);
-            }
-        }
-
-        Ok(())
-    }
-
-    fn cleanup_by_time(
-        &self,
-        retention_period: crate::settings::RecordingRetentionPeriod,
-    ) -> Result<()> {
-        let conn = self.get_connection()?;
-
-        // Calculate cutoff timestamp (current time minus retention period)
-        let now = Utc::now().timestamp();
-        let cutoff_timestamp = match retention_period {
-            crate::settings::RecordingRetentionPeriod::Days3 => now - (3 * 24 * 60 * 60), // 3 days in seconds
-            crate::settings::RecordingRetentionPeriod::Weeks2 => now - (2 * 7 * 24 * 60 * 60), // 2 weeks in seconds
-            crate::settings::RecordingRetentionPeriod::Months3 => now - (3 * 30 * 24 * 60 * 60), // 3 months in seconds (approximate)
-            _ => unreachable!("Should not reach here"),
-        };
-
-        // Get all unsaved entries older than the cutoff timestamp
-        let mut stmt = conn.prepare(
-            "SELECT id, file_name FROM transcription_history WHERE saved = 0 AND timestamp < ?1",
-        )?;
-
-        let rows = stmt.query_map(params![cutoff_timestamp], |row| {
-            Ok((row.get::<_, i64>("id")?, row.get::<_, String>("file_name")?))
-        })?;
-
-        let mut entries_to_delete: Vec<(i64, String)> = Vec::new();
-        for row in rows {
-            entries_to_delete.push(row?);
-        }
-
-        let deleted_count = self.delete_entries_and_files(&entries_to_delete)?;
-
-        if deleted_count > 0 {
-            debug!(
-                "Cleaned up {} old history entries based on retention period",
-                deleted_count
-            );
-        }
-
-        Ok(())
+        Ok(deleted)
     }
 
     pub async fn get_history_entries(
@@ -581,8 +762,12 @@ impl HistoryManager {
         Ok(())
     }
 
-    pub fn get_audio_file_path(&self, file_name: &str) -> PathBuf {
-        self.recordings_dir.join(file_name)
+    /// Path of a recording, or an error if the name is not a plain file name
+    /// inside the recordings directory (prevents path traversal from a
+    /// tampered database row or IPC argument).
+    pub fn get_audio_file_path(&self, file_name: &str) -> Result<PathBuf> {
+        recording_path(&self.recordings_dir, file_name)
+            .ok_or_else(|| anyhow!("Invalid recording file name"))
     }
 
     pub async fn get_entry_by_id(&self, id: i64) -> Result<Option<HistoryEntry>> {
@@ -608,25 +793,19 @@ impl HistoryManager {
     }
 
     pub async fn delete_entry(&self, id: i64) -> Result<()> {
-        let conn = self.get_connection()?;
+        let mut conn = self.get_connection()?;
 
-        // Get the entry to find the file name
         if let Some(entry) = self.get_entry_by_id(id).await? {
-            // Delete the audio file first
-            let file_path = self.get_audio_file_path(&entry.file_name);
-            if file_path.exists() {
-                if let Err(e) = fs::remove_file(&file_path) {
-                    error!("Failed to delete audio file {}: {}", entry.file_name, e);
-                    // Continue with database deletion even if file deletion fails
-                }
-            }
+            // Row removal and file queueing are atomic; the file is then
+            // deleted (or retried later by the retention worker).
+            Self::remove_rows_and_queue_files(&mut conn, &[(id, entry.file_name)])?;
+            Self::process_pending_deletions(
+                &conn,
+                &self.recordings_dir,
+                Utc::now().timestamp(),
+                &FsRemover,
+            )?;
         }
-
-        // Delete from database
-        conn.execute(
-            "DELETE FROM transcription_history WHERE id = ?1",
-            params![id],
-        )?;
 
         debug!("Deleted history entry with id: {}", id);
 
@@ -733,5 +912,258 @@ mod tests {
 
         assert_eq!(entry.timestamp, 100);
         assert_eq!(entry.transcription_text, "completed");
+    }
+
+    // ---- Retention (temp directories only; never touches real user data) ----
+
+    struct Fixture {
+        _dir: tempfile::TempDir,
+        root: PathBuf,
+        recordings: PathBuf,
+        conn: Connection,
+    }
+
+    fn fixture() -> Fixture {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().to_path_buf();
+        let recordings = root.join("recordings");
+        fs::create_dir_all(&recordings).unwrap();
+        let mut conn = Connection::open(root.join("history.db")).unwrap();
+        Migrations::new(MIGRATIONS.to_vec())
+            .to_latest(&mut conn)
+            .unwrap();
+        Fixture {
+            _dir: dir,
+            root,
+            recordings,
+            conn,
+        }
+    }
+
+    const NOW: i64 = 1_800_000_000;
+    const DAY: i64 = 86_400;
+
+    fn add(f: &Fixture, name: &str, ts: i64, saved: bool, with_file: bool) {
+        f.conn
+            .execute(
+                "INSERT INTO transcription_history (file_name, timestamp, saved, title, transcription_text)
+                 VALUES (?1, ?2, ?3, 't', 'x')",
+                params![name, ts, saved],
+            )
+            .unwrap();
+        if with_file {
+            fs::write(f.recordings.join(name), b"RIFF").unwrap();
+        }
+    }
+
+    fn set_mtime(path: &Path, ts: i64) {
+        let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(ts as u64))
+            .unwrap();
+    }
+
+    fn make_old(path: &Path) {
+        set_mtime(path, NOW - DAY);
+    }
+
+    fn rows(f: &Fixture) -> Vec<String> {
+        let mut stmt = f
+            .conn
+            .prepare("SELECT file_name FROM transcription_history ORDER BY file_name")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<std::result::Result<Vec<String>, _>>()
+            .unwrap()
+    }
+
+    fn pending(f: &Fixture) -> i64 {
+        f.conn
+            .query_row("SELECT COUNT(*) FROM pending_file_deletions", [], |r| {
+                r.get(0)
+            })
+            .unwrap()
+    }
+
+    fn run(
+        f: &mut Fixture,
+        period: RecordingRetentionPeriod,
+        limit: usize,
+        remover: &dyn FileRemover,
+    ) -> RetentionReport {
+        let recordings = f.recordings.clone();
+        HistoryManager::apply_retention_with(&mut f.conn, &recordings, period, limit, NOW, remover)
+            .unwrap()
+    }
+
+    /// Fails with PermissionDenied for names containing `locked`.
+    struct LockedRemover;
+    impl FileRemover for LockedRemover {
+        fn remove(&self, path: &Path) -> std::io::Result<()> {
+            if path.to_string_lossy().contains("locked") {
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+            } else {
+                fs::remove_file(path)
+            }
+        }
+    }
+
+    #[test]
+    fn preserve_limit_keeps_newest_unsaved_and_all_saved() {
+        let mut f = fixture();
+        for i in 1..=5 {
+            add(&f, &format!("typist-{i}.wav"), NOW - i * 10, false, true);
+        }
+        add(&f, "typist-99.wav", NOW - 9_999, true, true);
+        let r = run(
+            &mut f,
+            RecordingRetentionPeriod::PreserveLimit,
+            2,
+            &FsRemover,
+        );
+        assert_eq!(r.entries_removed, 3);
+        assert_eq!(r.files_deleted, 3);
+        assert_eq!(
+            rows(&f),
+            vec!["typist-1.wav", "typist-2.wav", "typist-99.wav"]
+        );
+        assert!(!f.recordings.join("typist-5.wav").exists());
+        assert!(f.recordings.join("typist-99.wav").exists());
+
+        // Retention changed to a tighter limit: more is removed on the next run.
+        let r = run(
+            &mut f,
+            RecordingRetentionPeriod::PreserveLimit,
+            1,
+            &FsRemover,
+        );
+        assert_eq!(r.entries_removed, 1);
+        assert_eq!(rows(&f), vec!["typist-1.wav", "typist-99.wav"]);
+    }
+
+    #[test]
+    fn time_based_retention_removes_only_expired_unsaved() {
+        let mut f = fixture();
+        add(&f, "typist-1.wav", NOW - 4 * DAY, false, true);
+        add(&f, "typist-2.wav", NOW - DAY, false, true);
+        add(&f, "typist-3.wav", NOW - 30 * DAY, true, true);
+        let r = run(&mut f, RecordingRetentionPeriod::Days3, 0, &FsRemover);
+        assert_eq!(r.entries_removed, 1);
+        assert_eq!(rows(&f), vec!["typist-2.wav", "typist-3.wav"]);
+        assert!(!f.recordings.join("typist-1.wav").exists());
+    }
+
+    #[test]
+    fn failed_deletion_is_queued_and_retried() {
+        let mut f = fixture();
+        add(&f, "typist-locked-1.wav", NOW - 10 * DAY, false, true);
+        let r = run(&mut f, RecordingRetentionPeriod::Days3, 0, &LockedRemover);
+        assert_eq!(r.entries_removed, 1);
+        assert_eq!(r.deletions_pending, 1);
+        assert!(
+            rows(&f).is_empty(),
+            "row removed even though the file is locked"
+        );
+        assert!(f.recordings.join("typist-locked-1.wav").exists());
+        assert_eq!(pending(&f), 1);
+        let attempts: i64 = f
+            .conn
+            .query_row("SELECT attempts FROM pending_file_deletions", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(attempts, 1);
+
+        // Still locked: stays queued.
+        run(&mut f, RecordingRetentionPeriod::Days3, 0, &LockedRemover);
+        assert_eq!(pending(&f), 1);
+
+        // Lock released: the retry deletes it and clears the queue.
+        let r = run(&mut f, RecordingRetentionPeriod::Days3, 0, &FsRemover);
+        assert_eq!(r.files_deleted, 1);
+        assert_eq!(pending(&f), 0);
+        assert!(!f.recordings.join("typist-locked-1.wav").exists());
+    }
+
+    #[test]
+    fn missing_file_is_not_an_error() {
+        let mut f = fixture();
+        add(&f, "typist-1.wav", NOW - 10 * DAY, false, false);
+        let r = run(&mut f, RecordingRetentionPeriod::Days3, 0, &FsRemover);
+        assert_eq!(r.entries_removed, 1);
+        assert_eq!(r.files_deleted, 0);
+        assert_eq!(pending(&f), 0);
+    }
+
+    #[test]
+    fn traversal_names_never_delete_outside_recordings() {
+        let mut f = fixture();
+        let outside = f.root.join("outside.wav");
+        fs::write(&outside, b"keep").unwrap();
+        let settings = f.root.join("settings_store.json");
+        fs::write(&settings, b"{}").unwrap();
+        add(&f, "../outside.wav", NOW - 10 * DAY, false, false);
+        add(&f, "../settings_store.json", NOW - 10 * DAY, false, false);
+        add(&f, &outside.to_string_lossy(), NOW - 10 * DAY, false, false);
+        let r = run(&mut f, RecordingRetentionPeriod::Days3, 0, &FsRemover);
+        assert_eq!(r.entries_removed, 3);
+        assert_eq!(r.files_deleted, 0);
+        assert_eq!(pending(&f), 0);
+        assert!(outside.exists());
+        assert!(settings.exists());
+    }
+
+    #[test]
+    fn orphans_are_reconciled_conservatively() {
+        let mut f = fixture();
+        // Old unreferenced app recording: deleted.
+        fs::write(f.recordings.join("typist-100.wav"), b"x").unwrap();
+        make_old(&f.recordings.join("typist-100.wav"));
+        // Fresh unreferenced recording (may be mid-save): kept.
+        fs::write(f.recordings.join("typist-101.wav"), b"x").unwrap();
+        set_mtime(&f.recordings.join("typist-101.wav"), NOW - 60);
+        // Referenced recording: kept.
+        add(&f, "typist-102.wav", NOW, false, true);
+        make_old(&f.recordings.join("typist-102.wav"));
+        // Not an app-generated name: kept.
+        fs::write(f.recordings.join("interview.wav"), b"x").unwrap();
+        make_old(&f.recordings.join("interview.wav"));
+
+        // "Keep forever": orphans are left alone.
+        let r = run(&mut f, RecordingRetentionPeriod::Never, 0, &FsRemover);
+        assert_eq!(r, RetentionReport::default());
+        assert!(f.recordings.join("typist-100.wav").exists());
+
+        let r = run(
+            &mut f,
+            RecordingRetentionPeriod::PreserveLimit,
+            10,
+            &FsRemover,
+        );
+        assert_eq!(r.orphans_deleted, 1);
+        assert!(!f.recordings.join("typist-100.wav").exists());
+        assert!(f.recordings.join("typist-101.wav").exists());
+        assert!(f.recordings.join("typist-102.wav").exists());
+        assert!(f.recordings.join("interview.wav").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn orphan_symlinks_are_not_followed() {
+        let mut f = fixture();
+        let target = f.root.join("precious.wav");
+        fs::write(&target, b"keep").unwrap();
+        std::os::unix::fs::symlink(&target, f.recordings.join("typist-7.wav")).unwrap();
+        run(&mut f, RecordingRetentionPeriod::Days3, 0, &FsRemover);
+        assert!(target.exists());
+    }
+
+    #[test]
+    fn never_retention_keeps_everything() {
+        let mut f = fixture();
+        add(&f, "typist-1.wav", NOW - 400 * DAY, false, true);
+        let r = run(&mut f, RecordingRetentionPeriod::Never, 0, &FsRemover);
+        assert_eq!(r, RetentionReport::default());
+        assert_eq!(rows(&f), vec!["typist-1.wav"]);
     }
 }

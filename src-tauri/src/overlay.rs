@@ -256,7 +256,10 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
     .skip_taskbar(true)
     .transparent(true)
     .focused(false)
-    .visible(false);
+    .visible(false)
+    .on_navigation(|url| {
+        crate::security::webview::is_allowed_navigation(url, cfg!(debug_assertions))
+    });
 
     if let Some(data_dir) = crate::portable::data_dir() {
         builder = builder.data_directory(data_dir.join("webview"));

@@ -361,7 +361,12 @@
         "apiKey": {
           "title": "مفتاح API",
           "description": "مفتاح API للمزود المختار.",
-          "placeholder": "sk-..."
+          "placeholder": "sk-...",
+          "savedPlaceholder": "Saved in the system credential store. Enter a new key to replace it.",
+          "clear": "Remove key",
+          "boundToOtherEndpoint": "The saved key belongs to a different URL and will not be sent. Enter the key again for this URL.",
+          "migrationPending": "Your existing key could not be moved into the system credential store yet, so it is not being used. Re-enter it to try again.",
+          "storageUnavailable": "The system credential store is unavailable, so API keys cannot be saved or used."
         },
         "model": {
           "title": "النموذج",
@@ -394,6 +399,10 @@
         "cancel": "إلغاء",
         "selectToEdit": ".اختر مطالبة أعلاه لعرض وتعديل تفاصيلها",
         "createFirst": ".انقر على 'إنشاء مطالبة جديدة' أعلاه لإنشاء أول مطالبة معالجة لاحقة لك"
+      },
+      "managedPolicy": {
+        "offlineOnly": "Your administrator has disabled external AI processing on this device. Only on-device processing is available.",
+        "invalid": "Your administrator's policy could not be read, so external AI processing, model downloads and update checks are disabled."
       }
     },
     "history": {
@@ -612,7 +621,8 @@
     "modelLoadFailed": "فشل في تحميل النموذج: {{model}}",
     "modelLoadFailedUnknown": "نموذج غير معروف",
     "pasteFailedTitle": "فشل لصق النص",
-    "pasteFailed": "تعذر لصق النص في التطبيق النشط."
+    "pasteFailed": "تعذر لصق النص في التطبيق النشط.",
+    "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {
     "title": "لغة التطبيق",

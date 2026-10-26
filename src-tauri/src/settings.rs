@@ -443,6 +443,9 @@ pub struct AppSettings {
     pub whisper_gpu_device: i32,
     #[serde(default)]
     pub extra_recording_buffer_ms: u64,
+    /// Bumped by one-time default migrations (see `migrate_defaults`).
+    #[serde(default)]
+    pub defaults_version: u32,
 }
 
 fn default_model() -> String {
@@ -484,8 +487,11 @@ fn default_debug_mode() -> bool {
     false
 }
 
+/// Info by default: debug-level records are for troubleshooting and are only
+/// written when the user (or `--debug`) asks for them, subject to managed
+/// policy. No log level ever includes transcript, prompt or key content.
 fn default_log_level() -> LogLevel {
-    LogLevel::Debug
+    LogLevel::Info
 }
 
 fn default_word_correction_threshold() -> f64 {
@@ -725,6 +731,50 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
 
 pub const SETTINGS_STORE_PATH: &str = "settings_store.json";
 
+/// Version of the one-time default migrations applied by [`migrate_defaults`].
+pub const CURRENT_DEFAULTS_VERSION: u32 = 1;
+
+/// One-time migrations of security-relevant defaults on existing installs.
+///
+/// v1: the file log level used to default to Debug. Installs still on that old
+/// default move to Info; anything else is treated as a deliberate choice.
+fn migrate_defaults(settings: &mut AppSettings) -> bool {
+    if settings.defaults_version >= CURRENT_DEFAULTS_VERSION {
+        return false;
+    }
+    if settings.defaults_version < 1 && settings.log_level == LogLevel::Debug {
+        settings.log_level = LogLevel::Info;
+    }
+    settings.defaults_version = CURRENT_DEFAULTS_VERSION;
+    true
+}
+
+/// When the stored settings cannot be parsed they are replaced by defaults.
+/// Before that happens, carry over any legacy plaintext API keys so they are
+/// not silently lost; they are then migrated to secure storage as usual.
+fn rescue_legacy_keys(raw: &serde_json::Value, into: &mut AppSettings) {
+    if let Some(map) = raw.get("post_process_api_keys").and_then(|v| v.as_object()) {
+        for (provider_id, value) in map {
+            if let Some(key) = value.as_str().filter(|k| !k.trim().is_empty()) {
+                into.post_process_api_keys
+                    .insert(provider_id.clone(), key.to_string());
+            }
+        }
+    }
+}
+
+impl AppSettings {
+    /// Copy safe to hand to the webview: API keys are never included.
+    /// (Use the `get_post_process_api_key_status` command for set/unset state.)
+    pub fn for_frontend(&self) -> AppSettings {
+        let mut copy = self.clone();
+        for value in copy.post_process_api_keys.values_mut() {
+            value.clear();
+        }
+        copy
+    }
+}
+
 /// Adopt changed built-in shortcut defaults on existing installs.
 ///
 /// Only bindings the user never customized are moved (`current == stored
@@ -856,6 +906,7 @@ pub fn get_default_settings() -> AppSettings {
         ort_accelerator: OrtAcceleratorSetting::default(),
         whisper_gpu_device: default_whisper_gpu_device(),
         extra_recording_buffer_ms: 0,
+        defaults_version: CURRENT_DEFAULTS_VERSION,
     }
 }
 
@@ -892,7 +943,14 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         // Parse the entire settings object
         match serde_json::from_value::<AppSettings>(settings_value) {
             Ok(mut settings) => {
-                debug!("Found existing settings: {:?}", settings);
+                // Settings hold prompts, vocabulary and corrections: log
+                // their shape, never their content.
+                debug!(
+                    "Found existing settings ({} prompts, {} custom words, {} corrections)",
+                    settings.post_process_prompts.len(),
+                    settings.custom_words.len(),
+                    settings.transcription_corrections.len()
+                );
                 let default_settings = get_default_settings();
                 let mut updated = false;
 
@@ -913,9 +971,16 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
                 settings
             }
             Err(e) => {
-                warn!("Failed to parse settings: {}", e);
+                // serde errors can quote the offending value; log the category only.
+                warn!(
+                    "Failed to parse settings ({:?} error); using defaults",
+                    e.classify()
+                );
                 // Fall back to default settings if parsing fails
-                let default_settings = get_default_settings();
+                let mut default_settings = get_default_settings();
+                if let Some(raw) = store.get("settings") {
+                    rescue_legacy_keys(&raw, &mut default_settings);
+                }
                 store.set("settings", serde_json::to_value(&default_settings).unwrap());
                 default_settings
             }
@@ -928,6 +993,7 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
 
     let mut dirty = ensure_post_process_defaults(&mut settings);
     dirty |= migrate_default_bindings(&mut settings);
+    dirty |= migrate_defaults(&mut settings);
     if dirty {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
@@ -941,8 +1007,9 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
         .expect("Failed to initialize store");
 
     let mut settings = if let Some(settings_value) = store.get("settings") {
-        serde_json::from_value::<AppSettings>(settings_value).unwrap_or_else(|_| {
-            let default_settings = get_default_settings();
+        serde_json::from_value::<AppSettings>(settings_value.clone()).unwrap_or_else(|_| {
+            let mut default_settings = get_default_settings();
+            rescue_legacy_keys(&settings_value, &mut default_settings);
             store.set("settings", serde_json::to_value(&default_settings).unwrap());
             default_settings
         })
@@ -954,6 +1021,7 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
 
     let mut dirty = ensure_post_process_defaults(&mut settings);
     dirty |= migrate_default_bindings(&mut settings);
+    dirty |= migrate_defaults(&mut settings);
     if dirty {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
@@ -983,14 +1051,12 @@ pub fn get_stored_binding(app: &AppHandle, id: &str) -> ShortcutBinding {
     binding
 }
 
-pub fn get_history_limit(app: &AppHandle) -> usize {
+/// Retention actually in force: user settings, overridden or capped by
+/// managed policy.
+pub fn get_effective_retention(app: &AppHandle) -> (RecordingRetentionPeriod, usize) {
     let settings = get_settings(app);
-    settings.history_limit
-}
-
-pub fn get_recording_retention_period(app: &AppHandle) -> RecordingRetentionPeriod {
-    let settings = get_settings(app);
-    settings.recording_retention_period
+    crate::security::managed_policy::current()
+        .effective_retention(settings.recording_retention_period, settings.history_limit)
 }
 
 #[cfg(test)]
@@ -1076,6 +1142,62 @@ mod tests {
         assert!(!debug_output.contains("sk-proj-secret-key-12345"));
         assert!(!debug_output.contains("sk-ant-secret-key-67890"));
         assert!(debug_output.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn default_log_level_is_info_and_old_debug_default_migrates() {
+        let defaults = get_default_settings();
+        assert_eq!(defaults.log_level, LogLevel::Info);
+        assert!(!defaults.post_process_enabled);
+
+        let mut old = get_default_settings();
+        old.defaults_version = 0;
+        old.log_level = LogLevel::Debug;
+        assert!(migrate_defaults(&mut old));
+        assert_eq!(old.log_level, LogLevel::Info);
+        assert!(!migrate_defaults(&mut old));
+
+        // A deliberate non-default choice is kept.
+        let mut chosen = get_default_settings();
+        chosen.defaults_version = 0;
+        chosen.log_level = LogLevel::Trace;
+        migrate_defaults(&mut chosen);
+        assert_eq!(chosen.log_level, LogLevel::Trace);
+    }
+
+    #[test]
+    fn frontend_copy_never_contains_api_keys() {
+        let mut settings = get_default_settings();
+        settings
+            .post_process_api_keys
+            .insert("openai".into(), "sk-proj-frontend-leak".into());
+        let json = serde_json::to_string(&settings.for_frontend()).unwrap();
+        assert!(!json.contains("sk-proj-frontend-leak"));
+    }
+
+    #[test]
+    fn settings_debug_output_has_no_user_content() {
+        let mut settings = get_default_settings();
+        settings.custom_words = vec!["ProjectNightjar".into()];
+        // Only shape is logged at load time; the Debug impl itself is not used
+        // for logging any more, but keys must stay redacted regardless.
+        settings
+            .post_process_api_keys
+            .insert("openai".into(), "sk-should-not-print".into());
+        assert!(!format!("{:?}", settings).contains("sk-should-not-print"));
+    }
+
+    #[test]
+    fn unparseable_settings_keep_legacy_keys() {
+        let raw = serde_json::json!({
+            "bindings": "corrupt",
+            "post_process_api_keys": {"openai": "sk-legacy-rescue", "groq": ""}
+        });
+        assert!(serde_json::from_value::<AppSettings>(raw.clone()).is_err());
+        let mut defaults = get_default_settings();
+        rescue_legacy_keys(&raw, &mut defaults);
+        assert_eq!(defaults.post_process_api_keys["openai"], "sk-legacy-rescue");
+        assert_eq!(defaults.post_process_api_keys["groq"], "");
     }
 
     #[test]

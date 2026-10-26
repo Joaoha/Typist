@@ -19,6 +19,9 @@ use specta::Type;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::security::external_gate::{authorize_external_request, Purpose};
+use crate::security::secret_store::{self, KeyringBackend};
+use crate::security::url_policy::parse_provider_base_url;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 use crate::settings::APPLE_INTELLIGENCE_DEFAULT_MODEL_ID;
 use crate::settings::{
@@ -563,6 +566,9 @@ pub fn change_overlay_position_setting(app: AppHandle, position: String) -> Resu
 #[tauri::command]
 #[specta::specta]
 pub fn change_debug_mode_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    if enabled && crate::security::managed_policy::current().disable_debug_mode {
+        return Err("Debug mode is disabled by your administrator".to_string());
+    }
     let mut settings = settings::get_settings(&app);
     settings.debug_mode = enabled;
     settings::write_settings(&app, settings);
@@ -632,6 +638,9 @@ pub fn change_autostart_setting(app: AppHandle, enabled: bool) -> Result<(), Str
 #[tauri::command]
 #[specta::specta]
 pub fn change_update_checks_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    if enabled && crate::security::managed_policy::current().disable_update_checks {
+        return Err("Update checks are managed by your administrator".to_string());
+    }
     let mut settings = settings::get_settings(&app);
     settings.update_checks_enabled = enabled;
     settings::write_settings(&app, settings);
@@ -868,7 +877,32 @@ pub fn change_post_process_base_url_setting(
         ));
     }
 
-    provider.base_url = base_url;
+    if !crate::security::managed_policy::current().provider_allowed(&provider_id) {
+        return Err("The custom provider is disabled by your administrator".to_string());
+    }
+
+    // Only HTTPS (or plain HTTP to this computer) is accepted; the stored
+    // value is the canonical form.
+    let endpoint = parse_provider_base_url(&base_url).map_err(|e| e.to_string())?;
+    let old_origin = parse_provider_base_url(&provider.base_url)
+        .ok()
+        .map(|ep| ep.origin().to_string());
+    provider.base_url = endpoint.base_url();
+
+    // A key belongs to the destination it was entered for. When the origin
+    // changes, remove it so it can never be sent to the new destination (the
+    // gate also refuses a key bound to another origin, as a second barrier).
+    if old_origin.as_deref() != Some(endpoint.origin()) {
+        if let Err(e) = secret_store::delete_api_key(&KeyringBackend, &provider_id) {
+            log::warn!(
+                "Could not remove the API key after the provider URL changed ({}); it stays bound to the old URL and will not be used",
+                e
+            );
+        }
+        settings
+            .post_process_api_keys
+            .insert(provider_id.clone(), String::new());
+    }
     settings::write_settings(&app, settings);
     Ok(())
 }
@@ -897,9 +931,61 @@ pub fn change_post_process_api_key_setting(
 ) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     validate_provider_exists(&settings, &provider_id)?;
-    settings.post_process_api_keys.insert(provider_id, api_key);
-    settings::write_settings(&app, settings);
+    let api_key = api_key.trim().to_string();
+
+    if api_key.is_empty() {
+        secret_store::delete_api_key(&KeyringBackend, &provider_id).map_err(|e| e.to_string())?;
+    } else {
+        let provider = settings
+            .post_process_provider(&provider_id)
+            .ok_or_else(|| format!("Provider '{}' not found", provider_id))?;
+        let endpoint = parse_provider_base_url(&provider.base_url)
+            .map_err(|e| format!("Fix the provider URL before saving a key: {e}"))?;
+        // Fail closed: if the credential store is unavailable the key is not
+        // saved anywhere (in particular, never in the settings file).
+        secret_store::save_api_key(&KeyringBackend, &provider_id, endpoint.origin(), &api_key)
+            .map_err(|e| e.to_string())?;
+    }
+    // Any legacy plaintext copy is now obsolete.
+    if settings
+        .post_process_api_keys
+        .get(&provider_id)
+        .is_some_and(|k| !k.is_empty())
+    {
+        settings
+            .post_process_api_keys
+            .insert(provider_id, String::new());
+        settings::write_settings(&app, settings);
+    }
     Ok(())
+}
+
+/// Set/unset state of every provider's API key. Key values never leave the
+/// backend.
+#[tauri::command]
+#[specta::specta]
+pub fn get_post_process_api_key_status(app: AppHandle) -> Vec<secret_store::ApiKeyStatus> {
+    let settings = settings::get_settings(&app);
+    settings
+        .post_process_providers
+        .iter()
+        .map(|p| {
+            let endpoint = parse_provider_base_url(&p.base_url).ok();
+            let pending = settings
+                .post_process_api_keys
+                .get(&p.id)
+                .is_some_and(|k| !k.trim().is_empty());
+            secret_store::key_status(&KeyringBackend, &p.id, endpoint.as_ref(), pending)
+        })
+        .collect()
+}
+
+/// The managed (administrator) policy in force, so the UI can explain locked
+/// settings.
+#[tauri::command]
+#[specta::specta]
+pub fn get_managed_policy() -> crate::security::managed_policy::ManagedPolicy {
+    crate::security::managed_policy::current().clone()
 }
 
 #[tauri::command]
@@ -921,6 +1007,9 @@ pub fn change_post_process_model_setting(
 pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     validate_provider_exists(&settings, &provider_id)?;
+    if !crate::security::managed_policy::current().provider_allowed(&provider_id) {
+        return Err("This provider is not allowed by your administrator".to_string());
+    }
     settings.post_process_provider_id = provider_id;
     settings::write_settings(&app, settings);
     Ok(())
@@ -1029,22 +1118,20 @@ pub async fn fetch_post_process_models(
         }
     }
 
-    // Get API key
-    let api_key = settings
-        .post_process_api_keys
-        .get(&provider_id)
-        .cloned()
-        .unwrap_or_default();
+    // Model discovery sends the API key, so it passes the same gate as
+    // inference (enabled, policy, URL, origin-bound key).
+    let request = authorize_external_request(
+        &settings,
+        crate::security::managed_policy::current(),
+        provider,
+        Purpose::ModelDiscovery,
+        &KeyringBackend,
+    )
+    .map_err(|e| e.to_string())?;
 
-    // Skip fetching if no API key for providers that typically need one
-    if api_key.trim().is_empty() && provider.id != "custom" {
-        return Err(format!(
-            "API key is required for {}. Please add an API key to list available models.",
-            provider.label
-        ));
-    }
-
-    crate::llm_client::fetch_models(provider, api_key).await
+    crate::llm_client::fetch_models(&request)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

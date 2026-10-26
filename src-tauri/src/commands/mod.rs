@@ -32,7 +32,17 @@ pub fn get_app_dir_path(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 #[specta::specta]
 pub fn get_app_settings(app: AppHandle) -> Result<AppSettings, String> {
-    Ok(get_settings(&app))
+    // API keys are never sent to the webview, and settings locked by managed
+    // policy are reported with their effective values.
+    let mut settings = get_settings(&app).for_frontend();
+    let policy = crate::security::managed_policy::current();
+    settings.update_checks_enabled = policy.update_checks_allowed(settings.update_checks_enabled);
+    settings.debug_mode = policy.effective_debug_mode(settings.debug_mode, false);
+    let (period, limit) =
+        policy.effective_retention(settings.recording_retention_period, settings.history_limit);
+    settings.recording_retention_period = period;
+    settings.history_limit = limit;
+    Ok(settings)
 }
 
 #[tauri::command]
@@ -53,7 +63,10 @@ pub fn get_log_dir_path(app: AppHandle) -> Result<String, String> {
 #[specta::specta]
 #[tauri::command]
 pub fn set_log_level(app: AppHandle, level: LogLevel) -> Result<(), String> {
-    let tauri_log_level: tauri_plugin_log::LogLevel = level.into();
+    // The stored preference is the user's; the level applied is capped by
+    // managed policy.
+    let effective = crate::security::managed_policy::current().effective_log_level(level, false);
+    let tauri_log_level: tauri_plugin_log::LogLevel = effective.into();
     let log_level: log::Level = tauri_log_level.into();
     // Update the file log level atomic so the filter picks up the new level
     crate::FILE_LOG_LEVEL.store(

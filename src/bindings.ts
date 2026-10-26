@@ -232,6 +232,20 @@ async fetchPostProcessModels(providerId: string) : Promise<Result<string[], stri
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Set/unset state of every provider's API key. Key values never leave the
+ * backend.
+ */
+async getPostProcessApiKeyStatus() : Promise<ApiKeyStatus[]> {
+    return await TAURI_INVOKE("get_post_process_api_key_status");
+},
+/**
+ * The managed (administrator) policy in force, so the UI can explain locked
+ * settings.
+ */
+async getManagedPolicy() : Promise<ManagedPolicy> {
+    return await TAURI_INVOKE("get_managed_policy");
+},
 async addPostProcessPrompt(name: string, prompt: string) : Promise<Result<LLMPrompt, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("add_post_process_prompt", { name, prompt }) };
@@ -876,13 +890,34 @@ historyUpdatePayload: "history-update-payload"
 
 /** user-defined types **/
 
+export type ApiKeyStatus = { provider_id: string; 
+/**
+ * A key is stored for this provider's current endpoint.
+ */
+is_set: boolean; 
+/**
+ * A key is stored but for a different endpoint; it will not be used.
+ */
+bound_to_other_endpoint: boolean; 
+/**
+ * A legacy plaintext key is waiting to be moved into secure storage.
+ */
+migration_pending: boolean; 
+/**
+ * The credential store could not be reached.
+ */
+storage_unavailable: boolean }
 export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; 
 /**
  * Exact transcription corrections captured via the "record a correction"
  * flow: when the recognizer produces `from`, it is replaced with `to`.
  * Applied before the fuzzy `custom_words` pass.
  */
-transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; typing_tool?: TypingTool; external_script_path: string | null; custom_filler_words?: string[] | null; whisper_accelerator?: WhisperAcceleratorSetting; ort_accelerator?: OrtAcceleratorSetting; whisper_gpu_device?: number; extra_recording_buffer_ms?: number }
+transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; show_tray_icon?: boolean; paste_delay_ms?: number; typing_tool?: TypingTool; external_script_path: string | null; custom_filler_words?: string[] | null; whisper_accelerator?: WhisperAcceleratorSetting; ort_accelerator?: OrtAcceleratorSetting; whisper_gpu_device?: number; extra_recording_buffer_ms?: number; 
+/**
+ * Bumped by one-time default migrations (see `migrate_defaults`).
+ */
+defaults_version?: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { whisper: string[]; ort: string[]; gpu_devices: GpuDeviceOption[] }
@@ -904,6 +939,7 @@ reset_bindings: string[] }
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
+export type ManagedPolicy = { source: PolicySource; disable_external_processing: boolean; allowed_post_process_providers: string[] | null; allow_custom_provider_endpoint: boolean; disable_update_checks: boolean; disable_model_downloads: boolean; recording_retention: RecordingRetentionPeriod | null; max_history_entries: number | null; max_log_level: LogLevel | null; disable_debug_mode: boolean; invalid_reason: string | null }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; url: string | null; sha256: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; is_directory: boolean; engine_type: EngineType; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_15"
@@ -917,6 +953,7 @@ export type PermissionAccess = "allowed" | "denied" | "unknown"
  * produced (captured by recording the word); `to` is the intended text.
  */
 export type PhraseCorrection = { from: string; to: string }
+export type PolicySource = "none" | "windows_registry" | "macos_managed_preferences" | "linux_policy_file"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean }
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type SecretMap = Partial<{ [key in string]: string }>

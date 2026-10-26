@@ -383,7 +383,12 @@
         "apiKey": {
           "title": "APIキー",
           "description": "選択したプロバイダーのAPIキー。",
-          "placeholder": "sk-..."
+          "placeholder": "sk-...",
+          "savedPlaceholder": "Saved in the system credential store. Enter a new key to replace it.",
+          "clear": "Remove key",
+          "boundToOtherEndpoint": "The saved key belongs to a different URL and will not be sent. Enter the key again for this URL.",
+          "migrationPending": "Your existing key could not be moved into the system credential store yet, so it is not being used. Re-enter it to try again.",
+          "storageUnavailable": "The system credential store is unavailable, so API keys cannot be saved or used."
         },
         "model": {
           "title": "モデル",
@@ -416,6 +421,10 @@
         "cancel": "キャンセル",
         "selectToEdit": "上からプロンプトを選択して、詳細を表示・編集します。",
         "createFirst": "上の「新しいプロンプトを作成」をクリックして、最初の後処理プロンプトを作成してください。"
+      },
+      "managedPolicy": {
+        "offlineOnly": "Your administrator has disabled external AI processing on this device. Only on-device processing is available.",
+        "invalid": "Your administrator's policy could not be read, so external AI processing, model downloads and update checks are disabled."
       }
     },
     "history": {
@@ -612,7 +621,8 @@
     "modelLoadFailed": "モデルの読み込みに失敗しました: {{model}}",
     "modelLoadFailedUnknown": "不明なモデル",
     "pasteFailedTitle": "テキストの貼り付けに失敗しました",
-    "pasteFailed": "アクティブなアプリケーションにテキストを貼り付けられませんでした。"
+    "pasteFailed": "アクティブなアプリケーションにテキストを貼り付けられませんでした。",
+    "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {
     "title": "アプリケーション言語",

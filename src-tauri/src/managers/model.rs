@@ -1045,147 +1045,168 @@ impl ModelManager {
             disarmed: false,
         };
 
-        // Create HTTP client with range request for resuming
-        let client = reqwest::Client::new();
-        let mut request = client.get(&url);
-
-        if resume_from > 0 {
-            request = request.header("Range", format!("bytes={}-", resume_from));
-        }
-
-        let mut response = request.send().await?;
-
-        // If we tried to resume but server returned 200 (not 206 Partial Content),
-        // the server doesn't support range requests. Delete partial file and restart
-        // fresh to avoid file corruption (appending full file to partial).
-        if resume_from > 0 && response.status() == reqwest::StatusCode::OK {
-            warn!(
-                "Server doesn't support range requests for model {}, restarting download",
-                model_id
-            );
-            drop(response);
-            let _ = fs::remove_file(&partial_path);
-
-            // Reset resume_from since we're starting fresh
-            resume_from = 0;
-
-            // Restart download without range header
-            response = client.get(&url).send().await?;
-        }
-
-        // Check for success or partial content status
-        if !response.status().is_success()
-            && response.status() != reqwest::StatusCode::PARTIAL_CONTENT
-        {
+        // Administrator pre-staged copy (machine-wide, read-only for users):
+        // used instead of the network, and verified against the same pinned
+        // SHA-256 below before it is moved into place or extracted.
+        let staged = staged_model_file(&url, model_info.sha256.is_some());
+        let policy = crate::security::managed_policy::current();
+        if let Some(source) = &staged {
+            info!("Installing model {} from the pre-staged copy", model_id);
+            let source = source.clone();
+            let dest = partial_path.clone();
+            tokio::task::spawn_blocking(move || fs::copy(&source, &dest))
+                .await
+                .map_err(|e| anyhow::anyhow!("Copy task panicked: {}", e))??;
+        } else if policy.disable_model_downloads {
             return Err(anyhow::anyhow!(
-                "Failed to download model: HTTP {}",
-                response.status()
+                "Model downloads are disabled by your administrator. Ask IT to pre-stage the model {}.",
+                model_id
             ));
         }
 
-        let total_size = if resume_from > 0 {
-            // For resumed downloads, add the resume point to content length
-            resume_from + response.content_length().unwrap_or(0)
-        } else {
-            response.content_length().unwrap_or(0)
-        };
+        if staged.is_none() {
+            // Create HTTP client with range request for resuming
+            let client = reqwest::Client::new();
+            let mut request = client.get(&url);
 
-        let mut downloaded = resume_from;
-        let mut stream = response.bytes_stream();
-
-        // Open file for appending if resuming, or create new if starting fresh
-        let mut file = if resume_from > 0 {
-            std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&partial_path)?
-        } else {
-            std::fs::File::create(&partial_path)?
-        };
-
-        // Emit initial progress
-        let initial_progress = DownloadProgress {
-            model_id: model_id.to_string(),
-            downloaded,
-            total: total_size,
-            percentage: if total_size > 0 {
-                (downloaded as f64 / total_size as f64) * 100.0
-            } else {
-                0.0
-            },
-        };
-        let _ = self
-            .app_handle
-            .emit("model-download-progress", &initial_progress);
-
-        // Throttle progress events to max 10/sec (100ms intervals)
-        let mut last_emit = Instant::now();
-        let throttle_duration = Duration::from_millis(100);
-
-        // Download with progress
-        while let Some(chunk) = stream.next().await {
-            // Check if download was cancelled
-            if cancel_flag.load(Ordering::Relaxed) {
-                drop(file);
-                info!("Download cancelled for: {}", model_id);
-                // Keep partial file for resume functionality.
-                // Guard handles is_downloading + cancel_flags cleanup on drop.
-                return Ok(());
+            if resume_from > 0 {
+                request = request.header("Range", format!("bytes={}-", resume_from));
             }
 
-            let chunk = chunk?;
+            let mut response = request.send().await?;
 
-            file.write_all(&chunk)?;
-            downloaded += chunk.len() as u64;
+            // If we tried to resume but server returned 200 (not 206 Partial Content),
+            // the server doesn't support range requests. Delete partial file and restart
+            // fresh to avoid file corruption (appending full file to partial).
+            if resume_from > 0 && response.status() == reqwest::StatusCode::OK {
+                warn!(
+                    "Server doesn't support range requests for model {}, restarting download",
+                    model_id
+                );
+                drop(response);
+                let _ = fs::remove_file(&partial_path);
 
-            let percentage = if total_size > 0 {
-                (downloaded as f64 / total_size as f64) * 100.0
+                // Reset resume_from since we're starting fresh
+                resume_from = 0;
+
+                // Restart download without range header
+                response = client.get(&url).send().await?;
+            }
+
+            // Check for success or partial content status
+            if !response.status().is_success()
+                && response.status() != reqwest::StatusCode::PARTIAL_CONTENT
+            {
+                return Err(anyhow::anyhow!(
+                    "Failed to download model: HTTP {}",
+                    response.status()
+                ));
+            }
+
+            let total_size = if resume_from > 0 {
+                // For resumed downloads, add the resume point to content length
+                resume_from + response.content_length().unwrap_or(0)
             } else {
-                0.0
+                response.content_length().unwrap_or(0)
             };
 
-            // Emit progress event (throttled to avoid UI freeze)
-            if last_emit.elapsed() >= throttle_duration {
-                let progress = DownloadProgress {
-                    model_id: model_id.to_string(),
-                    downloaded,
-                    total: total_size,
-                    percentage,
-                };
-                let _ = self.app_handle.emit("model-download-progress", &progress);
-                last_emit = Instant::now();
-            }
-        }
+            let mut downloaded = resume_from;
+            let mut stream = response.bytes_stream();
 
-        // Emit final progress to ensure 100% is shown
-        let final_progress = DownloadProgress {
-            model_id: model_id.to_string(),
-            downloaded,
-            total: total_size,
-            percentage: if total_size > 0 {
-                (downloaded as f64 / total_size as f64) * 100.0
+            // Open file for appending if resuming, or create new if starting fresh
+            let mut file = if resume_from > 0 {
+                std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&partial_path)?
             } else {
-                100.0
-            },
-        };
-        let _ = self
-            .app_handle
-            .emit("model-download-progress", &final_progress);
+                std::fs::File::create(&partial_path)?
+            };
 
-        file.flush()?;
-        drop(file); // Ensure file is closed before moving
+            // Emit initial progress
+            let initial_progress = DownloadProgress {
+                model_id: model_id.to_string(),
+                downloaded,
+                total: total_size,
+                percentage: if total_size > 0 {
+                    (downloaded as f64 / total_size as f64) * 100.0
+                } else {
+                    0.0
+                },
+            };
+            let _ = self
+                .app_handle
+                .emit("model-download-progress", &initial_progress);
 
-        // Verify downloaded file size matches expected size
-        if total_size > 0 {
-            let actual_size = partial_path.metadata()?.len();
-            if actual_size != total_size {
-                // Download is incomplete/corrupted - delete partial and return error
-                let _ = fs::remove_file(&partial_path);
-                return Err(anyhow::anyhow!(
-                    "Download incomplete: expected {} bytes, got {} bytes",
-                    total_size,
-                    actual_size
-                ));
+            // Throttle progress events to max 10/sec (100ms intervals)
+            let mut last_emit = Instant::now();
+            let throttle_duration = Duration::from_millis(100);
+
+            // Download with progress
+            while let Some(chunk) = stream.next().await {
+                // Check if download was cancelled
+                if cancel_flag.load(Ordering::Relaxed) {
+                    drop(file);
+                    info!("Download cancelled for: {}", model_id);
+                    // Keep partial file for resume functionality.
+                    // Guard handles is_downloading + cancel_flags cleanup on drop.
+                    return Ok(());
+                }
+
+                let chunk = chunk?;
+
+                file.write_all(&chunk)?;
+                downloaded += chunk.len() as u64;
+
+                let percentage = if total_size > 0 {
+                    (downloaded as f64 / total_size as f64) * 100.0
+                } else {
+                    0.0
+                };
+
+                // Emit progress event (throttled to avoid UI freeze)
+                if last_emit.elapsed() >= throttle_duration {
+                    let progress = DownloadProgress {
+                        model_id: model_id.to_string(),
+                        downloaded,
+                        total: total_size,
+                        percentage,
+                    };
+                    let _ = self.app_handle.emit("model-download-progress", &progress);
+                    last_emit = Instant::now();
+                }
+            }
+
+            // Emit final progress to ensure 100% is shown
+            let final_progress = DownloadProgress {
+                model_id: model_id.to_string(),
+                downloaded,
+                total: total_size,
+                percentage: if total_size > 0 {
+                    (downloaded as f64 / total_size as f64) * 100.0
+                } else {
+                    100.0
+                },
+            };
+            let _ = self
+                .app_handle
+                .emit("model-download-progress", &final_progress);
+
+            file.flush()?;
+            drop(file); // Ensure file is closed before moving
+
+            // Verify downloaded file size matches expected size
+            if total_size > 0 {
+                let actual_size = partial_path.metadata()?.len();
+                if actual_size != total_size {
+                    // Download is incomplete/corrupted - delete partial and return error
+                    let _ = fs::remove_file(&partial_path);
+                    return Err(anyhow::anyhow!(
+                        "Download incomplete: expected {} bytes, got {} bytes",
+                        total_size,
+                        actual_size
+                    ));
+                }
             }
         }
 
@@ -1472,6 +1493,47 @@ impl ModelManager {
     }
 }
 
+/// Machine-wide directory where administrators may pre-stage model files
+/// (the same archive/file names the app would download, e.g.
+/// `ggml-small.bin` or `parakeet-v3-int8.tar.gz`). It must be writable only by
+/// administrators; every staged file is still SHA-256 verified before use.
+pub fn staged_models_dir() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("ProgramData").map(|p| PathBuf::from(p).join("Typist").join("models"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Some(PathBuf::from("/Library/Application Support/Typist/models"))
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        Some(PathBuf::from("/usr/share/typist/models"))
+    }
+}
+
+/// File name of a download URL (last path segment), if it is a plain name.
+fn download_file_name(url: &str) -> Option<String> {
+    let name = url.rsplit('/').next()?.split(['?', '#']).next()?;
+    let valid = !name.is_empty()
+        && !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    valid.then(|| name.to_string())
+}
+
+/// A pre-staged copy of the model at `url`, if one exists. Only models with a
+/// pinned hash are eligible (custom models have none).
+fn staged_model_file(url: &str, has_pinned_hash: bool) -> Option<PathBuf> {
+    if !has_pinned_hash {
+        return None;
+    }
+    let path = staged_models_dir()?.join(download_file_name(url)?);
+    let meta = fs::symlink_metadata(&path).ok()?;
+    meta.file_type().is_file().then_some(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1645,5 +1707,42 @@ mod tests {
             ModelManager::verify_sha256(&missing_path, Some("anyexpectedhash"), "missing_model");
 
         assert!(result.is_err(), "missing file must return an error");
+    }
+
+    #[test]
+    fn download_file_name_is_a_plain_name() {
+        assert_eq!(
+            download_file_name("https://blob.handy.computer/ggml-small.bin").as_deref(),
+            Some("ggml-small.bin")
+        );
+        assert_eq!(
+            download_file_name("https://blob.handy.computer/parakeet-v3-int8.tar.gz?x=1")
+                .as_deref(),
+            Some("parakeet-v3-int8.tar.gz")
+        );
+        assert_eq!(download_file_name("https://x/..").as_deref(), None);
+        assert_eq!(download_file_name("https://x/").as_deref(), None);
+        assert_eq!(download_file_name("https://x/a%2f..").as_deref(), None);
+    }
+
+    #[test]
+    fn staging_requires_a_pinned_hash() {
+        assert!(staged_model_file("https://blob.handy.computer/ggml-small.bin", false).is_none());
+    }
+
+    #[test]
+    fn built_in_models_use_https_and_pinned_hashes() {
+        // Guards the existing download protections: no plain-HTTP model URL,
+        // and every built-in download URL is paired with a pinned SHA-256.
+        let src = include_str!("model.rs");
+        let body = &src[..src.find("#[cfg(test)]").unwrap()];
+        assert!(!body.contains("\"http://"), "model URLs must be https");
+        let urls = body.matches("url: Some(").count();
+        let hashes = body.matches("sha256: Some(").count();
+        assert!(urls > 0);
+        assert_eq!(
+            urls, hashes,
+            "every built-in model URL needs a pinned SHA-256"
+        );
     }
 }

@@ -383,7 +383,12 @@
         "apiKey": {
           "title": "מפתח API",
           "description": "מפתח API עבור הספק הנבחר.",
-          "placeholder": "sk-..."
+          "placeholder": "sk-...",
+          "savedPlaceholder": "Saved in the system credential store. Enter a new key to replace it.",
+          "clear": "Remove key",
+          "boundToOtherEndpoint": "The saved key belongs to a different URL and will not be sent. Enter the key again for this URL.",
+          "migrationPending": "Your existing key could not be moved into the system credential store yet, so it is not being used. Re-enter it to try again.",
+          "storageUnavailable": "The system credential store is unavailable, so API keys cannot be saved or used."
         },
         "model": {
           "title": "מודל",
@@ -416,6 +421,10 @@
         "cancel": "ביטול",
         "selectToEdit": "בחר פרומפט למעלה כדי לצפות בפרטים שלו ולערוך אותם.",
         "createFirst": "לחץ על 'צור פרומפט חדש' למעלה כדי ליצור את פרומפט העיבוד הראשון שלך."
+      },
+      "managedPolicy": {
+        "offlineOnly": "Your administrator has disabled external AI processing on this device. Only on-device processing is available.",
+        "invalid": "Your administrator's policy could not be read, so external AI processing, model downloads and update checks are disabled."
       }
     },
     "history": {
@@ -612,7 +621,8 @@
     "modelLoadFailed": "טעינת המודל נכשלה: {{model}}",
     "modelLoadFailedUnknown": "מודל לא ידוע",
     "pasteFailedTitle": "ההדבקה נכשלה",
-    "pasteFailed": "לא ניתן היה להדביק את הטקסט ביישום הפעיל."
+    "pasteFailed": "לא ניתן היה להדביק את הטקסט ביישום הפעיל.",
+    "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {
     "title": "שפת האפליקציה",

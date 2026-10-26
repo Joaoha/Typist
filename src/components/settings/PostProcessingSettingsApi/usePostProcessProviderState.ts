@@ -1,6 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSettings } from "../../../hooks/useSettings";
-import { commands, type PostProcessProvider } from "@/bindings";
+import {
+  commands,
+  type ApiKeyStatus,
+  type PostProcessProvider,
+} from "@/bindings";
 import type { ModelOption } from "./types";
 import type { DropdownOption } from "../../ui/Dropdown";
 
@@ -15,7 +19,9 @@ type PostProcessProviderState = {
   handleBaseUrlChange: (value: string) => void;
   isBaseUrlUpdating: boolean;
   apiKey: string;
+  apiKeyStatus: ApiKeyStatus | undefined;
   handleApiKeyChange: (value: string) => void;
+  handleApiKeyClear: () => void;
   isApiKeyUpdating: boolean;
   model: string;
   handleModelChange: (value: string) => void;
@@ -60,9 +66,26 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
   const [appleIntelligenceUnavailable, setAppleIntelligenceUnavailable] =
     useState(false);
 
+  // API keys are write-only from the UI's point of view: the backend keeps
+  // them in the OS credential store and only reports whether one is set.
+  const [keyStatuses, setKeyStatuses] = useState<ApiKeyStatus[]>([]);
+  const refreshKeyStatus = useCallback(async () => {
+    try {
+      setKeyStatuses(await commands.getPostProcessApiKeyStatus());
+    } catch (error) {
+      console.error("Failed to read API key status:", error);
+    }
+  }, []);
+  useEffect(() => {
+    void refreshKeyStatus();
+  }, [refreshKeyStatus, settings?.post_process_providers]);
+
   // Use settings directly as single source of truth
   const baseUrl = selectedProvider?.base_url ?? "";
-  const apiKey = settings?.post_process_api_keys?.[selectedProviderId] ?? "";
+  const apiKey = "";
+  const apiKeyStatus = keyStatuses.find(
+    (status) => status.provider_id === selectedProviderId,
+  );
   const model = settings?.post_process_models?.[selectedProviderId] ?? "";
 
   const providerOptions = useMemo<DropdownOption[]>(() => {
@@ -98,9 +121,10 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
       // to avoid unnecessary backend errors.
       if (providerId !== APPLE_PROVIDER_ID) {
         const provider = providers.find((p) => p.id === providerId);
-        const apiKey = settings?.post_process_api_keys?.[providerId] ?? "";
         const hasBaseUrl = (provider?.base_url ?? "").trim() !== "";
-        const hasApiKey = apiKey.trim() !== "";
+        const hasApiKey =
+          keyStatuses.find((status) => status.provider_id === providerId)
+            ?.is_set ?? false;
 
         if (provider?.id === "custom" ? hasBaseUrl : hasApiKey) {
           void fetchPostProcessModels(providerId);
@@ -112,7 +136,7 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
       setPostProcessProvider,
       fetchPostProcessModels,
       providers,
-      settings,
+      keyStatuses,
     ],
   );
 
@@ -123,21 +147,31 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
       }
       const trimmed = value.trim();
       if (trimmed && trimmed !== baseUrl) {
-        void updatePostProcessBaseUrl(selectedProvider.id, trimmed);
+        // Changing the URL removes the saved key (it is bound to the old URL).
+        void updatePostProcessBaseUrl(selectedProvider.id, trimmed).then(
+          refreshKeyStatus,
+        );
       }
     },
-    [selectedProvider, baseUrl, updatePostProcessBaseUrl],
+    [selectedProvider, baseUrl, updatePostProcessBaseUrl, refreshKeyStatus],
   );
 
   const handleApiKeyChange = useCallback(
     (value: string) => {
       const trimmed = value.trim();
-      if (trimmed !== apiKey) {
-        void updatePostProcessApiKey(selectedProviderId, trimmed);
+      // An empty field means "keep the saved key"; use Remove to delete it.
+      if (trimmed) {
+        void updatePostProcessApiKey(selectedProviderId, trimmed).then(
+          refreshKeyStatus,
+        );
       }
     },
-    [apiKey, selectedProviderId, updatePostProcessApiKey],
+    [selectedProviderId, updatePostProcessApiKey, refreshKeyStatus],
   );
+
+  const handleApiKeyClear = useCallback(() => {
+    void updatePostProcessApiKey(selectedProviderId, "").then(refreshKeyStatus);
+  }, [selectedProviderId, updatePostProcessApiKey, refreshKeyStatus]);
 
   const handleModelChange = useCallback(
     (value: string) => {
@@ -220,7 +254,9 @@ export const usePostProcessProviderState = (): PostProcessProviderState => {
     handleBaseUrlChange,
     isBaseUrlUpdating,
     apiKey,
+    apiKeyStatus,
     handleApiKeyChange,
+    handleApiKeyClear,
     isApiKeyUpdating,
     model,
     handleModelChange,

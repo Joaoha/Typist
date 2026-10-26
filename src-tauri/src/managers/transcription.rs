@@ -1,4 +1,6 @@
-use crate::audio_toolkit::{apply_custom_words, apply_phrase_corrections, filter_transcription_output};
+use crate::audio_toolkit::{
+    apply_custom_words, apply_phrase_corrections, filter_transcription_output,
+};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::model::{EngineType, ModelManager};
 use crate::settings::{
@@ -779,7 +781,11 @@ impl TranscriptionManager {
         if final_result.is_empty() {
             info!("Transcription result is empty");
         } else {
-            info!("Transcription result: {}", final_result);
+            // The transcript itself is user content and is never logged.
+            info!(
+                "Transcription result: {}",
+                crate::security::redact::describe_text(&final_result)
+            );
         }
 
         self.maybe_unload_immediately("transcription");

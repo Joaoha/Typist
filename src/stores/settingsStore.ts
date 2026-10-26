@@ -9,6 +9,8 @@ import type {
   PhraseCorrection,
 } from "@/bindings";
 import { commands } from "@/bindings";
+import { toast } from "sonner";
+import i18n from "@/i18n";
 
 interface SettingsStore {
   settings: Settings | null;
@@ -449,12 +451,28 @@ export const useSettingsStore = create<SettingsStore>()(
       setUpdating(updateKey, true);
 
       try {
+        let result: { status: "ok" | "error"; error?: string } | undefined;
         if (settingType === "base_url") {
-          await commands.changePostProcessBaseUrlSetting(providerId, value);
+          result = await commands.changePostProcessBaseUrlSetting(
+            providerId,
+            value,
+          );
         } else if (settingType === "api_key") {
-          await commands.changePostProcessApiKeySetting(providerId, value);
+          result = await commands.changePostProcessApiKeySetting(
+            providerId,
+            value,
+          );
         } else if (settingType === "model") {
-          await commands.changePostProcessModelSetting(providerId, value);
+          result = await commands.changePostProcessModelSetting(
+            providerId,
+            value,
+          );
+        }
+        if (result?.status === "error") {
+          // Backend messages are content-free (no keys or URLs echoed).
+          toast.error(i18n.t("errors.settingNotSaved"), {
+            description: result.error,
+          });
         }
         await refreshSettings();
       } catch (error) {
@@ -481,6 +499,9 @@ export const useSettingsStore = create<SettingsStore>()(
         );
         if (urlResult.status === "error") {
           console.error("Failed to persist base URL:", urlResult.error);
+          toast.error(i18n.t("errors.settingNotSaved"), {
+            description: urlResult.error,
+          });
           return;
         }
 

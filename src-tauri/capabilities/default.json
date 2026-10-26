@@ -15,11 +15,10 @@
     "global-shortcut:allow-unregister",
     "global-shortcut:allow-unregister-all",
     "macos-permissions:default",
-    "fs:read-files",
-    "fs:allow-resource-read-recursive",
+    "fs:allow-read-file",
     {
       "identifier": "fs:scope",
-      "allow": [{ "path": "$APPDATA" }, { "path": "$APPDATA/**/*" }]
+      "allow": [{ "path": "$APPDATA/recordings/*" }]
     }
   ]
 }

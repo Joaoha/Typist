@@ -69,6 +69,10 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 tar = "0.4.44"
 flate2 = "1.0"
 sha2 = "0.10"
+url = "2"
+# OS credential store for provider API keys (Keychain / Credential Manager /
+# Secret Service). The default `v1` feature selects the platform store.
+keyring = "4"
 transcribe-rs = { version = "0.3.8", features = ["whisper-cpp", "onnx"] }
 handy-keys = "0.2.4"
 ferrous-opencc = "0.2.3"
@@ -99,6 +103,8 @@ windows = { version = "0.61.3", features = [
 winreg = "0.55"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Managed preferences (MDM policy) are delivered as plists.
+plist = "1"
 tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
 transcribe-rs = { version = "0.3.3", features = ["whisper-metal"] }
 

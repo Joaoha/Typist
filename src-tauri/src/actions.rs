@@ -5,6 +5,12 @@ use crate::audio_toolkit::{is_microphone_access_denied, is_no_input_device_error
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::history::HistoryManager;
 use crate::managers::transcription::TranscriptionManager;
+use crate::security::external_gate::{
+    authorize_external_request, check_processing_allowed, Purpose,
+};
+use crate::security::managed_policy::ManagedPolicy;
+use crate::security::redact::describe_text;
+use crate::security::secret_store::{KeyringBackend, SecretBackend};
 use crate::settings::{get_settings, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID};
 use crate::shortcut;
 use crate::tray::{change_tray_icon, TrayIconState};
@@ -13,7 +19,7 @@ use crate::utils::{
 };
 use crate::TranscriptionCoordinator;
 use ferrous_opencc::{config::BuiltinConfig, OpenCC};
-use log::{debug, error, warn};
+use log::{debug, error, info, warn};
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -224,7 +230,12 @@ fn is_blank_transcription(transcription: &str) -> bool {
     transcription.trim().is_empty()
 }
 
-async fn post_process_transcription(settings: &AppSettings, transcription: &str) -> Option<String> {
+pub(crate) async fn post_process_transcription(
+    settings: &AppSettings,
+    policy: &ManagedPolicy,
+    secrets: &dyn SecretBackend,
+    transcription: &str,
+) -> Option<String> {
     if is_blank_transcription(transcription) {
         debug!("Post-processing skipped because the transcription is empty");
         return None;
@@ -237,6 +248,14 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
             return None;
         }
     };
+
+    // Shared gate: post-processing enabled, managed policy, provider allowed.
+    // HTTP providers get the full external-request check (URL policy and
+    // origin-bound key) below, before anything is sent.
+    if let Err(reason) = check_processing_allowed(settings, policy, &provider.id) {
+        info!("Post-processing skipped: {}", reason);
+        return None;
+    }
 
     let model = settings
         .post_process_models
@@ -286,7 +305,11 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
     if vocabulary_instruction.is_some() {
         debug!(
             "Injecting {} custom-vocabulary term(s) into the post-processing prompt",
-            settings.custom_words.iter().filter(|w| !w.trim().is_empty()).count()
+            settings
+                .custom_words
+                .iter()
+                .filter(|w| !w.trim().is_empty())
+                .count()
         );
     }
 
@@ -294,12 +317,6 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
         "Starting LLM post-processing with provider '{}' (model: {})",
         provider.id, model
     );
-
-    let api_key = settings
-        .post_process_api_keys
-        .get(&provider.id)
-        .cloned()
-        .unwrap_or_default();
 
     // Disable reasoning for providers where post-processing rarely benefits from it.
     // - custom: top-level reasoning_effort (works for local OpenAI-compat servers)
@@ -380,6 +397,20 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
             }
         }
 
+        let request = match authorize_external_request(
+            settings,
+            policy,
+            &provider,
+            Purpose::Inference,
+            secrets,
+        ) {
+            Ok(r) => r,
+            Err(reason) => {
+                info!("Post-processing not sent: {}", reason);
+                return None;
+            }
+        };
+
         // Define JSON schema for transcription output
         let json_schema = serde_json::json!({
             "type": "object",
@@ -394,8 +425,7 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
         });
 
         match crate::llm_client::send_chat_completion_with_schema(
-            &provider,
-            api_key.clone(),
+            &request,
             &model,
             user_content,
             Some(system_prompt.clone()),
@@ -468,9 +498,25 @@ async fn post_process_transcription(settings: &AppSettings, transcription: &str)
     let processed_prompt = prompt_with_vocab.replace("${output}", transcription);
     debug!("Processed prompt length: {} chars", processed_prompt.len());
 
-    match crate::llm_client::send_chat_completion(
+    if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
+        return None;
+    }
+    let request = match authorize_external_request(
+        settings,
+        policy,
         &provider,
-        api_key,
+        Purpose::Inference,
+        secrets,
+    ) {
+        Ok(r) => r,
+        Err(reason) => {
+            info!("Post-processing not sent: {}", reason);
+            return None;
+        }
+    };
+
+    match crate::llm_client::send_chat_completion(
+        &request,
         &model,
         processed_prompt,
         reasoning_effort,
@@ -576,7 +622,10 @@ pub(crate) async fn process_transcription_output(
     }
 
     if post_process {
-        if let Some(processed_text) = post_process_transcription(&settings, &final_text).await {
+        let policy = crate::security::managed_policy::current();
+        if let Some(processed_text) =
+            post_process_transcription(&settings, policy, &KeyringBackend, &final_text).await
+        {
             post_processed_text = Some(processed_text.clone());
             final_text = processed_text;
 
@@ -788,10 +837,11 @@ impl ShortcutAction for TranscribeAction {
 
                     match transcription_result {
                         Ok(transcription) => {
+                            // Never log the transcript itself, only its size.
                             debug!(
-                                "Transcription completed in {:?}: '{}'",
+                                "Transcription completed in {:?} ({})",
                                 transcription_time.elapsed(),
-                                transcription
+                                describe_text(&transcription)
                             );
 
                             if post_process {
@@ -984,7 +1034,10 @@ mod tests {
             "Clean this transcript:\n1. Fix things"
         );
         // Templates without the label are unaffected.
-        assert_eq!(build_system_prompt("Do the thing: ${output}"), "Do the thing:");
+        assert_eq!(
+            build_system_prompt("Do the thing: ${output}"),
+            "Do the thing:"
+        );
     }
 
     #[test]
@@ -1052,10 +1105,7 @@ mod tests {
         let vocab = Some("VOCAB".to_string());
         // Vocabulary goes at the FRONT so it isn't mistaken for transcript content
         // (prompts often end with a "Transcript:" label).
-        assert_eq!(
-            with_vocabulary("BASE".to_string(), &vocab),
-            "VOCAB\n\nBASE"
-        );
+        assert_eq!(with_vocabulary("BASE".to_string(), &vocab), "VOCAB\n\nBASE");
         // Empty base prompt yields just the vocabulary block.
         assert_eq!(with_vocabulary(String::new(), &vocab), "VOCAB");
         // No vocabulary leaves the prompt untouched.
