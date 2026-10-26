@@ -42,3 +42,7 @@ blob-report/
 
 # Nix build output
 result
+
+# Fetched at build time by scripts/build-windows.ps1 (Khronos Vulkan loader)
+src-tauri/vulkan-1.dll
+src-tauri/VulkanRT-License.txt

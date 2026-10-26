@@ -309,6 +309,29 @@ if ($Version) {
     Set-Content -Path $versionConfig -Value "{ `"version`": `"$Version`" }" -Encoding ascii
     $configArgs += " --config `"$versionConfig`""
 }
+# Ship the Khronos Vulkan loader next to typist.exe. The exe links
+# vulkan-1.dll (whisper's Vulkan backend) and cannot start without it
+# (0xC0000135) on machines with no GPU driver: VMs, Azure Virtual Desktop,
+# basic display adapters. With no Vulkan driver the loader reports no devices
+# and whisper falls back to CPU. MIT/Apache-2.0; licence shipped alongside.
+$vulkanRtVersion = "1.4.309.0"
+# Hash published by LunarG: https://vulkan.lunarg.com/sdk/sha/1.4.309.0/windows/VulkanRT-1.4.309.0-Components.zip.json
+$vulkanRtSha256 = "7d969f4d7b44e387667d3148f61559497c22d50cbe3d50adc9e5409afbce2df1"
+$vulkanZip = Join-Path $env:TEMP "VulkanRT-$vulkanRtVersion-Components.zip"
+if (-not (Test-Path $vulkanZip) -or (Get-FileHash -Algorithm SHA256 $vulkanZip).Hash.ToLower() -ne $vulkanRtSha256) {
+    Step "Downloading the Vulkan runtime loader $vulkanRtVersion"
+    Invoke-WebRequest -Uri "https://sdk.lunarg.com/sdk/download/$vulkanRtVersion/windows/VulkanRT-$vulkanRtVersion-Components.zip" -OutFile $vulkanZip
+}
+if ((Get-FileHash -Algorithm SHA256 $vulkanZip).Hash.ToLower() -ne $vulkanRtSha256) { Fail "Vulkan runtime download failed its SHA-256 check." }
+$vulkanDir = Join-Path $env:TEMP "VulkanRT-$vulkanRtVersion"
+Expand-Archive -Path $vulkanZip -DestinationPath $vulkanDir -Force
+Copy-Item (Join-Path $vulkanDir "VulkanRT-$vulkanRtVersion-Components\x64\vulkan-1.dll") (Join-Path $Dir "src-tauri\vulkan-1.dll") -Force
+Copy-Item (Join-Path $vulkanDir "VulkanRT-$vulkanRtVersion-Components\VulkanRT-License.txt") (Join-Path $Dir "src-tauri\VulkanRT-License.txt") -Force
+# Resources listed by plain relative path install next to the exe on Windows.
+$runtimeConfig = Join-Path $env:TEMP "typist-windows-runtime.conf.json"
+Set-Content -Path $runtimeConfig -Encoding ascii -Value '{ "bundle": { "resources": ["resources/**/*", "vulkan-1.dll", "VulkanRT-License.txt"] } }'
+$configArgs += " --config `"$runtimeConfig`""
+
 if ($ExtraConfig) {
     if (-not (Test-Path $ExtraConfig)) { Fail "-ExtraConfig file not found: $ExtraConfig" }
     $configArgs += " --config `"$ExtraConfig`""

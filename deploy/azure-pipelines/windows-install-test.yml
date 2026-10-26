@@ -55,6 +55,12 @@ stages:
               New-Item -ItemType Directory -Force $pkg | Out-Null
               Copy-Item "$dir\Typist_*_x64_en-US.msi", "$(INTUNE)\*.ps1" $pkg
               Write-Host "##vso[task.setvariable variable=PKG]$pkg"
+              $ver = ((Get-Content "$dir\BUILDINFO.txt") -match '^version:' -replace '^version:\s*', '').Trim()
+              if ($ver -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "Unexpected version '$ver' in BUILDINFO.txt" }
+              $next = "{0}.{1}.{2}" -f $Matches[1], $Matches[2], ([int]$Matches[3] + 1)
+              Write-Host "Package version $ver (next: $next)"
+              Write-Host "##vso[task.setvariable variable=VER]$ver"
+              Write-Host "##vso[task.setvariable variable=NEXTVER]$next"
             displayName: Verify artifact checksums and stage the package
 
           - pwsh: |
@@ -67,7 +73,7 @@ stages:
 
           - pwsh: |
               # Detection before install must report "not installed".
-              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1 -AllowUnsigned
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER) -AllowUnsigned
               if ($LASTEXITCODE -eq 0 -or $out) { throw "Detected before install: $out" }
               Write-Host "Not detected before install (exit $LASTEXITCODE): OK"
               # Expected non-zero exit codes above were checked; the step itself succeeded.
@@ -100,12 +106,12 @@ stages:
             displayName: Installed files and policy in the 64-bit registry view
 
           - pwsh: |
-              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1 -AllowUnsigned
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER) -AllowUnsigned
               Write-Host "Detection output: '$out' (exit $LASTEXITCODE)"
               if ($LASTEXITCODE -ne 0 -or -not $out) { throw "Not detected after install" }
-              $out2 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.2 -AllowUnsigned
+              $out2 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(NEXTVER) -AllowUnsigned
               if ($LASTEXITCODE -eq 0) { throw "A higher required version must not be detected" }
-              $out3 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1
+              $out3 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER)
               if ($LASTEXITCODE -eq 0) { throw "Unsigned build must not pass signature-checking detection" }
               Write-Host "Detection: version match OK, higher version rejected, unsigned rejected without lab switch"
               # Expected non-zero exit codes above were checked; the step itself succeeded.
@@ -122,7 +128,8 @@ stages:
               $dir = Join-Path $env:ProgramFiles "Typist"
               if (Test-Path "$dir\vulkan-1.dll") { Write-Host "Build ships vulkan-1.dll"; exit 0 }
               if (Test-Path "$env:SystemRoot\System32\vulkan-1.dll") { Write-Host "System has a Vulkan loader"; exit 0 }
-              Write-Host "##vso[task.logissue type=warning]Build does not ship vulkan-1.dll; adding the Khronos loader for this test"
+              if ("$(resources.pipeline.release.runID)" -ne "2351" -and "$(resources.pipeline.release.runID)" -ne "2346") { throw "Build does not ship vulkan-1.dll next to typist.exe" }
+              Write-Host "##vso[task.logissue type=warning]Older build without vulkan-1.dll; adding the Khronos loader for this test"
               $zip = "$(Agent.TempDirectory)\vulkanrt.zip"
               Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/1.4.309.0/windows/VulkanRT-1.4.309.0-Components.zip" -OutFile $zip
               # Hash published by LunarG (vulkan.lunarg.com/sdk/sha/1.4.309.0/windows/VulkanRT-1.4.309.0-Components.zip.json)
@@ -184,7 +191,7 @@ stages:
               $code = $LASTEXITCODE
               Write-Host "Uninstall exit code: $code"
               if ($code -ne 0 -and $code -ne 3010) { throw "Uninstall failed with $code" }
-              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1 -AllowUnsigned
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER) -AllowUnsigned
               if ($LASTEXITCODE -eq 0) { throw "Still detected after uninstall: $out" }
               if (Test-Path (Join-Path $env:ProgramFiles "Typist\typist.exe")) { throw "Program files left behind" }
               if (-not (Test-Path (Join-Path $env:APPDATA "com.joao.typist"))) { throw "Uninstall must keep user data" }
