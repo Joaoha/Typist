@@ -8,11 +8,20 @@ Status key: **Fixed** (code changed, regression tests), **Mitigated**
 
 Tests referenced below are Rust unit tests in `src-tauri`. They were run on
 Linux x86_64 with the CI mock transcription engine (as `.github/workflows/test.yml`
-does) via a local scratch build; result: **140 passed, 0 failed**. A cross-target `cargo check --target x86_64-pc-windows-gnu --lib --tests`
+does) via a local scratch build; result: **144 passed, 0 failed**, also from a clean `git archive HEAD` checkout. A cross-target `cargo check --target x86_64-pc-windows-gnu --lib --tests`
 (mock transcription engine, zig as the C compiler) passes; it found and led to
 fixing one Tauri 2.12 incompatibility (`overlay.rs` HWND type). That is a
 type-check only: nothing was linked or run on Windows, the MSVC target and
 whisper/Vulkan build were not exercised, and macOS was not compiled.
+
+Cross-target `cargo check --lib --tests` also passes for `aarch64-apple-darwin`
+(type-check only; nothing linked, signed or run on macOS).
+
+An independent review of the full diff reported 13 findings (one high: a
+source file hidden by `.gitignore`; one high: CI caches shared between
+untrusted and signed builds). All were fixed in `d3c8d10`, `768e400`, `0f4a138` and `88106bf`; see
+the commit messages for details. The Windows type-check separately found a
+Tauri 2.12 incompatibility, fixed in `069fc0a`.
 
 ## 1. Sensitive content in logs: **Fixed**
 
