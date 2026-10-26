@@ -44,6 +44,23 @@ for (const name of fs.readdirSync(dir).filter((f) => f.endsWith(".yml"))) {
   if (name === "build.yml" && !text.includes("Refuse to sign untrusted code")) {
     problems.push("build.yml: missing the signing guard step");
   }
+  // Signed builds must never restore a cache an untrusted build could write.
+  if (name === "build.yml") {
+    if (/cache:\s*true|use-cache:\s*true/.test(text)) {
+      problems.push("build.yml: caches must be disabled for signed builds");
+    }
+    const rustCache = text.indexOf("swatinem/rust-cache");
+    const gate = text.lastIndexOf(
+      "if: ${{ !inputs.sign-binaries }}",
+      rustCache,
+    );
+    if (rustCache !== -1 && (gate === -1 || rustCache - gate > 200)) {
+      problems.push("build.yml: rust-cache must be skipped for signed builds");
+    }
+    if (text.includes("trusted-signing-cli*")) {
+      problems.push("build.yml: do not cache the signing tool");
+    }
+  }
 }
 
 if (problems.length > 0) {
