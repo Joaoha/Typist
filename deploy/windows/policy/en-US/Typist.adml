@@ -24,7 +24,7 @@
       <string id="Retention_preserve_limit">Keep the most recent N entries (see Maximum history entries)</string>
       <string id="Retention_never">Never delete (not recommended)</string>
       <string id="MaxHistoryEntries">Maximum history entries</string>
-      <string id="MaxHistoryEntries_Explain">Upper limit for the number of unsaved history entries kept in "keep the most recent" mode. Users can choose a lower number, not a higher one.</string>
+      <string id="MaxHistoryEntries_Explain">Upper limit for the number of unsaved history entries kept, in every retention mode. Starred entries are never removed. Users can choose a lower number, not a higher one.</string>
       <string id="MaxLogLevel">Maximum log level</string>
       <string id="MaxLogLevel_Explain">Caps how verbose Typist's log files can be, including with the --debug flag. Logs never contain transcripts, prompts, vocabulary or API keys at any level; this limits operational detail.</string>
       <string id="Log_error">Error</string>

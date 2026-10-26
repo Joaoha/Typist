@@ -16,6 +16,24 @@
       - Microsoft Edge WebView2 Runtime installed per machine (the enterprise
         build does not download it; deploy it first or as a dependency).
 #>
+
+# Intune runs Win32 app commands in a 32-bit process, where HKLM\SOFTWARE is
+# redirected to WOW6432Node. Typist is 64-bit (its MSI registers, and it reads
+# policy from, the 64-bit view), so re-run this script in 64-bit PowerShell.
+if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+    $ps64 = Join-Path $env:SystemRoot "Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    $forward = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $PSCommandPath)
+    foreach ($name in $PSBoundParameters.Keys) {
+        $value = $PSBoundParameters[$name]
+        if ($value -is [System.Management.Automation.SwitchParameter]) {
+            if ($value.IsPresent) { $forward += "-$name" }
+        } else {
+            $forward += @("-$name", "$value")
+        }
+    }
+    & $ps64 @forward
+    exit $LASTEXITCODE
+}
 $ErrorActionPreference = "SilentlyContinue"
 
 function Test-TypistRequirement {

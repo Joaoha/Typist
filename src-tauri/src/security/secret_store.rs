@@ -243,7 +243,7 @@ impl MigrationReport {
 pub fn migrate_legacy_keys(
     backend: &dyn SecretBackend,
     legacy: &mut std::collections::HashMap<String, String>,
-    origin_for: impl Fn(&str) -> String,
+    origin_for: impl Fn(&str) -> Option<String>,
 ) -> MigrationReport {
     let mut report = MigrationReport::default();
     let mut ids: Vec<String> = legacy
@@ -254,12 +254,25 @@ pub fn migrate_legacy_keys(
     ids.sort();
     for id in ids {
         let key = legacy.get(&id).cloned().unwrap_or_default();
-        let origin = origin_for(&id);
+        // A provider URL that no longer passes the URL policy (for example a
+        // plain-http LAN address) has no origin a key could safely be bound
+        // to: keep the plaintext copy (unused) so the key is not lost, and
+        // let the user fix the URL or re-enter the key.
+        let Some(origin) = origin_for(&id) else {
+            log::warn!(
+                "Not migrating the API key for provider '{}': its URL is not allowed; the key is kept but not used",
+                id
+            );
+            report.retained.push(id);
+            continue;
+        };
         let outcome = match read_entry(backend, &id) {
-            // A key already exists in secure storage (set through the new UI or
-            // a previous partially-completed migration). The secure copy is
-            // authoritative; the older plaintext one is simply discarded.
-            Ok(Some(existing)) if !existing.key.is_empty() => Ok(()),
+            // A secure key for the same destination already exists (set
+            // through the new UI or a previous partial migration): it is
+            // authoritative and the older plaintext copy is discarded.
+            Ok(Some(existing)) if !existing.key.is_empty() && existing.origin == origin => Ok(()),
+            // Otherwise (none, or bound to an old destination) the plaintext
+            // key, which belongs to the current URL, is stored.
             Ok(_) => save_api_key(backend, &id, &origin, &key),
             Err(e) => Err(e),
         };
@@ -419,7 +432,8 @@ mod tests {
             ("openai".to_string(), KEY.to_string()),
             ("groq".to_string(), String::new()),
         ]);
-        let report = migrate_legacy_keys(&b, &mut legacy, |_| "https://api.openai.com".into());
+        let report =
+            migrate_legacy_keys(&b, &mut legacy, |_| Some("https://api.openai.com".into()));
         assert_eq!(report.migrated, vec!["openai".to_string()]);
         assert!(report.retained.is_empty());
         assert_eq!(legacy["openai"], "");
@@ -429,7 +443,7 @@ mod tests {
             KeyLookup::Found(ApiKey(KEY.into()))
         );
         // Idempotent.
-        let again = migrate_legacy_keys(&b, &mut legacy, |_| "https://api.openai.com".into());
+        let again = migrate_legacy_keys(&b, &mut legacy, |_| Some("https://api.openai.com".into()));
         assert_eq!(again, MigrationReport::default());
     }
 
@@ -438,7 +452,8 @@ mod tests {
         let b = MemoryBackend::default();
         *b.fail_set.lock().unwrap() = true;
         let mut legacy = HashMap::from([("openai".to_string(), KEY.to_string())]);
-        let report = migrate_legacy_keys(&b, &mut legacy, |_| "https://api.openai.com".into());
+        let report =
+            migrate_legacy_keys(&b, &mut legacy, |_| Some("https://api.openai.com".into()));
         assert_eq!(report.retained, vec!["openai".to_string()]);
         assert!(!report.changed());
         assert_eq!(legacy["openai"], KEY, "key must not be lost");
@@ -446,7 +461,8 @@ mod tests {
         // A store that "accepts" the write but cannot return it is also a failure.
         *b.fail_set.lock().unwrap() = false;
         *b.corrupt_reads.lock().unwrap() = true;
-        let report = migrate_legacy_keys(&b, &mut legacy, |_| "https://api.openai.com".into());
+        let report =
+            migrate_legacy_keys(&b, &mut legacy, |_| Some("https://api.openai.com".into()));
         assert_eq!(report.retained, vec!["openai".to_string()]);
         assert_eq!(legacy["openai"], KEY);
     }
@@ -456,7 +472,8 @@ mod tests {
         let b = MemoryBackend::default();
         save_api_key(&b, "openai", "https://api.openai.com", "sk-newer").unwrap();
         let mut legacy = HashMap::from([("openai".to_string(), "sk-older".to_string())]);
-        let report = migrate_legacy_keys(&b, &mut legacy, |_| "https://api.openai.com".into());
+        let report =
+            migrate_legacy_keys(&b, &mut legacy, |_| Some("https://api.openai.com".into()));
         assert_eq!(report.migrated, vec!["openai".to_string()]);
         let ep = parse_provider_base_url("https://api.openai.com/v1").unwrap();
         assert_eq!(
@@ -469,5 +486,30 @@ mod tests {
     fn api_key_debug_is_redacted() {
         let k = ApiKey(KEY.into());
         assert!(!format!("{k:?}").contains(KEY));
+    }
+
+    #[test]
+    fn migration_keeps_keys_whose_url_is_no_longer_allowed() {
+        let b = MemoryBackend::default();
+        let mut legacy = HashMap::from([("custom".to_string(), KEY.to_string())]);
+        let report = migrate_legacy_keys(&b, &mut legacy, |_| None);
+        assert_eq!(report.retained, vec!["custom".to_string()]);
+        assert_eq!(legacy["custom"], KEY);
+        assert!(b.entries.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn migration_replaces_a_secure_key_bound_to_an_old_origin() {
+        let b = MemoryBackend::default();
+        save_api_key(&b, "custom", "http://localhost:1234", "sk-old-dest").unwrap();
+        let mut legacy = HashMap::from([("custom".to_string(), KEY.to_string())]);
+        let report =
+            migrate_legacy_keys(&b, &mut legacy, |_| Some("https://llm.example.com".into()));
+        assert_eq!(report.migrated, vec!["custom".to_string()]);
+        let ep = parse_provider_base_url("https://llm.example.com/v1").unwrap();
+        assert_eq!(
+            load_api_key(&b, "custom", &ep).unwrap(),
+            KeyLookup::Found(ApiKey(KEY.into()))
+        );
     }
 }

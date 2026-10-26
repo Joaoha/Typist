@@ -81,6 +81,14 @@ impl ProviderEndpoint {
         self.base.as_str().trim_end_matches('/').to_string()
     }
 
+    /// True for plain loopback endpoints (`localhost`, `127.0.0.0/8`, `::1`).
+    pub fn is_loopback(&self) -> bool {
+        self.base
+            .host()
+            .map(|h| is_loopback_host(&h))
+            .unwrap_or(false)
+    }
+
     /// Build the URL for a fixed API path such as `/chat/completions` or
     /// `/models`. The path must be a plain absolute path; the result is
     /// re-checked so it can never point at a different origin.
@@ -172,6 +180,7 @@ mod tests {
         let ep = parse_provider_base_url("  HTTPS://API.OpenAI.com:443/v1/  ").unwrap();
         assert_eq!(ep.origin(), "https://api.openai.com");
         assert_eq!(ep.base_url(), "https://api.openai.com/v1");
+        assert!(!ep.is_loopback());
     }
 
     #[test]
@@ -184,7 +193,7 @@ mod tests {
             "http://[::1]:11434/v1",
         ] {
             let ep = parse_provider_base_url(raw).unwrap_or_else(|e| panic!("{raw}: {e}"));
-            assert!(ep.origin().starts_with("http://"), "{raw}");
+            assert!(ep.is_loopback(), "{raw}");
         }
     }
 

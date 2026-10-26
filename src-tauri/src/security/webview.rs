@@ -142,6 +142,12 @@ mod tests {
         for p in perms {
             if let Some(s) = p.as_str() {
                 assert_ne!(s, "fs:allow-resource-read-recursive");
+                // The store plugin would give the webview raw read/write of
+                // settings_store.json, bypassing the settings commands' checks.
+                assert!(
+                    !s.starts_with("store:"),
+                    "webview must not access the store: {s}"
+                );
                 assert!(
                     !s.starts_with("fs:allow-write") && !s.starts_with("fs:write"),
                     "webview must not get fs write access: {s}"

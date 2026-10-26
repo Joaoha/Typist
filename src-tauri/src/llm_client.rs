@@ -108,7 +108,14 @@ fn build_headers(
 /// transcript to an origin other than the one the key is bound to.
 fn create_client(request: &ExternalRequest) -> Result<reqwest::Client, String> {
     let headers = build_headers(request.provider(), request.api_key())?;
-    reqwest::Client::builder()
+    let mut builder = reqwest::Client::builder();
+    // Plain-HTTP loopback traffic must stay on this machine: a configured
+    // HTTP(S)_PROXY or system proxy would otherwise receive the key and the
+    // transcript in cleartext.
+    if request.endpoint().is_loopback() {
+        builder = builder.no_proxy();
+    }
+    builder
         .default_headers(headers)
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(15))

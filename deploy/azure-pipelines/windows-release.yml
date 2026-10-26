@@ -37,10 +37,14 @@ stages:
         steps:
           - checkout: self
             persistCredentials: false
+          # The version reaches the script only through an environment
+          # variable and is validated before use (never pasted into code).
           - pwsh: |
-              if ('${{ parameters.version }}' -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version" }
-              ./scripts/build-windows.ps1 -NoFetch -Enterprise -Version '${{ parameters.version }}' -OutDir "$(Build.ArtifactStagingDirectory)/unsigned"
+              if ($env:TYPIST_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version" }
+              ./scripts/build-windows.ps1 -NoFetch -Enterprise -Version $env:TYPIST_VERSION -OutDir "$(Build.ArtifactStagingDirectory)/unsigned"
             displayName: Build (unsigned)
+            env:
+              TYPIST_VERSION: ${{ parameters.version }}
           - publish: $(Build.ArtifactStagingDirectory)/unsigned
             artifact: typist-unsigned
 
@@ -76,13 +80,15 @@ stages:
                     TS_PROFILE: $(AZURE_TRUSTED_SIGNING_CERT_PROFILE)
                 # Signing credentials reach the build only inside this approved job.
                 - pwsh: |
-                    ./scripts/build-windows.ps1 -NoFetch -Enterprise -Version '${{ parameters.version }}' -ExtraConfig src-tauri/tauri.signing.conf.json -OutDir "$(Build.ArtifactStagingDirectory)/signed"
+                    if ($env:TYPIST_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version" }
+                    ./scripts/build-windows.ps1 -NoFetch -Enterprise -Version $env:TYPIST_VERSION -ExtraConfig src-tauri/tauri.signing.conf.json -OutDir "$(Build.ArtifactStagingDirectory)/signed"
                     Get-ChildItem "$(Build.ArtifactStagingDirectory)/signed" -Include *.msi,*.exe -Recurse | ForEach-Object {
                       $s = Get-AuthenticodeSignature $_.FullName
                       if ($s.Status -ne 'Valid') { throw "$($_.Name) is not signed ($($s.Status))" }
                     }
                   displayName: Build, sign and verify signatures
                   env:
+                    TYPIST_VERSION: ${{ parameters.version }}
                     AZURE_CLIENT_ID: $(AZURE_CLIENT_ID)
                     AZURE_TENANT_ID: $(AZURE_TENANT_ID)
                     AZURE_CLIENT_SECRET: $(AZURE_CLIENT_SECRET)

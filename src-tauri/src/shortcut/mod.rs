@@ -855,7 +855,7 @@ pub fn change_experimental_enabled_setting(app: AppHandle, enabled: bool) -> Res
 
 #[tauri::command]
 #[specta::specta]
-pub fn change_post_process_base_url_setting(
+pub async fn change_post_process_base_url_setting(
     app: AppHandle,
     provider_id: String,
     base_url: String,
@@ -924,7 +924,7 @@ fn validate_provider_exists(
 
 #[tauri::command]
 #[specta::specta]
-pub fn change_post_process_api_key_setting(
+pub async fn change_post_process_api_key_setting(
     app: AppHandle,
     provider_id: String,
     api_key: String,
@@ -964,20 +964,26 @@ pub fn change_post_process_api_key_setting(
 /// backend.
 #[tauri::command]
 #[specta::specta]
-pub fn get_post_process_api_key_status(app: AppHandle) -> Vec<secret_store::ApiKeyStatus> {
+pub async fn get_post_process_api_key_status(app: AppHandle) -> Vec<secret_store::ApiKeyStatus> {
     let settings = settings::get_settings(&app);
-    settings
-        .post_process_providers
-        .iter()
-        .map(|p| {
-            let endpoint = parse_provider_base_url(&p.base_url).ok();
-            let pending = settings
-                .post_process_api_keys
-                .get(&p.id)
-                .is_some_and(|k| !k.trim().is_empty());
-            secret_store::key_status(&KeyringBackend, &p.id, endpoint.as_ref(), pending)
-        })
-        .collect()
+    // Credential-store lookups can block (locked keychain, Secret Service
+    // start-up), so keep them off the async workers and the UI thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        settings
+            .post_process_providers
+            .iter()
+            .map(|p| {
+                let endpoint = parse_provider_base_url(&p.base_url).ok();
+                let pending = settings
+                    .post_process_api_keys
+                    .get(&p.id)
+                    .is_some_and(|k| !k.trim().is_empty());
+                secret_store::key_status(&KeyringBackend, &p.id, endpoint.as_ref(), pending)
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// The managed (administrator) policy in force, so the UI can explain locked

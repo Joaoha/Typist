@@ -517,9 +517,8 @@ fn migrate_legacy_api_keys(app: &AppHandle, settings: &mut settings::AppSettings
         providers
             .iter()
             .find(|p| p.id == id)
-            .and_then(|p| url::Url::parse(p.base_url.trim()).ok())
-            .map(|u| u.origin().ascii_serialization())
-            .unwrap_or_default()
+            .and_then(|p| security::url_policy::parse_provider_base_url(&p.base_url).ok())
+            .map(|ep| ep.origin().to_string())
     };
     let mut legacy: std::collections::HashMap<String, String> = settings
         .post_process_api_keys

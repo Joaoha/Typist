@@ -57,8 +57,10 @@ notarisation ticket.
 
 ## Updater signing
 
-The Tauri updater key (`TAURI_SIGNING_PRIVATE_KEY`) and the updater endpoint
-in `tauri.conf.json` belong to the upstream project. Managed deployments
+The updater endpoint in `tauri.conf.json` is the public `joaoha/Typist`
+GitHub releases feed, and its public key belongs to whoever holds that
+project's `TAURI_SIGNING_PRIVATE_KEY` (not verified in this review); neither
+is controlled by Xenon. Managed deployments
 should set `DisableUpdateChecks` and update through Intune. If Xenon ever
 operates its own update channel, generate its own updater key pair and
 endpoint; never reuse the upstream key.

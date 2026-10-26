@@ -456,6 +456,22 @@ fn read_platform() -> (
 }
 
 #[cfg(target_os = "macos")]
+fn current_username() -> Option<String> {
+    // SAFETY: getpwuid returns a pointer into static storage or null; the
+    // name is copied out immediately and this runs once at start-up.
+    unsafe {
+        let pw = libc::getpwuid(libc::getuid());
+        if pw.is_null() || (*pw).pw_name.is_null() {
+            return None;
+        }
+        std::ffi::CStr::from_ptr((*pw).pw_name)
+            .to_str()
+            .ok()
+            .map(|s| s.to_string())
+    }
+}
+
+#[cfg(target_os = "macos")]
 fn read_platform() -> (
     PolicySource,
     Result<Option<BTreeMap<String, PolicyValue>>, PolicyError>,
@@ -511,7 +527,9 @@ fn read_platform() -> (
     let base = PathBuf::from("/Library/Managed Preferences");
     let file = format!("{}.plist", MACOS_PREFERENCE_DOMAIN);
     let mut merged: Option<BTreeMap<String, PolicyValue>> = None;
-    if let Ok(user) = std::env::var("USER") {
+    // The account name comes from the password database, not $USER, which the
+    // user could change to skip a user-scoped policy.
+    if let Some(user) = current_username() {
         if !user.is_empty() && !user.contains('/') && user != ".." {
             match read_plist(&base.join(&user).join(&file)) {
                 Ok(Some(v)) => merged = Some(v),

@@ -380,7 +380,13 @@ impl HistoryManager {
     /// policy), retry pending deletions and reconcile orphaned recordings.
     pub fn cleanup_old_entries(&self) -> Result<()> {
         let (period, limit) = crate::settings::get_effective_retention(&self.app_handle);
-        let report = self.apply_retention(period, limit, Utc::now().timestamp(), &FsRemover)?;
+        // An administrator's MaxHistoryEntries caps every retention mode, not
+        // only "keep the most recent N".
+        let cap = crate::security::managed_policy::current()
+            .max_history_entries
+            .map(|m| m as usize);
+        let report =
+            self.apply_retention(period, limit, cap, Utc::now().timestamp(), &FsRemover)?;
         if report != RetentionReport::default() {
             info!(
                 "Retention: {} entries removed, {} files deleted, {} orphans deleted, {} deletions pending",
@@ -414,11 +420,20 @@ impl HistoryManager {
         &self,
         period: RecordingRetentionPeriod,
         limit: usize,
+        cap: Option<usize>,
         now: i64,
         remover: &dyn FileRemover,
     ) -> Result<RetentionReport> {
         let mut conn = self.get_connection()?;
-        Self::apply_retention_with(&mut conn, &self.recordings_dir, period, limit, now, remover)
+        Self::apply_retention_with(
+            &mut conn,
+            &self.recordings_dir,
+            period,
+            limit,
+            cap,
+            now,
+            remover,
+        )
     }
 
     pub(crate) fn apply_retention_with(
@@ -426,14 +441,23 @@ impl HistoryManager {
         recordings_dir: &Path,
         period: RecordingRetentionPeriod,
         limit: usize,
+        cap: Option<usize>,
         now: i64,
         remover: &dyn FileRemover,
     ) -> Result<RetentionReport> {
         let mut report = RetentionReport::default();
 
-        let expired = Self::select_expired(conn, period, limit, now)?;
-        report.entries_removed = expired.len();
-        Self::remove_rows_and_queue_files(conn, &expired)?;
+        let mut expired = Self::select_expired(conn, period, limit, now)?;
+        if let Some(cap) = cap {
+            for row in
+                Self::select_expired(conn, RecordingRetentionPeriod::PreserveLimit, cap, now)?
+            {
+                if !expired.iter().any(|(id, _)| *id == row.0) {
+                    expired.push(row);
+                }
+            }
+        }
+        report.entries_removed = Self::remove_rows_and_queue_files(conn, &expired, true)?;
 
         let (deleted, pending) =
             Self::process_pending_deletions(conn, recordings_dir, now, remover)?;
@@ -483,23 +507,40 @@ impl HistoryManager {
 
     /// Delete history rows and queue their audio files for deletion in one
     /// transaction, so a file is never forgotten even if deleting it fails.
-    fn remove_rows_and_queue_files(conn: &mut Connection, entries: &[(i64, String)]) -> Result<()> {
+    /// With `only_unsaved`, a row the user starred after it was selected is
+    /// kept (retention races with the UI). Returns the rows actually deleted.
+    fn remove_rows_and_queue_files(
+        conn: &mut Connection,
+        entries: &[(i64, String)],
+        only_unsaved: bool,
+    ) -> Result<usize> {
         if entries.is_empty() {
-            return Ok(());
+            return Ok(0);
         }
         let tx = conn.transaction()?;
+        let mut removed = 0;
         for (id, file_name) in entries {
-            tx.execute(
-                "DELETE FROM transcription_history WHERE id = ?1",
-                params![id],
-            )?;
-            tx.execute(
-                "INSERT OR IGNORE INTO pending_file_deletions (file_name) VALUES (?1)",
-                params![file_name],
-            )?;
+            let deleted = if only_unsaved {
+                tx.execute(
+                    "DELETE FROM transcription_history WHERE id = ?1 AND saved = 0",
+                    params![id],
+                )?
+            } else {
+                tx.execute(
+                    "DELETE FROM transcription_history WHERE id = ?1",
+                    params![id],
+                )?
+            };
+            if deleted > 0 {
+                removed += 1;
+                tx.execute(
+                    "INSERT OR IGNORE INTO pending_file_deletions (file_name) VALUES (?1)",
+                    params![file_name],
+                )?;
+            }
         }
         tx.commit()?;
-        Ok(())
+        Ok(removed)
     }
 
     /// Try every queued deletion. Returns (deleted, still pending).
@@ -798,7 +839,7 @@ impl HistoryManager {
         if let Some(entry) = self.get_entry_by_id(id).await? {
             // Row removal and file queueing are atomic; the file is then
             // deleted (or retried later by the retention worker).
-            Self::remove_rows_and_queue_files(&mut conn, &[(id, entry.file_name)])?;
+            Self::remove_rows_and_queue_files(&mut conn, &[(id, entry.file_name)], false)?;
             Self::process_pending_deletions(
                 &conn,
                 &self.recordings_dir,
@@ -992,8 +1033,16 @@ mod tests {
         remover: &dyn FileRemover,
     ) -> RetentionReport {
         let recordings = f.recordings.clone();
-        HistoryManager::apply_retention_with(&mut f.conn, &recordings, period, limit, NOW, remover)
-            .unwrap()
+        HistoryManager::apply_retention_with(
+            &mut f.conn,
+            &recordings,
+            period,
+            limit,
+            None,
+            NOW,
+            remover,
+        )
+        .unwrap()
     }
 
     /// Fails with PermissionDenied for names containing `locked`.
@@ -1165,5 +1214,52 @@ mod tests {
         let r = run(&mut f, RecordingRetentionPeriod::Never, 0, &FsRemover);
         assert_eq!(r, RetentionReport::default());
         assert_eq!(rows(&f), vec!["typist-1.wav"]);
+    }
+
+    #[test]
+    fn policy_cap_applies_to_time_based_retention() {
+        let mut f = fixture();
+        for i in 1..=4 {
+            add(&f, &format!("typist-{i}.wav"), NOW - i * 10, false, true);
+        }
+        add(&f, "typist-9.wav", NOW - 9_000, true, true);
+        let recordings = f.recordings.clone();
+        let r = HistoryManager::apply_retention_with(
+            &mut f.conn,
+            &recordings,
+            RecordingRetentionPeriod::Days3,
+            0,
+            Some(2),
+            NOW,
+            &FsRemover,
+        )
+        .unwrap();
+        // Nothing is older than 3 days, but the cap keeps only the newest 2
+        // unsaved entries; the saved one is untouched.
+        assert_eq!(r.entries_removed, 2);
+        assert_eq!(
+            rows(&f),
+            vec!["typist-1.wav", "typist-2.wav", "typist-9.wav"]
+        );
+    }
+
+    #[test]
+    fn entry_starred_after_selection_is_not_deleted() {
+        let mut f = fixture();
+        add(&f, "typist-1.wav", NOW - 10 * DAY, false, true);
+        let id: i64 = f
+            .conn
+            .query_row("SELECT id FROM transcription_history", [], |r| r.get(0))
+            .unwrap();
+        let selected = vec![(id, "typist-1.wav".to_string())];
+        // The user stars it between selection and deletion.
+        f.conn
+            .execute("UPDATE transcription_history SET saved = 1", [])
+            .unwrap();
+        let removed =
+            HistoryManager::remove_rows_and_queue_files(&mut f.conn, &selected, true).unwrap();
+        assert_eq!(removed, 0);
+        assert_eq!(rows(&f), vec!["typist-1.wav"]);
+        assert_eq!(pending(&f), 0, "its file must not be queued for deletion");
     }
 }

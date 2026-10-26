@@ -309,7 +309,11 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
             .transparent(true)
             .no_activate(true)
             .corner_radius(0.0)
-            .with_window(|w| w.decorations(false).transparent(true))
+            .with_window(|w| {
+                w.decorations(false).transparent(true).on_navigation(|url| {
+                    crate::security::webview::is_allowed_navigation(url, cfg!(debug_assertions))
+                })
+            })
             .collection_behavior(
                 CollectionBehavior::new()
                     .can_join_all_spaces()

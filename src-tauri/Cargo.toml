@@ -105,6 +105,7 @@ winreg = "0.55"
 [target.'cfg(target_os = "macos")'.dependencies]
 # Managed preferences (MDM policy) are delivered as plists.
 plist = "1"
+libc = "0.2"
 tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
 transcribe-rs = { version = "0.3.3", features = ["whisper-metal"] }
 
