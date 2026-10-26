@@ -27,10 +27,13 @@ before any file is moved into place or extracted (unchanged, and now guarded
 by a unit test).
 
 Compatibility: the upgraded Rust graph builds and all 140 unit tests pass on
-Linux x86_64 (with the CI mock transcription engine). macOS and Windows
-compilation of the upgrade, and runtime behaviour on those platforms, have
-**not** been verified in this environment; the repository's GitHub CI would do
-so, but it does not run for the Azure DevOps copy.
+Linux x86_64 (with the CI mock transcription engine). A cross-target `cargo check --target x86_64-pc-windows-gnu --lib --tests`
+(mock transcription engine, zig as the C compiler) passes; it found and led to
+fixing one Tauri 2.12 incompatibility (`overlay.rs` HWND type). That is a
+type-check only: nothing was linked or run on Windows, the MSVC target and
+whisper/Vulkan build were not exercised, and macOS was not compiled. The
+repository's GitHub CI would build all platforms, but it does not run for the
+Azure DevOps copy.
 
 ## Remaining matches (triaged)
 

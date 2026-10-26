@@ -8,8 +8,11 @@ Status key: **Fixed** (code changed, regression tests), **Mitigated**
 
 Tests referenced below are Rust unit tests in `src-tauri`. They were run on
 Linux x86_64 with the CI mock transcription engine (as `.github/workflows/test.yml`
-does) via a local scratch build; result: **140 passed, 0 failed**. Windows
-and macOS were not compiled or run (no toolchains or devices here).
+does) via a local scratch build; result: **140 passed, 0 failed**. A cross-target `cargo check --target x86_64-pc-windows-gnu --lib --tests`
+(mock transcription engine, zig as the C compiler) passes; it found and led to
+fixing one Tauri 2.12 incompatibility (`overlay.rs` HWND type). That is a
+type-check only: nothing was linked or run on Windows, the MSVC target and
+whisper/Vulkan build were not exercised, and macOS was not compiled.
 
 ## 1. Sensitive content in logs: **Fixed**
 
@@ -172,7 +175,7 @@ patched releases; unused zod and plugin-sql removed. Remaining: zip via the
 updater (mitigated by minisign verification and the `DisableUpdateChecks`
 policy), Linux-only GTK3 notices, unmaintained-crate notices and a dev-only
 yaml. Model download HTTPS and pinned SHA-256 retained and now tested.
-Not verified: Windows/macOS compilation of the upgraded graph.
+Windows: type-check only (see above). macOS: not compiled.
 
 ## Enterprise readiness
 
