@@ -53,10 +53,13 @@ pub mod keys {
 pub const WINDOWS_POLICY_KEY: &str = r"SOFTWARE\Policies\Typist";
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const MACOS_PREFERENCE_DOMAIN: &str = "com.joao.typist";
+#[cfg_attr(any(target_os = "windows", target_os = "macos"), allow(dead_code))]
 pub const LINUX_POLICY_PATH: &str = "/etc/typist/policy.json";
 
 /// A raw value read from a policy source, before validation.
 #[derive(Debug, Clone, PartialEq)]
+// Not every platform source produces every variant.
+#[allow(dead_code)]
 pub enum PolicyValue {
     Bool(bool),
     Int(i64),
@@ -348,6 +351,7 @@ pub fn resolve(
 }
 
 /// Parse the JSON form used by the Linux policy file (and by tests).
+#[cfg_attr(any(target_os = "windows", target_os = "macos"), allow(dead_code))]
 pub fn values_from_json(text: &str) -> Result<BTreeMap<String, PolicyValue>, PolicyError> {
     let json: serde_json::Value = serde_json::from_str(text)
         .map_err(|_| PolicyError("policy file is not valid JSON".into()))?;

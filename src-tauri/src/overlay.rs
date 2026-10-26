@@ -114,6 +114,7 @@ fn init_gtk_layer_shell(overlay_window: &tauri::webview::WebviewWindow) -> bool 
 /// This is more reliable than Tauri's set_always_on_top which can be overridden
 #[cfg(target_os = "windows")]
 fn force_overlay_topmost(overlay_window: &tauri::webview::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
     };
@@ -124,6 +125,9 @@ fn force_overlay_topmost(overlay_window: &tauri::webview::WebviewWindow) {
     // Make sure the Win32 call happens on the UI thread
     let _ = overlay_clone.clone().run_on_main_thread(move || {
         if let Ok(hwnd) = overlay_clone.hwnd() {
+            // Tauri's HWND comes from its own `windows` crate version; pass the
+            // raw handle across so the two crate versions need not match.
+            let hwnd = HWND(hwnd.0);
             unsafe {
                 // Force Z-order: make this window topmost without changing size/pos or stealing focus
                 let _ = SetWindowPos(
