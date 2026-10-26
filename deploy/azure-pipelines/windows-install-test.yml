@@ -61,6 +61,8 @@ stages:
               $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Requirements-Typist.ps1"
               Write-Host "Requirements output: '$out'"
               if ($out -ne "True") { throw "Requirement script returned '$out'" }
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: Requirements script (32-bit host) returns True
 
           - pwsh: |
@@ -68,6 +70,8 @@ stages:
               $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1 -AllowUnsigned
               if ($LASTEXITCODE -eq 0 -or $out) { throw "Detected before install: $out" }
               Write-Host "Not detected before install (exit $LASTEXITCODE): OK"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: Detection before install reports not installed
 
           - pwsh: |
@@ -76,6 +80,8 @@ stages:
               Write-Host "Install exit code: $code"
               Get-ChildItem "$env:ProgramData\Typist\Logs" | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 15 }
               if ($code -ne 0 -and $code -ne 3010) { throw "Install failed with $code" }
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: Install (32-bit host, lab-only unsigned switch, offline policy)
 
           - pwsh: |
@@ -89,6 +95,8 @@ stages:
               $exe = Join-Path $env:ProgramFiles "Typist\typist.exe"
               if (-not (Test-Path $exe)) { throw "typist.exe not found at $exe" }
               Write-Host "Installed: $exe $((Get-Item $exe).VersionInfo.ProductVersion)"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: Installed files and policy in the 64-bit registry view
 
           - pwsh: |
@@ -100,6 +108,8 @@ stages:
               $out3 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion 1.0.1
               if ($LASTEXITCODE -eq 0) { throw "Unsigned build must not pass signature-checking detection" }
               Write-Host "Detection: version match OK, higher version rejected, unsigned rejected without lab switch"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: Detection after install (version and signature rules)
 
           - pwsh: |
@@ -121,6 +131,8 @@ stages:
                 Write-Host "settings_store.json: post_process_enabled is not true"
               }
               if (-not $alive) { throw "App exited early" }
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: App starts hidden, reads policy, logs at Info only
 
           - pwsh: |
@@ -133,6 +145,8 @@ stages:
               if (Test-Path (Join-Path $env:ProgramFiles "Typist\typist.exe")) { throw "Program files left behind" }
               if (-not (Test-Path (Join-Path $env:APPDATA "com.joao.typist"))) { throw "Uninstall must keep user data" }
               Write-Host "Uninstalled; user data kept as designed"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: Uninstall (32-bit host) removes the app and keeps user data
 
           - pwsh: |
@@ -144,4 +158,6 @@ stages:
                 if (Test-Path $d) { throw "Not removed: $d" }
               }
               Write-Host "User data removed only with -Delete"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
             displayName: Data removal is a dry run unless -Delete
