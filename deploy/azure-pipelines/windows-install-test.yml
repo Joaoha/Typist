@@ -114,11 +114,24 @@ stages:
 
           - pwsh: |
               $exe = Join-Path $env:ProgramFiles "Typist\typist.exe"
-              $p = Start-Process -FilePath $exe -ArgumentList "--start-hidden" -PassThru
+              $out = "$(Agent.TempDirectory)\typist-stdout.txt"
+              $err = "$(Agent.TempDirectory)\typist-stderr.txt"
+              $env:RUST_LOG = "info"
+              $p = Start-Process -FilePath $exe -ArgumentList "--start-hidden" -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
               Start-Sleep -Seconds 25
               $alive = -not $p.HasExited
               Write-Host "Process alive after 25 s: $alive"
+              $p.Refresh()
+              Write-Host "Main window title: '$($p.MainWindowTitle)'"
+              Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "Window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
+              Get-Process -Name WerFault, msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Related process: $($_.ProcessName) $($_.Id)" }
               if ($alive) { Stop-Process -Id $p.Id -Force }
+              Start-Sleep -Seconds 2
+              Write-Host "--- stdout"; Get-Content $out -ErrorAction SilentlyContinue | Select-Object -First 60
+              Write-Host "--- stderr"; Get-Content $err -ErrorAction SilentlyContinue | Select-Object -First 60
+              $wv = Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue
+              Write-Host "WebView2 runtime pv: $($wv.pv)"
+              Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'typist' } | Select-Object -First 5 | ForEach-Object { Write-Host "Event $($_.Id) $($_.ProviderName): $($_.Message.Substring(0, [Math]::Min(400, $_.Message.Length)))" }
               Start-Sleep -Seconds 3
               $roots = @((Join-Path $env:LOCALAPPDATA "com.joao.typist"), (Join-Path $env:APPDATA "com.joao.typist"))
               foreach ($r in $roots) {
