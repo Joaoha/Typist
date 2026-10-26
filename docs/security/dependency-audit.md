@@ -26,14 +26,17 @@ Built-in model downloads keep HTTPS URLs and pinned SHA-256 hashes, verified
 before any file is moved into place or extracted (unchanged, and now guarded
 by a unit test).
 
-Compatibility: the upgraded Rust graph builds and all 140 unit tests pass on
-Linux x86_64 (with the CI mock transcription engine). A cross-target `cargo check --target x86_64-pc-windows-gnu --lib --tests`
-(mock transcription engine, zig as the C compiler) passes; it found and led to
-fixing one Tauri 2.12 incompatibility (`overlay.rs` HWND type). That is a
-type-check only: nothing was linked or run on Windows, the MSVC target and
-whisper/Vulkan build were not exercised, and macOS was not compiled. The
-repository's GitHub CI would build all platforms, but it does not run for the
-Azure DevOps copy.
+Compatibility: on Linux x86_64 the upgraded Rust graph builds and all **144**
+unit tests pass (`cargo test`, CI mock transcription engine, local `vad-rs`
+stub). `cargo check --lib --tests` passes for `x86_64-pc-windows-gnu` (it
+found the Tauri 2.12 HWND incompatibility, fixed in `069fc0a`) and for
+`aarch64-apple-darwin`. These cross-target checks are type-checks only:
+nothing was linked or run on Windows or macOS, the MSVC target used by
+releases was not built, and no real speech inference ran. Commands,
+toolchain and stubs are listed in
+[remediation-2026-10.md](remediation-2026-10.md#verification-performed-and-its-limits).
+The repository's GitHub CI would build all platforms natively, but it does
+not run for the Azure DevOps copy.
 
 ## Remaining matches (triaged)
 

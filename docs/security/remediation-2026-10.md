@@ -6,16 +6,41 @@ Each finding was re-checked against the working tree before it was changed.
 Status key: **Fixed** (code changed, regression tests), **Mitigated**
 (reduced, with a stated residual), **Blocked** (needs an external dependency).
 
-Tests referenced below are Rust unit tests in `src-tauri`. They were run on
-Linux x86_64 with the CI mock transcription engine (as `.github/workflows/test.yml`
-does) via a local scratch build; result: **144 passed, 0 failed**, also from a clean `git archive HEAD` checkout. A cross-target `cargo check --target x86_64-pc-windows-gnu --lib --tests`
-(mock transcription engine, zig as the C compiler) passes; it found and led to
-fixing one Tauri 2.12 incompatibility (`overlay.rs` HWND type). That is a
-type-check only: nothing was linked or run on Windows, the MSVC target and
-whisper/Vulkan build were not exercised, and macOS was not compiled.
+Tests referenced below are Rust unit tests in `src-tauri`.
 
-Cross-target `cargo check --lib --tests` also passes for `aarch64-apple-darwin`
-(type-check only; nothing linked, signed or run on macOS).
+## Verification performed (and its limits)
+
+All commands ran on Linux x86_64 (Debian 12 container, Rust 1.99 stable) in a
+scratch copy of `src-tauri`, on the final code state `88106bf` (later commits change documentation only).
+
+| Check              | Command                                                    | Result                                                                          |
+| ------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Unit tests (Linux) | `cargo test`                                               | **144 passed, 0 failed**; also from a clean `git archive HEAD` checkout         |
+| Windows type-check | `cargo check --target x86_64-pc-windows-gnu --lib --tests` | Passes (found and led to fixing the Tauri 2.12 HWND incompatibility, `069fc0a`) |
+| macOS type-check   | `cargo check --target aarch64-apple-darwin --lib --tests`  | Passes                                                                          |
+| Lock file          | `cargo fetch --locked`                                     | Passes                                                                          |
+
+Build adjustments for this environment, so results apply only to what they
+exercise:
+
+- The CI mock transcription engine replaced `managers/transcription.rs` and
+  `transcribe-rs` was removed, exactly as `.github/workflows/test.yml` does:
+  no whisper.cpp, ONNX, Vulkan or Metal code was built and no real speech
+  inference ran.
+- `vad-rs` was replaced by a local stub because its prebuilt ONNX Runtime needs
+  glibc 2.38 (the container has 2.36): voice activity detection was not
+  exercised.
+- C/C++ code was compiled with `zig cc` (Linux GTK/WebKit libraries from a
+  Debian 12 sysroot); for the Windows check a stub `windres` emitted empty
+  resource objects.
+
+Cross-target checks are **type-checks only**: nothing was linked, signed,
+installed or run on Windows or macOS; the Windows check used the GNU target,
+not MSVC, which release builds use; the macOS Swift/Apple Intelligence bridge
+was not built for real. Native builds, runtime behaviour (keychain backends,
+registry and managed-preferences reading, webview CSP, audio playback) and
+installer tests remain unverified until run on real devices or in
+platform CI.
 
 An independent review of the full diff reported 13 findings (one high: a
 source file hidden by `.gitignore`; one high: CI caches shared between
@@ -70,8 +95,9 @@ keeps the key, existing secure key preferred), `settings::tests::frontend_copy_n
 `unparseable_settings_keep_legacy_keys`, `security::external_gate::tests::hosted_provider_requires_a_secure_key`
 (plaintext pending key refused), `credential_store_failure_fails_closed`.
 
-Not verified: the real keyring backends on Windows/macOS (the Linux test
-environment has no Secret Service).
+Not verified at runtime: the real keyring backends (Windows Credential
+Manager and macOS Keychain code type-checks; the Linux test environment has
+no Secret Service, so tests use an in-memory backend).
 
 ## 3. Post-processing reachable while "off"; no enforced policy: **Fixed**
 
@@ -184,7 +210,7 @@ patched releases; unused zod and plugin-sql removed. Remaining: zip via the
 updater (mitigated by minisign verification and the `DisableUpdateChecks`
 policy), Linux-only GTK3 notices, unmaintained-crate notices and a dev-only
 yaml. Model download HTTPS and pinned SHA-256 retained and now tested.
-Windows: type-check only (see above). macOS: not compiled.
+Windows and macOS: cross-target type-checks pass; native builds and runtime not verified (see "Verification performed").
 
 ## Enterprise readiness
 
