@@ -121,6 +121,10 @@ stages:
               Start-Sleep -Seconds 25
               $alive = -not $p.HasExited
               Write-Host "Process alive after 25 s: $alive"
+              if (-not $alive) { Write-Host ("Exit code: {0} (0x{0:X8})" -f $p.ExitCode) }
+              Write-Host "vulkan-1.dll in System32: $(Test-Path "$env:SystemRoot\System32\vulkan-1.dll")"
+              $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Where-Object FullName -match 'Hostx64\\x64' | Select-Object -First 1
+              if ($dumpbin) { & $dumpbin.FullName /nologo /dependents $exe | Where-Object { $_ -match '\.dll' } | ForEach-Object { Write-Host "Depends: $($_.Trim())" } }
               $p.Refresh()
               Write-Host "Main window title: '$($p.MainWindowTitle)'"
               Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "Window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
