@@ -64,6 +64,20 @@ stages:
               sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libasound2-dev libssl-dev libgtk-layer-shell-dev libxdo-dev libevdev-dev
             displayName: Linux system packages
             condition: eq(variables['Agent.OS'], 'Linux')
+          # Hosted macOS agents are Intel; ort has no prebuilt ONNX Runtime for
+          # x86_64-apple-darwin, so use the same archive as the GitHub build
+          # (.github/workflows/build.yml, "Install ONNX Runtime (x86_64 macOS)").
+          - bash: |
+              set -euo pipefail
+              ORT_VERSION="1.24.2"
+              curl -fsSL -o "$AGENT_TEMPDIRECTORY/ort.tgz" "https://blob.handy.computer/onnxruntime-osx-x86_64-${ORT_VERSION}.tgz"
+              tar xzf "$AGENT_TEMPDIRECTORY/ort.tgz" -C "$AGENT_TEMPDIRECTORY"
+              ORT_DIR="$AGENT_TEMPDIRECTORY/onnxruntime-osx-x86_64-${ORT_VERSION}"
+              echo "##vso[task.setvariable variable=ORT_LIB_LOCATION]$ORT_DIR/lib"
+              echo "##vso[task.setvariable variable=ORT_PREFER_DYNAMIC_LINK]1"
+              echo "##vso[task.setvariable variable=DYLD_LIBRARY_PATH]$ORT_DIR/lib"
+            displayName: ONNX Runtime (Intel macOS)
+            condition: and(eq(variables['Agent.OS'], 'Darwin'), eq(variables['Agent.OSArchitecture'], 'X64'))
           - bash: |
               set -euo pipefail
               rustup update stable
