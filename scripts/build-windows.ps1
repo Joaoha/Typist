@@ -370,7 +370,11 @@ Set-Content -Path (Join-Path $OutDir "BUILDINFO.txt") -Encoding ascii -Value @(
     "version: $(if ($Version) { $Version } else { 'from tauri.conf.json' })",
     "enterprise: $([bool]$Enterprise)",
     "native-cpu: $([bool]$Native)",
-    "signed: false (sign with Azure Trusted Signing / your code-signing certificate before distribution)"
+    $(if ($ExtraConfig) {
+        "signed: by the signCommand in $(Split-Path -Leaf $ExtraConfig) (the pipeline verifies the signer)"
+    } else {
+        "signed: false (build through the typist-windows-release signing stage before distribution)"
+    })
 )
 
 Step "Done"

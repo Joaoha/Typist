@@ -1,15 +1,22 @@
-# Azure Pipelines TEMPLATE for the Azure DevOps copy of this repository
+# Azure Pipelines definition for the Azure DevOps copy of this repository
 # (dev.azure.com/xenonsystems/typist), registered as pipeline
-# `typist-windows-release`. The `typist-release-signing` environment exists
-# with an approval check and a branch-control check (typist-main only). The
-# signing variable group and service connection do NOT exist yet: they wait
-# for an Azure Trusted Signing account. It mirrors the GitHub trust boundary
-# (docs/security/ci.md):
+# `typist-windows-release` (definition 31). It mirrors the GitHub trust
+# boundary (docs/security/ci.md):
 #
-#   Validate  - any branch or PR: unsigned build, no secrets, no publishing.
-#   SignedBuild - typist-main only, gated by the environment approval: builds the
-#               trusted commit with Authenticode signing during bundling, then
-#               publishes installers + SHA256SUMS as a pipeline artifact.
+#   Validate    - any branch or PR: unsigned build, no secrets, no publishing.
+#   SignedBuild - typist-main only, gated by the `typist-release-signing`
+#                 environment (approval + branch control). Builds the trusted
+#                 commit and Authenticode-signs typist.exe before packaging,
+#                 then the MSI and NSIS installers, and verifies every
+#                 signature against the pinned signer thumbprint.
+#
+# Signing identity (docs/enterprise/signing-and-provenance.md): Xenon's
+# internal code-signing certificate `typist-codesign` in Key Vault
+# kv-typist-sign-aue. Its RSA-HSM key is non-exportable, so signing happens
+# inside Key Vault and no key or secret ever reaches the agent. The job signs
+# in as managed identity id-typist-signing-pipeline through the
+# workload-identity service connection `typist-codesign`, which is restricted
+# to this pipeline and carries the same approval and branch checks.
 #
 # Tooling (Vulkan SDK, Bun) comes from windows-tooling.yml.
 
@@ -22,7 +29,7 @@ parameters:
     type: string
     default: "1.0.0"
   - name: sign
-    displayName: "Run the signing stage (needs the typist-release-signing variable group and approval)"
+    displayName: "Run the signing stage (typist-main only, needs approval)"
     type: boolean
     default: false
 
@@ -67,9 +74,16 @@ stages:
             pool:
               vmImage: windows-2022
             variables:
-              # Variable group holding AZURE_TRUSTED_SIGNING_ENDPOINT/ACCOUNT/CERT_PROFILE
-              # and the signing identity, linked to Key Vault. Created by an admin.
-              - group: typist-release-signing
+              # Public values only: the vault, certificate name and the signer
+              # thumbprint every signature must match. Rotating the
+              # certificate means updating the thumbprint here and the
+              # Intune trust profile in compliance-as-code together.
+              - name: SIGN_VAULT_URL
+                value: https://kv-typist-sign-aue.vault.azure.net/
+              - name: SIGN_CERT_NAME
+                value: typist-codesign
+              - name: SIGN_THUMBPRINT
+                value: 3104971B1E9B548B630905BBDF78499B68290BC0
             strategy:
               runOnce:
                 deploy:
@@ -77,30 +91,63 @@ stages:
                     - checkout: self
                       persistCredentials: false
                     - template: windows-tooling.yml
-                    - pwsh: cargo install --locked trusted-signing-cli@0.9.0
-                      displayName: Install trusted-signing-cli
+                    # Pinned AzureSignTool from NuGet into a space-free path,
+                    # because Tauri splits signCommand on whitespace.
                     - pwsh: |
-                        $cmd = "trusted-signing-cli -e $env:TS_ENDPOINT -a $env:TS_ACCOUNT -c $env:TS_PROFILE -d Typist %1"
+                        dotnet tool install --tool-path C:\ast AzureSignTool --version 7.0.1
+                        if ($LASTEXITCODE -ne 0) { throw "AzureSignTool install failed" }
+                        & C:\ast\azuresigntool.exe --version
+                      displayName: Install AzureSignTool 7.0.1
+                    - pwsh: |
+                        if ($env:SIGN_VAULT_URL -notmatch '^https://[a-z0-9-]+\.vault\.azure\.net/$') { throw "Bad vault URL" }
+                        if ($env:SIGN_CERT_NAME -notmatch '^[A-Za-z0-9-]+$') { throw "Bad certificate name" }
+                        # -kvm: DefaultAzureCredential, which picks up the Azure CLI
+                        # session of the AzureCLI task below. No token on disk.
+                        $cmd = "C:\ast\azuresigntool.exe sign -kvu $env:SIGN_VAULT_URL -kvc $env:SIGN_CERT_NAME -kvm -fd sha256 -tr http://timestamp.digicert.com -td sha256 -d Typist %1"
                         @{ bundle = @{ windows = @{ signCommand = $cmd } } } | ConvertTo-Json -Depth 5 |
                           Set-Content src-tauri/tauri.signing.conf.json
                       displayName: Configure Authenticode signing
-                      env:
-                        TS_ENDPOINT: $(AZURE_TRUSTED_SIGNING_ENDPOINT)
-                        TS_ACCOUNT: $(AZURE_TRUSTED_SIGNING_ACCOUNT)
-                        TS_PROFILE: $(AZURE_TRUSTED_SIGNING_CERT_PROFILE)
-                    # Signing credentials reach the build only inside this approved job.
-                    - pwsh: |
-                        if ($env:TYPIST_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version" }
-                        ./scripts/build-windows.ps1 -SkipInstall -NoFetch -Enterprise -Version $env:TYPIST_VERSION -ExtraConfig src-tauri/tauri.signing.conf.json -OutDir "$(Build.ArtifactStagingDirectory)/signed"
-                        Get-ChildItem "$(Build.ArtifactStagingDirectory)/signed" -Include *.msi,*.exe -Recurse | ForEach-Object {
-                          $s = Get-AuthenticodeSignature $_.FullName
-                          if ($s.Status -ne 'Valid') { throw "$($_.Name) is not signed ($($s.Status))" }
-                        }
+                    # The signing identity exists only inside this approved task.
+                    - task: AzureCLI@2
                       displayName: Build, sign and verify signatures
+                      inputs:
+                        azureSubscription: typist-codesign
+                        scriptType: pscore
+                        scriptLocation: inlineScript
+                        inlineScript: |
+                          $ErrorActionPreference = 'Stop'
+                          if ($env:TYPIST_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version" }
+                          # Trust the internal signer on this throwaway agent only, so
+                          # Get-AuthenticodeSignature can report Valid. Managed devices get
+                          # the same public certificate from Intune.
+                          $cer = Join-Path $env:AGENT_TEMPDIRECTORY "typist-codesign.cer"
+                          az keyvault certificate download --vault-name kv-typist-sign-aue -n $env:SIGN_CERT_NAME -f $cer -e DER
+                          if ($LASTEXITCODE -ne 0) { throw "Could not read the signing certificate" }
+                          $c = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($cer)
+                          if ($c.Thumbprint -ne $env:SIGN_THUMBPRINT) { throw "Key Vault certificate $($c.Thumbprint) is not the pinned signer" }
+                          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+                          Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
+
+                          ./scripts/build-windows.ps1 -SkipInstall -NoFetch -Enterprise -Version $env:TYPIST_VERSION -ExtraConfig src-tauri/tauri.signing.conf.json -OutDir "$(Build.ArtifactStagingDirectory)/signed"
+
+                          $out = "$(Build.ArtifactStagingDirectory)/signed"
+                          $files = @(Get-ChildItem $out -Include *.msi,*.exe -Recurse)
+                          # Also check the installed binary inside the MSI.
+                          $x = Join-Path $env:AGENT_TEMPDIRECTORY "msi-extract"
+                          $msi = ($files | Where-Object Extension -eq '.msi' | Select-Object -First 1).FullName
+                          $p = Start-Process msiexec.exe -ArgumentList @('/a', "`"$msi`"", '/qn', "TARGETDIR=`"$x`"") -Wait -PassThru
+                          if ($p.ExitCode -ne 0) { throw "Administrative extract of the MSI failed ($($p.ExitCode))" }
+                          $files += @(Get-ChildItem $x -Filter typist.exe -Recurse)
+                          if (-not ($files | Where-Object Name -eq 'typist.exe')) { throw "typist.exe not found inside the MSI" }
+                          foreach ($f in $files) {
+                            $s = Get-AuthenticodeSignature $f.FullName
+                            if ($s.Status -ne 'Valid') { throw "$($f.Name) is not validly signed ($($s.Status))" }
+                            if ($s.SignerCertificate.Thumbprint -ne $env:SIGN_THUMBPRINT) { throw "$($f.Name) is signed by $($s.SignerCertificate.Thumbprint), not the pinned signer" }
+                            if (-not $s.TimeStamperCertificate) { throw "$($f.Name) has no timestamp" }
+                            Write-Host "$($f.Name): Valid, signer $($s.SignerCertificate.Thumbprint), timestamped"
+                          }
+                          Copy-Item $cer (Join-Path $out "Xenon-Internal-CodeSigning.cer")
                       env:
                         TYPIST_VERSION: ${{ parameters.version }}
-                        AZURE_CLIENT_ID: $(AZURE_CLIENT_ID)
-                        AZURE_TENANT_ID: $(AZURE_TENANT_ID)
-                        AZURE_CLIENT_SECRET: $(AZURE_CLIENT_SECRET)
                     - publish: $(Build.ArtifactStagingDirectory)/signed
                       artifact: typist-signed
