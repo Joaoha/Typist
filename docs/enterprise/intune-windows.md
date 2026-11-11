@@ -32,8 +32,12 @@ name; do not rename the product or binary between releases).
 Signing: a local build is unsigned. Produce release packages through the
 protected signing path ([signing-and-provenance.md](signing-and-provenance.md))
 and check `Get-AuthenticodeSignature Typist_*.msi` reports `Valid` before
-packaging. `Install-Typist.ps1` and `Detect-Typist.ps1` refuse unsigned files
-unless you pass the lab-only switches.
+packaging. Release builds are signed with Xenon's internal code-signing
+certificate, so a device reports `Valid` only once it has the
+`intune-typist-codesign-trust` profile (compliance-as-code). Assign that
+profile to a group before, or together with, the Typist app.
+`Install-Typist.ps1` and `Detect-Typist.ps1` refuse unsigned or untrusted
+files unless you pass the lab-only switches.
 
 Record the SHA-256 of the MSI you package alongside the Intune app version.
 
