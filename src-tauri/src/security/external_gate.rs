@@ -3,7 +3,8 @@
 //! [`crate::llm_client`] only accepts an [`ExternalRequest`], and the only way
 //! to obtain one is [`authorize_external_request`]. Every entry point that can
 //! reach a provider (recording shortcut, `--toggle-post-process` CLI flag,
-//! `SIGUSR1`, history retry, model discovery) therefore passes the same checks:
+//! `SIGUSR1`, history retry, meeting summaries, model discovery) therefore
+//! passes the same checks:
 //!
 //! 1. Post-processing is enabled in user settings (defaults to off).
 //! 2. Managed policy does not force offline-only operation.

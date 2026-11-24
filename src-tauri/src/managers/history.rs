@@ -42,6 +42,8 @@ static MIGRATIONS: &[M] = &[
             last_attempt INTEGER NOT NULL DEFAULT 0
         );",
     ),
+    // Meeting mode: meetings and their transcribed segments.
+    M::up(crate::managers::meeting::store::MEETINGS_MIGRATION),
 ];
 
 /// How often the background worker re-applies retention.
@@ -243,6 +245,12 @@ impl HistoryManager {
 
     fn get_connection(&self) -> Result<Connection> {
         Ok(Connection::open(&self.db_path)?)
+    }
+
+    /// A connection to the history database, for other stores that keep
+    /// their tables here (meeting mode).
+    pub(crate) fn open_connection(&self) -> Result<Connection> {
+        self.get_connection()
     }
 
     fn map_history_entry(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryEntry> {

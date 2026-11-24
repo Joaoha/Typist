@@ -5,5 +5,6 @@
   "DisableModelDownloads": true,
   "RecordingRetention": "days3",
   "MaxLogLevel": "info",
-  "DisableDebugMode": true
+  "DisableDebugMode": true,
+  "ForceLaunchAtLogin": true
 }

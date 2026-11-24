@@ -29,6 +29,7 @@ use tauri_specta::{collect_commands, collect_events, Builder};
 use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
+use managers::meeting::MeetingManager;
 use managers::model::ModelManager;
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
@@ -164,6 +165,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+    let meeting_manager = Arc::new(MeetingManager::new(app_handle));
 
     // Apply accelerator preferences before any model loads
     managers::transcription::apply_accelerator_settings(app_handle);
@@ -173,6 +175,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
+    app_handle.manage(meeting_manager);
 
     // Retention runs at startup and then periodically, independent of user
     // activity (it also retries deletions that failed earlier).
@@ -215,7 +218,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     #[cfg(target_os = "macos")]
     {
         let settings = settings::get_settings(app_handle);
-        if settings.start_hidden && settings.show_tray_icon {
+        // Login launches pass --start-hidden, so honour the CLI flag too.
+        let cli = app_handle.state::<CliArgs>();
+        if (settings.start_hidden || cli.start_hidden) && settings.show_tray_icon && !cli.no_tray {
             let _ = app_handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
         }
     }
@@ -253,6 +258,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             "copy_last_transcript" => {
                 tray::copy_last_transcript(app);
+            }
+            "toggle_meeting" => {
+                managers::meeting::toggle_meeting(app, "tray");
             }
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
@@ -318,8 +326,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let autostart_manager = app_handle.autolaunch();
     let settings = settings::get_settings(&app_handle);
 
-    if settings.autostart_enabled {
-        // Enable autostart if user has opted in
+    if security::managed_policy::current().effective_autostart(settings.autostart_enabled) {
+        // Enable autostart if the user opted in or policy requires it.
+        // enable() rewrites the login entry, so older entries pick up the
+        // current launch arguments.
         let _ = autostart_manager.enable();
     } else {
         // Disable autostart if user has opted out
@@ -653,6 +663,15 @@ pub fn run(cli_args: CliArgs) {
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
             helpers::clamshell::is_laptop,
+            commands::meeting::start_meeting,
+            commands::meeting::stop_meeting,
+            commands::meeting::get_meeting_status,
+            commands::meeting::list_meetings,
+            commands::meeting::get_meeting,
+            commands::meeting::delete_meeting,
+            commands::meeting::rename_meeting,
+            commands::meeting::summarise_meeting,
+            commands::meeting::is_system_audio_capture_supported,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 
@@ -737,6 +756,8 @@ pub fn run(cli_args: CliArgs) {
                 signal_handle::send_transcription_input(app, "transcribe", "CLI");
             } else if args.iter().any(|a| a == "--toggle-post-process") {
                 signal_handle::send_transcription_input(app, "transcribe_with_post_process", "CLI");
+            } else if args.iter().any(|a| a == "--toggle-meeting") {
+                managers::meeting::toggle_meeting(app, "CLI");
             } else if args.iter().any(|a| a == "--cancel") {
                 crate::utils::cancel_current_operation(app);
             } else {
@@ -763,7 +784,10 @@ pub fn run(cli_args: CliArgs) {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            Some(vec![]),
+            // A login launch goes straight to the tray: the shortcut works
+            // without a settings window appearing on every sign-in. If the
+            // tray is disabled, startup still shows the window.
+            Some(vec!["--start-hidden"]),
         ))
         .manage(cli_args.clone())
         .setup(move |app| {

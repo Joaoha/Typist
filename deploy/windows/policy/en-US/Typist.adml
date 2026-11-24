@@ -34,6 +34,8 @@
       <string id="Log_trace">Trace</string>
       <string id="DisableDebugMode">Disable debug mode</string>
       <string id="DisableDebugMode_Explain">When enabled, users cannot turn on debug mode and the --debug command-line flag has no effect.</string>
+      <string id="ForceLaunchAtLogin">Always launch Typist at login</string>
+      <string id="ForceLaunchAtLogin_Explain">When enabled, Typist starts hidden in the system tray each time the user signs in, so the dictation shortcut works without opening the app. Users cannot turn off "Launch on Startup".</string>
     </stringTable>
     <presentationTable>
       <presentation id="AllowedPostProcessProviders">

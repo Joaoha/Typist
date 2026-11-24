@@ -89,5 +89,11 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="ForceLaunchAtLogin" class="Both" displayName="$(string.ForceLaunchAtLogin)" explainText="$(string.ForceLaunchAtLogin_Explain)" key="Software\Policies\Typist" valueName="ForceLaunchAtLogin">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
   </policies>
 </policyDefinitions>

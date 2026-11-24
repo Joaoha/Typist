@@ -43,8 +43,23 @@ fn generate_tray_translations() {
         }
     }
 
-    // English defines the schema
-    let english = translations.get("en").unwrap().as_object().unwrap();
+    // English defines the schema. Keys the backend relies on get an English
+    // default if the locale files do not (yet) have them, so tray.rs always
+    // compiles against them.
+    const REQUIRED_TRAY_KEYS: [(&str, &str); 2] = [
+        ("startMeeting", "Start Meeting"),
+        ("stopMeeting", "Stop Meeting"),
+    ];
+    let mut english = translations.get("en").unwrap().as_object().unwrap().clone();
+    for (key, default) in REQUIRED_TRAY_KEYS {
+        if english
+            .get(key)
+            .and_then(|v| v.as_str())
+            .is_none_or(str::is_empty)
+        {
+            english.insert(key.to_string(), serde_json::Value::from(default));
+        }
+    }
     let fields: Vec<_> = english
         .keys()
         .map(|k| (camel_to_snake(k), k.clone()))
@@ -71,7 +86,13 @@ fn generate_tray_translations() {
     for (lang, tray) in &translations {
         out.push_str(&format!("    m.insert(\"{lang}\", TrayStrings {{\n"));
         for (rust_field, json_key) in &fields {
-            let val = tray.get(json_key).and_then(|v| v.as_str()).unwrap_or("");
+            // Untranslated keys fall back to English rather than an empty label.
+            let val = tray
+                .get(json_key)
+                .and_then(|v| v.as_str())
+                .filter(|v| !v.is_empty())
+                .or_else(|| english.get(json_key).and_then(|v| v.as_str()))
+                .unwrap_or("");
             out.push_str(&format!(
                 "        {rust_field}: \"{}\".to_string(),\n",
                 escape_string(val)

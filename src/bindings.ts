@@ -859,6 +859,68 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
     else return { status: "error", error: e  as any };
 }
 },
+async startMeeting(includeSystemAudio: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("start_meeting", { includeSystemAudio }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async stopMeeting() : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("stop_meeting") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getMeetingStatus() : Promise<MeetingStatus> {
+    return await TAURI_INVOKE("get_meeting_status");
+},
+async listMeetings() : Promise<Result<MeetingSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_meetings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getMeeting(id: number) : Promise<Result<MeetingDetail | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_meeting", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteMeeting(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_meeting", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async renameMeeting(id: number, title: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_meeting", { id, title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async summariseMeeting(id: number) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("summarise_meeting", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async isSystemAudioCaptureSupported() : Promise<boolean> {
+    return await TAURI_INVOKE("is_system_audio_capture_supported");
+},
 /**
  * Checks if the Mac is a laptop by detecting battery presence
  * 
@@ -939,7 +1001,12 @@ reset_bindings: string[] }
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
-export type ManagedPolicy = { source: PolicySource; disable_external_processing: boolean; allowed_post_process_providers: string[] | null; allow_custom_provider_endpoint: boolean; disable_update_checks: boolean; disable_model_downloads: boolean; recording_retention: RecordingRetentionPeriod | null; max_history_entries: number | null; max_log_level: LogLevel | null; disable_debug_mode: boolean; invalid_reason: string | null }
+export type ManagedPolicy = { source: PolicySource; disable_external_processing: boolean; allowed_post_process_providers: string[] | null; allow_custom_provider_endpoint: boolean; disable_update_checks: boolean; disable_model_downloads: boolean; recording_retention: RecordingRetentionPeriod | null; max_history_entries: number | null; max_log_level: LogLevel | null; disable_debug_mode: boolean; force_launch_at_login: boolean; invalid_reason: string | null }
+export type MeetingDetail = { id: number; title: string; started_at: number; duration_secs: number; system_audio: boolean; segments: MeetingSegment[]; summary: string | null }
+export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string }
+export type MeetingState = "idle" | "recording" | "finalising"
+export type MeetingStatus = { state: MeetingState; meeting_id: number | null; started_at: number | null; elapsed_secs: number; system_audio: boolean; segments_transcribed: number }
+export type MeetingSummary = { id: number; title: string; started_at: number; duration_secs: number; preview: string; has_summary: boolean }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; url: string | null; sha256: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; is_directory: boolean; engine_type: EngineType; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_15"

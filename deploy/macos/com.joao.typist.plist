@@ -12,6 +12,8 @@
 	<true/>
 	<key>DisableUpdateChecks</key>
 	<true/>
+	<key>ForceLaunchAtLogin</key>
+	<true/>
 	<key>MaxLogLevel</key>
 	<string>info</string>
 	<key>RecordingRetention</key>

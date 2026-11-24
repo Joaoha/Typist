@@ -1,10 +1,11 @@
 use crate::managers::history::{HistoryEntry, HistoryManager};
+use crate::managers::meeting::{MeetingManager, MeetingState};
 use crate::managers::model::ModelManager;
 use crate::managers::transcription::TranscriptionManager;
 use crate::settings;
 use crate::tray_i18n::get_tray_translations;
 use log::{error, info, warn};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIcon;
@@ -93,7 +94,27 @@ fn version_label() -> String {
     }
 }
 
+/// The state the menu was last built for, so meeting-state changes can
+/// rebuild it without knowing what dictation is doing.
+static LAST_MENU_STATE: Mutex<TrayIconState> = Mutex::new(TrayIconState::Idle);
+
+/// Rebuild the tray menu for its current dictation state (used when the
+/// meeting state changes). No-op before the tray exists.
+pub fn refresh_tray_menu(app: &AppHandle) {
+    if app.try_state::<TrayIcon>().is_none() {
+        return;
+    }
+    let state = LAST_MENU_STATE
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or(TrayIconState::Idle);
+    update_tray_menu(app, &state, None);
+}
+
 pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&str>) {
+    if let Ok(mut last) = LAST_MENU_STATE.lock() {
+        *last = state.clone();
+    }
     let settings = settings::get_settings(app);
 
     let locale = locale.unwrap_or(&settings.app_language);
@@ -134,6 +155,25 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
     )
     .expect("failed to create copy last transcript item");
     let model_loaded = app.state::<Arc<TranscriptionManager>>().is_model_loaded();
+    // Meeting start/stop: "Stop" while recording, disabled while the last
+    // chunks are still being transcribed.
+    let meeting_state = app
+        .try_state::<Arc<MeetingManager>>()
+        .map(|m| m.status().state)
+        .unwrap_or(MeetingState::Idle);
+    let (meeting_label, meeting_enabled) = match meeting_state {
+        MeetingState::Idle => (&strings.start_meeting, true),
+        MeetingState::Recording => (&strings.stop_meeting, true),
+        MeetingState::Finalising => (&strings.stop_meeting, false),
+    };
+    let toggle_meeting_i = MenuItem::with_id(
+        app,
+        "toggle_meeting",
+        meeting_label,
+        meeting_enabled,
+        None::<&str>,
+    )
+    .expect("failed to create meeting item");
     let quit_i = MenuItem::with_id(app, "quit", &strings.quit, true, quit_accelerator)
         .expect("failed to create quit item");
     let separator = || PredefinedMenuItem::separator(app).expect("failed to create separator");
@@ -188,6 +228,7 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
                     &separator(),
                     &cancel_i,
                     &separator(),
+                    &toggle_meeting_i,
                     &copy_last_transcript_i,
                     &separator(),
                     &settings_i,
@@ -203,6 +244,7 @@ pub fn update_tray_menu(app: &AppHandle, state: &TrayIconState, locale: Option<&
             &[
                 &version_i,
                 &separator(),
+                &toggle_meeting_i,
                 &copy_last_transcript_i,
                 &separator(),
                 &model_submenu,

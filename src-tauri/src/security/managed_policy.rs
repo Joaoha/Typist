@@ -47,6 +47,7 @@ pub mod keys {
     pub const MAX_HISTORY_ENTRIES: &str = "MaxHistoryEntries";
     pub const MAX_LOG_LEVEL: &str = "MaxLogLevel";
     pub const DISABLE_DEBUG_MODE: &str = "DisableDebugMode";
+    pub const FORCE_LAUNCH_AT_LOGIN: &str = "ForceLaunchAtLogin";
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -96,6 +97,9 @@ pub struct ManagedPolicy {
     /// Caps the file/webview log level.
     pub max_log_level: Option<LogLevel>,
     pub disable_debug_mode: bool,
+    /// Registers Typist to start (hidden, in the tray) at every login and
+    /// stops the user turning that off, so the shortcut always works.
+    pub force_launch_at_login: bool,
     /// Set when a policy source exists but could not be used; the policy then
     /// holds fail-closed values. Contains a content-free reason.
     pub invalid_reason: Option<String>,
@@ -121,6 +125,7 @@ impl ManagedPolicy {
             max_history_entries: None,
             max_log_level: None,
             disable_debug_mode: false,
+            force_launch_at_login: false,
             invalid_reason: None,
         }
     }
@@ -138,6 +143,9 @@ impl ManagedPolicy {
             max_history_entries: None,
             max_log_level: Some(LogLevel::Info),
             disable_debug_mode: true,
+            // Not a security control: an unreadable policy should not start
+            // registering login items on its own.
+            force_launch_at_login: false,
             invalid_reason: Some(reason.into()),
         }
     }
@@ -186,6 +194,11 @@ impl ManagedPolicy {
             None => user_limit,
         };
         (period, limit)
+    }
+
+    /// Whether Typist should be registered to launch at login.
+    pub fn effective_autostart(&self, user_enabled: bool) -> bool {
+        self.force_launch_at_login || user_enabled
     }
 
     pub fn update_checks_allowed(&self, user_enabled: bool) -> bool {
@@ -321,6 +334,8 @@ pub fn parse_policy(
             p.max_log_level = Some(as_log_level(keys::MAX_LOG_LEVEL, v)?);
         } else if is(keys::DISABLE_DEBUG_MODE) {
             p.disable_debug_mode = as_bool(keys::DISABLE_DEBUG_MODE, v)?;
+        } else if is(keys::FORCE_LAUNCH_AT_LOGIN) {
+            p.force_launch_at_login = as_bool(keys::FORCE_LAUNCH_AT_LOGIN, v)?;
         } else {
             log::warn!("Ignoring unknown managed policy key '{}'", raw_key);
         }
@@ -654,6 +669,24 @@ mod tests {
     }
 
     #[test]
+    fn force_launch_at_login_overrides_user_opt_out() {
+        let p = resolve(
+            PolicySource::WindowsRegistry,
+            Ok(Some(map(&[("forcelaunchatlogin", PolicyValue::Int(1))]))),
+        );
+        assert!(p.invalid_reason.is_none());
+        assert!(p.force_launch_at_login);
+        assert!(p.effective_autostart(false));
+
+        let none = ManagedPolicy::none();
+        assert!(!none.effective_autostart(false));
+        assert!(none.effective_autostart(true));
+        assert!(
+            !ManagedPolicy::fail_closed(PolicySource::WindowsRegistry, "x").force_launch_at_login
+        );
+    }
+
+    #[test]
     fn invalid_policy_fails_closed() {
         for bad in [
             map(&[("DisableExternalProcessing", PolicyValue::Int(7))]),
@@ -771,6 +804,7 @@ mod tests {
             keys::MAX_HISTORY_ENTRIES,
             keys::MAX_LOG_LEVEL,
             keys::DISABLE_DEBUG_MODE,
+            keys::FORCE_LAUNCH_AT_LOGIN,
         ];
 
         // Linux JSON example.

@@ -4,6 +4,8 @@
     "checkUpdates": "アップデートを確認...",
     "copyLastTranscript": "最新の文字起こしをコピー",
     "unloadModel": "モデルをアンロード",
+    "startMeeting": "会議の録音を開始",
+    "stopMeeting": "会議の録音を停止",
     "model": "モデル",
     "quit": "終了",
     "cancel": "キャンセル"
@@ -14,6 +16,7 @@
     "advanced": "詳細設定",
     "postProcessing": "後処理",
     "history": "履歴",
+    "meetings": "会議",
     "debug": "デバッグ",
     "about": "概要"
   },
@@ -441,6 +444,69 @@
       "retranscribeError": "再文字起こしに失敗しました。もう一度お試しください。",
       "transcribing": "文字起こし中...",
       "transcriptionFailed": "文字起こしに失敗しました。リトライアイコンを使用して再文字起こしできます。"
+    },
+    "meetings": {
+      "title": "会議",
+      "untitled": "Untitled meeting",
+      "recorder": {
+        "title": "Meeting recording",
+        "description": "Records your microphone, and optionally your computer's audio, and transcribes it in chunks while the meeting runs.",
+        "idle": "Not recording",
+        "recording": "Recording meeting",
+        "finalising": "Finishing transcription...",
+        "start": "Start recording",
+        "stop": "Stop recording",
+        "micOnly": "Microphone only",
+        "withSystemAudio": "Microphone + system audio",
+        "segmentsCount": "Segments transcribed: {{count}}",
+        "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "startError": "Couldn't start the meeting recording: {{error}}",
+        "stopError": "Couldn't stop the meeting recording: {{error}}"
+      },
+      "systemAudio": {
+        "label": "Include system audio",
+        "description": "Also capture what others say through your speakers or headphones, not just your microphone.",
+        "unsupported": "Capturing system audio isn't supported on this platform yet, so only your microphone will be recorded."
+      },
+      "list": {
+        "title": "Past meetings",
+        "loading": "Loading meetings...",
+        "empty": "No meetings recorded yet.",
+        "hasSummary": "Has a summary"
+      },
+      "detail": {
+        "back": "Back to meetings",
+        "loading": "Loading meeting...",
+        "loadError": "Couldn't load the meeting: {{error}}",
+        "notFound": "This meeting no longer exists.",
+        "rename": "Rename",
+        "titlePlaceholder": "Meeting title",
+        "save": "Save",
+        "cancel": "Cancel",
+        "renameError": "Couldn't rename the meeting: {{error}}",
+        "delete": "Delete meeting",
+        "deleteTitle": "Delete meeting",
+        "deleteConfirm": "Delete \"{{title}}\"? Its transcript and summary will be removed. This can't be undone.",
+        "deleteError": "Couldn't delete the meeting: {{error}}",
+        "summaryTitle": "Summary",
+        "summarise": "Summarise",
+        "resummarise": "Summarise again",
+        "summarising": "Summarising...",
+        "noSummary": "No summary yet.",
+        "summaryNotConfigured": "Summaries use post-processing. Turn on post-processing in Advanced settings and set up a provider to summarise meetings.",
+        "summaryError": "Couldn't summarise the meeting: {{error}}",
+        "summaryErrorHint": "Check your post-processing provider, model and API key in the Post Process section.",
+        "transcriptTitle": "Transcript",
+        "copy": "Copy transcript",
+        "copied": "Copied",
+        "copyError": "Couldn't copy the transcript.",
+        "emptyTranscript": "No speech was transcribed in this meeting."
+      },
+      "errors": {
+        "startFailed": "Couldn't start the meeting recording: {{detail}}",
+        "stopFailed": "Couldn't stop the meeting recording cleanly: {{detail}}",
+        "transcriptionFailed": "Part of the meeting couldn't be transcribed. Check that a model is downloaded and selected. ({{detail}})"
+      }
     },
     "debug": {
       "title": "デバッグ",

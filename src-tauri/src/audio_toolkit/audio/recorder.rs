@@ -279,7 +279,9 @@ impl AudioRecorder {
         )
     }
 
-    fn get_preferred_config(
+    /// Preferred capture config for `device`: its native rate, best sample
+    /// format. Shared with meeting-mode capture.
+    pub(crate) fn get_preferred_config(
         device: &cpal::Device,
     ) -> Result<cpal::SupportedStreamConfig, Box<dyn std::error::Error>> {
         // Use the device's native/default sample rate and let the FrameResampler

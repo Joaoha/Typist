@@ -12,3 +12,4 @@ Windows Registry Editor Version 5.00
 "RecordingRetention"="days3"
 "MaxLogLevel"="info"
 "DisableDebugMode"=dword:00000001
+"ForceLaunchAtLogin"=dword:00000001

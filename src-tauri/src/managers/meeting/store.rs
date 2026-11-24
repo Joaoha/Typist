@@ -1,0 +1,339 @@
+//! Persistence for meetings, in the transcription-history SQLite database.
+//!
+//! The schema is added through the history database's migration list
+//! (`managers::history::MIGRATIONS`), so it is versioned with everything else
+//! in that file. Functions here take a plain connection so they can be tested
+//! against an in-memory database.
+
+use super::types::{MeetingDetail, MeetingSegment, MeetingSummary};
+use anyhow::{anyhow, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+
+/// Migration that creates the meeting tables. Appended to the history DB's
+/// migration list; never edit it once released (add a new migration instead).
+pub const MEETINGS_MIGRATION: &str = "
+CREATE TABLE IF NOT EXISTS meetings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    duration_secs INTEGER NOT NULL DEFAULT 0,
+    system_audio BOOLEAN NOT NULL DEFAULT 0,
+    summary TEXT
+);
+CREATE TABLE IF NOT EXISTS meeting_segments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    meeting_id INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    start_ms INTEGER NOT NULL,
+    end_ms INTEGER NOT NULL,
+    text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_meeting_segments_meeting
+    ON meeting_segments(meeting_id, start_ms);
+";
+
+/// Maximum characters in a list preview.
+pub const PREVIEW_CHARS: usize = 160;
+
+fn to_u64(v: i64) -> u64 {
+    u64::try_from(v).unwrap_or(0)
+}
+
+fn to_i64(v: u64) -> i64 {
+    i64::try_from(v).unwrap_or(i64::MAX)
+}
+
+/// Join segment texts into one transcript (one segment per line).
+pub fn transcript_text(segments: &[MeetingSegment]) -> String {
+    segments
+        .iter()
+        .map(|s| s.text.trim())
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// First `max_chars` characters of `text` on one line, with an ellipsis when
+/// shortened. Char-based so multi-byte text is never split.
+pub fn make_preview(text: &str, max_chars: usize) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() <= max_chars {
+        return flat;
+    }
+    let mut cut: String = flat.chars().take(max_chars).collect();
+    cut = cut.trim_end().to_string();
+    cut.push('…');
+    cut
+}
+
+pub fn create_meeting(
+    conn: &Connection,
+    title: &str,
+    started_at: i64,
+    system_audio: bool,
+) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO meetings (title, started_at, system_audio) VALUES (?1, ?2, ?3)",
+        params![title, started_at, system_audio],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// Store a transcribed segment and extend the meeting's duration to cover it,
+/// so the duration is right even if the app exits before the meeting stops.
+pub fn insert_segment(conn: &mut Connection, segment: &MeetingSegment) -> Result<()> {
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO meeting_segments (meeting_id, start_ms, end_ms, text)
+         VALUES (?1, ?2, ?3, ?4)",
+        params![
+            segment.meeting_id,
+            to_i64(segment.start_ms),
+            to_i64(segment.end_ms),
+            segment.text
+        ],
+    )?;
+    tx.execute(
+        "UPDATE meetings SET duration_secs = MAX(duration_secs, ?2) WHERE id = ?1",
+        params![segment.meeting_id, to_i64(segment.end_ms / 1000)],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn finish_meeting(conn: &Connection, id: i64, ended_at: i64, duration_secs: u64) -> Result<()> {
+    conn.execute(
+        "UPDATE meetings SET ended_at = ?2, duration_secs = MAX(duration_secs, ?3) WHERE id = ?1",
+        params![id, ended_at, to_i64(duration_secs)],
+    )?;
+    Ok(())
+}
+
+pub fn list_meetings(conn: &Connection) -> Result<Vec<MeetingSummary>> {
+    let mut stmt = conn.prepare(
+        "SELECT m.id, m.title, m.started_at, m.duration_secs,
+                (m.summary IS NOT NULL AND TRIM(m.summary) <> '') AS has_summary,
+                COALESCE((SELECT GROUP_CONCAT(text, ' ') FROM (
+                    SELECT s.text FROM meeting_segments s
+                    WHERE s.meeting_id = m.id
+                    ORDER BY s.start_ms
+                    LIMIT 3
+                )), '') AS preview
+         FROM meetings m
+         ORDER BY m.started_at DESC, m.id DESC",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        let preview: String = row.get("preview")?;
+        Ok(MeetingSummary {
+            id: row.get("id")?,
+            title: row.get("title")?,
+            started_at: row.get("started_at")?,
+            duration_secs: to_u64(row.get("duration_secs")?),
+            preview: make_preview(&preview, PREVIEW_CHARS),
+            has_summary: row.get("has_summary")?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+pub fn get_segments(conn: &Connection, meeting_id: i64) -> Result<Vec<MeetingSegment>> {
+    let mut stmt = conn.prepare(
+        "SELECT meeting_id, start_ms, end_ms, text FROM meeting_segments
+         WHERE meeting_id = ?1 ORDER BY start_ms, id",
+    )?;
+    let rows = stmt.query_map(params![meeting_id], |row| {
+        Ok(MeetingSegment {
+            meeting_id: row.get(0)?,
+            start_ms: to_u64(row.get(1)?),
+            end_ms: to_u64(row.get(2)?),
+            text: row.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+}
+
+pub fn get_meeting(conn: &Connection, id: i64) -> Result<Option<MeetingDetail>> {
+    let head = conn
+        .query_row(
+            "SELECT id, title, started_at, duration_secs, system_audio, summary
+             FROM meetings WHERE id = ?1",
+            params![id],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, bool>(4)?,
+                    row.get::<_, Option<String>>(5)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((id, title, started_at, duration_secs, system_audio, summary)) = head else {
+        return Ok(None);
+    };
+    Ok(Some(MeetingDetail {
+        id,
+        title,
+        started_at,
+        duration_secs: to_u64(duration_secs),
+        system_audio,
+        segments: get_segments(conn, id)?,
+        summary,
+    }))
+}
+
+/// Delete a meeting and its segments. Returns `false` if it did not exist.
+/// Segments are deleted explicitly rather than relying on `ON DELETE
+/// CASCADE`, which SQLite only honours when foreign keys are enabled on the
+/// connection (a build-time default that this code should not depend on).
+pub fn delete_meeting(conn: &mut Connection, id: i64) -> Result<bool> {
+    let tx = conn.transaction()?;
+    tx.execute(
+        "DELETE FROM meeting_segments WHERE meeting_id = ?1",
+        params![id],
+    )?;
+    let removed = tx.execute("DELETE FROM meetings WHERE id = ?1", params![id])?;
+    tx.commit()?;
+    Ok(removed > 0)
+}
+
+pub fn rename_meeting(conn: &Connection, id: i64, title: &str) -> Result<()> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err(anyhow!("Meeting title cannot be empty"));
+    }
+    let updated = conn.execute(
+        "UPDATE meetings SET title = ?2 WHERE id = ?1",
+        params![id, title],
+    )?;
+    if updated == 0 {
+        return Err(anyhow!("Meeting {} not found", id));
+    }
+    Ok(())
+}
+
+pub fn set_summary(conn: &Connection, id: i64, summary: &str) -> Result<()> {
+    let updated = conn.execute(
+        "UPDATE meetings SET summary = ?2 WHERE id = ?1",
+        params![id, summary],
+    )?;
+    if updated == 0 {
+        return Err(anyhow!("Meeting {} not found", id));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn conn() -> Connection {
+        let conn = Connection::open_in_memory().expect("open in-memory db");
+        conn.execute_batch(MEETINGS_MIGRATION).expect("migrate");
+        conn
+    }
+
+    fn seg(meeting_id: i64, start_ms: u64, end_ms: u64, text: &str) -> MeetingSegment {
+        MeetingSegment {
+            meeting_id,
+            start_ms,
+            end_ms,
+            text: text.to_string(),
+        }
+    }
+
+    #[test]
+    fn create_insert_and_read_back() {
+        let mut c = conn();
+        let id = create_meeting(&c, "Standup", 1_700_000_000, true).unwrap();
+        insert_segment(&mut c, &seg(id, 30_000, 61_500, "second part")).unwrap();
+        insert_segment(&mut c, &seg(id, 0, 30_000, "first part")).unwrap();
+
+        let m = get_meeting(&c, id).unwrap().expect("meeting exists");
+        assert_eq!(m.title, "Standup");
+        assert_eq!(m.started_at, 1_700_000_000);
+        assert!(m.system_audio);
+        assert_eq!(m.duration_secs, 61, "duration follows the last segment");
+        assert_eq!(m.summary, None);
+        let texts: Vec<_> = m.segments.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(texts, ["first part", "second part"], "ordered by start");
+
+        finish_meeting(&c, id, 1_700_000_070, 70).unwrap();
+        assert_eq!(get_meeting(&c, id).unwrap().unwrap().duration_secs, 70);
+        // finish never shortens a duration the segments already cover
+        finish_meeting(&c, id, 1_700_000_070, 5).unwrap();
+        assert_eq!(get_meeting(&c, id).unwrap().unwrap().duration_secs, 70);
+
+        assert!(get_meeting(&c, id + 1).unwrap().is_none());
+    }
+
+    #[test]
+    fn list_has_preview_and_summary_flag_newest_first() {
+        let mut c = conn();
+        let a = create_meeting(&c, "Old", 100, false).unwrap();
+        let b = create_meeting(&c, "New", 200, false).unwrap();
+        insert_segment(&mut c, &seg(a, 0, 1000, "hello")).unwrap();
+        insert_segment(&mut c, &seg(a, 1000, 2000, "world")).unwrap();
+        set_summary(&c, b, "a summary").unwrap();
+
+        let list = list_meetings(&c).unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].id, b);
+        assert!(list[0].has_summary);
+        assert_eq!(list[0].preview, "");
+        assert_eq!(list[1].id, a);
+        assert!(!list[1].has_summary);
+        assert_eq!(list[1].preview, "hello world");
+    }
+
+    #[test]
+    fn delete_removes_segments() {
+        let mut c = conn();
+        let a = create_meeting(&c, "A", 1, false).unwrap();
+        let b = create_meeting(&c, "B", 2, false).unwrap();
+        insert_segment(&mut c, &seg(a, 0, 1000, "a1")).unwrap();
+        insert_segment(&mut c, &seg(b, 0, 1000, "b1")).unwrap();
+
+        assert!(delete_meeting(&mut c, a).unwrap());
+        assert!(
+            !delete_meeting(&mut c, a).unwrap(),
+            "second delete is a no-op"
+        );
+        assert!(get_meeting(&c, a).unwrap().is_none());
+        let orphans: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM meeting_segments WHERE meeting_id = ?1",
+                [a],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(orphans, 0);
+        assert_eq!(get_meeting(&c, b).unwrap().unwrap().segments.len(), 1);
+    }
+
+    #[test]
+    fn rename_validates_and_trims() {
+        let c = conn();
+        let id = create_meeting(&c, "A", 1, false).unwrap();
+        rename_meeting(&c, id, "  Planning  ").unwrap();
+        assert_eq!(get_meeting(&c, id).unwrap().unwrap().title, "Planning");
+        assert!(rename_meeting(&c, id, "   ").is_err());
+        assert!(rename_meeting(&c, id + 99, "X").is_err());
+        assert!(set_summary(&c, id + 99, "X").is_err());
+    }
+
+    #[test]
+    fn preview_and_transcript_helpers() {
+        assert_eq!(make_preview("  a \n b  ", 10), "a b");
+        assert_eq!(make_preview("abcdef", 3), "abc…");
+        assert_eq!(make_preview("ééééé", 2), "éé…");
+        let segs = [
+            seg(1, 0, 1, " one "),
+            seg(1, 1, 2, "  "),
+            seg(1, 2, 3, "two"),
+        ];
+        assert_eq!(transcript_text(&segs), "one\ntwo");
+    }
+}

@@ -1,4 +1,5 @@
 // Re-export all audio components
+pub mod capture;
 mod device;
 mod recorder;
 mod resampler;

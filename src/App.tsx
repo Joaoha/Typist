@@ -7,7 +7,11 @@ import {
   checkAccessibilityPermission,
   checkMicrophonePermission,
 } from "tauri-plugin-macos-permissions-api";
-import { ModelStateEvent, RecordingErrorEvent } from "./lib/types/events";
+import {
+  MeetingErrorEvent,
+  ModelStateEvent,
+  RecordingErrorEvent,
+} from "./lib/types/events";
 import "./App.css";
 import AccessibilityPermissions from "./components/AccessibilityPermissions";
 import Footer from "./components/footer";
@@ -95,6 +99,24 @@ function App() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [settings?.debug_mode, updateSetting]);
+
+  // Meeting failures that happen outside a command call (tray/CLI toggles,
+  // chunk transcription) arrive as events; surface them as toasts.
+  useEffect(() => {
+    const unlisten = listen<MeetingErrorEvent>("meeting-error", (event) => {
+      const { kind, detail } = event.payload;
+      const key =
+        kind === "start_failed"
+          ? "settings.meetings.errors.startFailed"
+          : kind === "stop_failed"
+            ? "settings.meetings.errors.stopFailed"
+            : "settings.meetings.errors.transcriptionFailed";
+      toast.error(t(key, { detail }));
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, [t]);
 
   // Listen for recording errors from the backend and show a toast
   useEffect(() => {

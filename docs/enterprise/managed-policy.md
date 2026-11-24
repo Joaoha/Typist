@@ -42,6 +42,7 @@ restrictive.
 | `MaxHistoryEntries`           | DWORD / Integer / integer (0 to 100000)                            | Upper limit for kept unsaved history entries, applied in every retention mode (including time-based and `never`). Starred entries are never removed.                                                                                                                                                                                                                                                                                        |
 | `MaxLogLevel`                 | REG_SZ / String / string                                           | Cap on log verbosity: `error`, `warn`, `info`, `debug`, `trace`. Logs never contain transcripts, prompts, vocabulary, API keys or provider response bodies at any level.                                                                                                                                                                                                                                                                    |
 | `DisableDebugMode`            | DWORD 0/1 / Boolean / boolean                                      | `1` prevents debug mode (UI toggle and `--debug`).                                                                                                                                                                                                                                                                                                                                                                                          |
+| `ForceLaunchAtLogin`          | DWORD 0/1 / Boolean / boolean                                      | `1` starts Typist hidden in the tray at every login and locks "Launch on Startup" on, so the shortcut works without opening the app.                                                                                                                                                                                                                                                                                                        |
 
 Unknown keys are ignored and logged, so newer templates do not break older
 app versions.
@@ -81,6 +82,7 @@ DisableModelDownloads       = 1      (with models pre-staged)
 RecordingRetention          = days3  (or your records policy)
 MaxLogLevel                 = info
 DisableDebugMode            = 1
+ForceLaunchAtLogin          = 1
 ```
 
 ## Verifying on a device
