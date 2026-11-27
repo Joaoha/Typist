@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import {
   Check,
@@ -25,9 +26,31 @@ import { buildTimeline } from "@/utils/meetingTimeline";
 const toDataUrl = (data: MeetingAssetData) =>
   `data:${data.asset.mime};base64,${data.data_base64}`;
 
-// Thumbnails are small and immutable: keep them for the session so lists
-// and the live view do not reload them on every render.
+// Thumbnails are small and immutable: keep recently shown ones so lists and
+// the live view do not reload them on every render. Bounded (least recently
+// used first out) so browsing many meetings does not grow memory forever.
+const THUMBNAIL_CACHE_LIMIT = 120;
 const thumbnailCache = new Map<number, string>();
+
+const getCachedThumbnail = (id: number): string | undefined => {
+  const url = thumbnailCache.get(id);
+  if (url !== undefined) {
+    // Re-insert to mark as most recently used.
+    thumbnailCache.delete(id);
+    thumbnailCache.set(id, url);
+  }
+  return url;
+};
+
+const cacheThumbnail = (id: number, url: string) => {
+  thumbnailCache.delete(id);
+  thumbnailCache.set(id, url);
+  while (thumbnailCache.size > THUMBNAIL_CACHE_LIMIT) {
+    const oldest = thumbnailCache.keys().next().value;
+    if (oldest === undefined) break;
+    thumbnailCache.delete(oldest);
+  }
+};
 
 const assetTimeMs = (asset: MeetingAsset) =>
   Math.round(asset.offset_seconds * 1000);
@@ -43,7 +66,7 @@ export const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
 }) => {
   const { t } = useTranslation();
   const [src, setSrc] = useState<string | null>(
-    () => thumbnailCache.get(asset.id) ?? null,
+    () => getCachedThumbnail(asset.id) ?? null,
   );
   const [failed, setFailed] = useState(false);
 
@@ -56,7 +79,7 @@ export const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
         if (cancelled) return;
         if (result.status === "ok") {
           const url = toDataUrl(result.data);
-          thumbnailCache.set(asset.id, url);
+          cacheThumbnail(asset.id, url);
           setSrc(url);
         } else {
           console.error("Failed to load screenshot thumbnail:", result.error);
@@ -137,7 +160,7 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
   useEffect(() => {
     if (!asset) return;
     let cancelled = false;
-    setSrc(thumbnailCache.get(asset.id) ?? null);
+    setSrc(getCachedThumbnail(asset.id) ?? null);
     setFailed(false);
     setEditing(false);
     commands
@@ -203,6 +226,16 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
 
   const handleDelete = async () => {
     if (!asset) return;
+    const confirmed = await ask(
+      t("settings.meetings.screenshots.deleteConfirm", {
+        time: formatOffsetMs(assetTimeMs(asset)),
+      }),
+      {
+        title: t("settings.meetings.screenshots.deleteTitle"),
+        kind: "warning",
+      },
+    );
+    if (!confirmed) return;
     try {
       const result = await commands.deleteMeetingAsset(asset.id);
       if (result.status === "ok") {
