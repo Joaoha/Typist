@@ -110,7 +110,9 @@ function App() {
           ? "settings.meetings.errors.startFailed"
           : kind === "stop_failed"
             ? "settings.meetings.errors.stopFailed"
-            : "settings.meetings.errors.transcriptionFailed";
+            : kind === "screenshot_failed"
+              ? "settings.meetings.errors.screenshotFailed"
+              : "settings.meetings.errors.transcriptionFailed";
       toast.error(t(key, { detail }));
     });
     return () => {

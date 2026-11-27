@@ -4,6 +4,9 @@ import { listen } from "@tauri-apps/api/event";
 import type {
   AppSettings as Settings,
   AudioDevice,
+  MeetingAutoRecordApps,
+  MeetingAutoRecordMode,
+  MeetingScreenshotTarget,
   WhisperAcceleratorSetting,
   OrtAcceleratorSetting,
   PhraseCorrection,
@@ -160,6 +163,16 @@ const settingUpdaters: {
     commands.changeWhisperGpuDevice(value as number),
   extra_recording_buffer_ms: (value) =>
     commands.changeExtraRecordingBufferSetting(value as number),
+  meeting_auto_record: (value) =>
+    commands.changeMeetingAutoRecordSetting(value as MeetingAutoRecordMode),
+  meeting_auto_record_apps: (value) =>
+    commands.changeMeetingAutoRecordAppsSetting(value as MeetingAutoRecordApps),
+  meeting_auto_stop_grace_secs: (value) =>
+    commands.changeMeetingAutoStopGraceSetting(value as number),
+  meeting_screenshot_target: (value) =>
+    commands.changeMeetingScreenshotTargetSetting(
+      value as MeetingScreenshotTarget,
+    ),
 };
 
 export const useSettingsStore = create<SettingsStore>()(
