@@ -7405,6 +7405,7 @@ dependencies = [
  "libc",
  "log",
  "natural",
+ "objc2-app-kit",
  "once_cell",
  "plist",
  "rdev 0.5.0-2",

@@ -401,6 +401,9 @@ fn register_all_shortcuts_for_implementation(
         if id == "transcribe_with_post_process" && !current_settings.post_process_enabled {
             continue;
         }
+        if !crate::transforms::registry::should_register_default_binding(id, &current_settings) {
+            continue;
+        }
 
         let mut binding = current_settings
             .bindings
@@ -436,6 +439,17 @@ fn register_all_shortcuts_for_implementation(
                 "Failed to register shortcut '{}' for {:?}: {}",
                 id, implementation, e
             );
+        }
+    }
+
+    // Per-transform shortcuts are not default bindings (S6).
+    for binding in crate::transforms::registry::extra_bindings(&current_settings) {
+        let result = match implementation {
+            KeyboardImplementation::Tauri => tauri_impl::register_shortcut(app, binding),
+            KeyboardImplementation::HandyKeys => handy_keys::register_shortcut(app, binding),
+        };
+        if let Err(e) = result {
+            error!("Failed to register a transform shortcut: {}", e);
         }
     }
 

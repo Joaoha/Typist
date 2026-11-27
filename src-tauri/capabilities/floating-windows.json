@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "floating-windows",
+  "description": "Scratchpad and transform picker windows: events and window basics only",
+  "windows": ["scratchpad", "transform_picker"],
+  "permissions": ["core:default"]
+}
