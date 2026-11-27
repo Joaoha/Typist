@@ -99,7 +99,8 @@
     },
     "errors": {
       "loadModels": "Не удалось загрузить доступные модели.",
-      "downloadModel": "Не удалось загрузить модель: {{error}}."
+      "downloadModel": "Не удалось загрузить модель: {{error}}.",
+      "selectModel": "Failed to select model. Please try again."
     },
     "permissions": {
       "title": "Требуются разрешения",
@@ -115,10 +116,14 @@
       "grant": "Предоставить разрешение",
       "granted": "Предоставлено",
       "waiting": "Ожидание...",
+      "waitingHint": "Already granted it? macOS sometimes needs a restart to detect the change.",
+      "restart": "Restart Typist",
+      "recheck": "Recheck now",
       "allGranted": "Всё готово!",
       "errors": {
         "checkFailed": "Не удалось проверить разрешения. Пожалуйста, попробуйте снова.",
-        "requestFailed": "Не удалось запросить разрешение. Пожалуйста, попробуйте снова."
+        "requestFailed": "Не удалось запросить разрешение. Пожалуйста, попробуйте снова.",
+        "restartFailed": "Couldn't restart automatically. Please quit and reopen Typist."
       }
     }
   },
@@ -279,7 +284,8 @@
       },
       "autostart": {
         "label": "Запускать при старте",
-        "description": "Автоматически запускать Typist при входе в систему."
+        "description": "Автоматически запускать Typist при входе в систему.",
+        "managed": "Your administrator requires Typist to start in the system tray when you log in."
       },
       "showTrayIcon": {
         "label": "Показать значок в трее",
@@ -359,6 +365,20 @@
         "add": "Добавить",
         "remove": "Удалить {{word}}",
         "duplicate": "\"{{word}}\" уже существует"
+      },
+      "corrections": {
+        "title": "Recorded Corrections",
+        "description": "Teach Typist a fix by example: record yourself saying a word, see exactly what was transcribed, then type what you meant. That exact phrase will be corrected automatically from then on.",
+        "record": "Record a word",
+        "stop": "Stop",
+        "listening": "Listening — say the word, then Stop",
+        "transcribing": "Transcribing…",
+        "heardLabel": "Heard:",
+        "intendedPlaceholder": "What you meant",
+        "save": "Save correction",
+        "cancel": "Cancel",
+        "nothingHeard": "Didn't catch anything — try recording again.",
+        "remove": "Remove correction for {{word}}"
       }
     },
     "postProcessing": {
@@ -443,7 +463,21 @@
       "retranscribe": "Перетранскрибировать",
       "retranscribeError": "Не удалось перетранскрибировать. Пожалуйста, попробуйте снова.",
       "transcribing": "Транскрибирование...",
-      "transcriptionFailed": "Транскрипция не удалась. Вы можете перетранскрибировать, используя значок повтора."
+      "transcriptionFailed": "Транскрипция не удалась. Вы можете перетранскрибировать, используя значок повтора.",
+      "originalLabel": "Original",
+      "cleanedLabel": "Cleaned",
+      "dictionary": {
+        "title": "Fix words / add corrections",
+        "hint": "Tap words from the original to fill \"Heard\", type what you meant, then save an exact correction — or add the correct word to your Custom Words list.",
+        "heardPlaceholder": "Heard (as transcribed)",
+        "correctPlaceholder": "What you meant",
+        "saveCorrection": "Save correction",
+        "addWord": "Add to Custom Words",
+        "added": "Added \"{{word}}\" to Custom Words",
+        "duplicate": "\"{{word}}\" is already in Custom Words",
+        "correctionAdded": "Saved correction: \"{{from}}\" → \"{{to}}\"",
+        "correctionDuplicate": "A correction for \"{{from}}\" already exists"
+      }
     },
     "meetings": {
       "title": "Встречи",
@@ -688,6 +722,10 @@
     "modelLoadFailedUnknown": "неизвестная модель",
     "pasteFailedTitle": "Не удалось вставить текст",
     "pasteFailed": "Не удалось вставить текст в активное приложение.",
+    "appCrashed": "Something went wrong",
+    "anErrorOccurred": "An unexpected error occurred.",
+    "reloadApp": "Reload App",
+    "selectModel": "Failed to select model. Please try again.",
     "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {
