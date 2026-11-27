@@ -99,7 +99,8 @@
     },
     "errors": {
       "loadModels": "Không thể tải các mô hình có sẵn",
-      "downloadModel": "Không thể tải mô hình: {{error}}"
+      "downloadModel": "Không thể tải mô hình: {{error}}",
+      "selectModel": "Failed to select model. Please try again."
     },
     "permissions": {
       "title": "Cần cấp quyền",
@@ -115,10 +116,14 @@
       "grant": "Cấp quyền",
       "granted": "Đã cấp",
       "waiting": "Đang chờ...",
+      "waitingHint": "Already granted it? macOS sometimes needs a restart to detect the change.",
+      "restart": "Restart Typist",
+      "recheck": "Recheck now",
       "allGranted": "Hoàn tất!",
       "errors": {
         "checkFailed": "Không thể kiểm tra quyền. Vui lòng thử lại.",
-        "requestFailed": "Không thể yêu cầu quyền. Vui lòng thử lại."
+        "requestFailed": "Không thể yêu cầu quyền. Vui lòng thử lại.",
+        "restartFailed": "Couldn't restart automatically. Please quit and reopen Typist."
       }
     }
   },
@@ -279,7 +284,8 @@
       },
       "autostart": {
         "label": "Khởi động cùng hệ thống",
-        "description": "Tự động khởi động Typist khi bạn đăng nhập vào máy tính."
+        "description": "Tự động khởi động Typist khi bạn đăng nhập vào máy tính.",
+        "managed": "Your administrator requires Typist to start in the system tray when you log in."
       },
       "showTrayIcon": {
         "label": "Hiển thị biểu tượng khay",
@@ -359,6 +365,20 @@
         "add": "Thêm",
         "remove": "Xóa {{word}}",
         "duplicate": "\"{{word}}\" đã tồn tại"
+      },
+      "corrections": {
+        "title": "Recorded Corrections",
+        "description": "Teach Typist a fix by example: record yourself saying a word, see exactly what was transcribed, then type what you meant. That exact phrase will be corrected automatically from then on.",
+        "record": "Record a word",
+        "stop": "Stop",
+        "listening": "Listening — say the word, then Stop",
+        "transcribing": "Transcribing…",
+        "heardLabel": "Heard:",
+        "intendedPlaceholder": "What you meant",
+        "save": "Save correction",
+        "cancel": "Cancel",
+        "nothingHeard": "Didn't catch anything — try recording again.",
+        "remove": "Remove correction for {{word}}"
       }
     },
     "postProcessing": {
@@ -443,7 +463,21 @@
       "retranscribe": "Phiên âm lại",
       "retranscribeError": "Không thể phiên âm lại. Vui lòng thử lại.",
       "transcribing": "Đang phiên âm...",
-      "transcriptionFailed": "Phiên âm thất bại. Bạn có thể phiên âm lại bằng biểu tượng thử lại."
+      "transcriptionFailed": "Phiên âm thất bại. Bạn có thể phiên âm lại bằng biểu tượng thử lại.",
+      "originalLabel": "Original",
+      "cleanedLabel": "Cleaned",
+      "dictionary": {
+        "title": "Fix words / add corrections",
+        "hint": "Tap words from the original to fill \"Heard\", type what you meant, then save an exact correction — or add the correct word to your Custom Words list.",
+        "heardPlaceholder": "Heard (as transcribed)",
+        "correctPlaceholder": "What you meant",
+        "saveCorrection": "Save correction",
+        "addWord": "Add to Custom Words",
+        "added": "Added \"{{word}}\" to Custom Words",
+        "duplicate": "\"{{word}}\" is already in Custom Words",
+        "correctionAdded": "Saved correction: \"{{from}}\" → \"{{to}}\"",
+        "correctionDuplicate": "A correction for \"{{from}}\" already exists"
+      }
     },
     "meetings": {
       "title": "Cuộc họp",
@@ -688,6 +722,10 @@
     "modelLoadFailedUnknown": "mô hình không xác định",
     "pasteFailedTitle": "Không thể dán văn bản",
     "pasteFailed": "Không thể dán văn bản vào ứng dụng đang hoạt động.",
+    "appCrashed": "Something went wrong",
+    "anErrorOccurred": "An unexpected error occurred.",
+    "reloadApp": "Reload App",
+    "selectModel": "Failed to select model. Please try again.",
     "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {
