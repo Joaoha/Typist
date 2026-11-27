@@ -44,6 +44,10 @@ static MIGRATIONS: &[M] = &[
     ),
     // Meeting mode: meetings and their transcribed segments.
     M::up(crate::managers::meeting::store::MEETINGS_MIGRATION),
+    // Insights: recording length (for words per minute) and the app the
+    // user was dictating into (for "top apps"). Both NULL on older rows.
+    M::up("ALTER TABLE transcription_history ADD COLUMN duration_ms INTEGER;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN app_name TEXT;"),
 ];
 
 /// How often the background worker re-applies retention.
@@ -114,6 +118,17 @@ pub struct HistoryEntry {
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
     pub post_process_requested: bool,
+    /// Length of the recording in milliseconds, if known.
+    pub duration_ms: Option<i64>,
+    /// Frontmost application when the dictation finished, if known.
+    pub app_name: Option<String>,
+}
+
+/// Optional facts about a dictation captured alongside its text.
+#[derive(Clone, Debug, Default)]
+pub struct EntryMetadata {
+    pub duration_ms: Option<i64>,
+    pub app_name: Option<String>,
 }
 
 pub struct HistoryManager {
@@ -264,6 +279,8 @@ impl HistoryManager {
             post_processed_text: row.get("post_processed_text")?,
             post_process_prompt: row.get("post_process_prompt")?,
             post_process_requested: row.get("post_process_requested")?,
+            duration_ms: row.get("duration_ms")?,
+            app_name: row.get("app_name")?,
         })
     }
 
@@ -273,6 +290,7 @@ impl HistoryManager {
 
     /// Save a new history entry to the database.
     /// The WAV file should already have been written to the recordings directory.
+    #[allow(dead_code)]
     pub fn save_entry(
         &self,
         file_name: String,
@@ -280,6 +298,26 @@ impl HistoryManager {
         post_process_requested: bool,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
+    ) -> Result<HistoryEntry> {
+        self.save_entry_with_metadata(
+            file_name,
+            transcription_text,
+            post_process_requested,
+            post_processed_text,
+            post_process_prompt,
+            EntryMetadata::default(),
+        )
+    }
+
+    /// [`Self::save_entry`] plus the recording length and frontmost app.
+    pub fn save_entry_with_metadata(
+        &self,
+        file_name: String,
+        transcription_text: String,
+        post_process_requested: bool,
+        post_processed_text: Option<String>,
+        post_process_prompt: Option<String>,
+        metadata: EntryMetadata,
     ) -> Result<HistoryEntry> {
         let timestamp = Utc::now().timestamp();
         let title = self.format_timestamp_title(timestamp);
@@ -294,8 +332,10 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                post_process_requested,
+                duration_ms,
+                app_name
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 &file_name,
                 timestamp,
@@ -305,6 +345,8 @@ impl HistoryManager {
                 &post_processed_text,
                 &post_process_prompt,
                 post_process_requested,
+                metadata.duration_ms,
+                &metadata.app_name,
             ],
         )?;
 
@@ -318,6 +360,8 @@ impl HistoryManager {
             post_processed_text,
             post_process_prompt,
             post_process_requested,
+            duration_ms: metadata.duration_ms,
+            app_name: metadata.app_name,
         };
 
         debug!("Saved history entry with id {}", entry.id);
@@ -365,7 +409,7 @@ impl HistoryManager {
 
         let entry = conn
             .query_row(
-                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                  FROM transcription_history WHERE id = ?1",
                 params![id],
                 Self::map_history_entry,
@@ -689,7 +733,7 @@ impl HistoryManager {
             (Some(cursor_id), Some(lim)) => {
                 let fetch_count = (lim + 1) as i64;
                 let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                      FROM transcription_history
                      WHERE id < ?1
                      ORDER BY id DESC
@@ -703,7 +747,7 @@ impl HistoryManager {
             (None, Some(lim)) => {
                 let fetch_count = (lim + 1) as i64;
                 let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                      FROM transcription_history
                      ORDER BY id DESC
                      LIMIT ?1",
@@ -715,7 +759,7 @@ impl HistoryManager {
             }
             (_, None) => {
                 let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                      FROM transcription_history
                      ORDER BY id DESC",
                 )?;
@@ -734,6 +778,110 @@ impl HistoryManager {
         Ok(PaginatedHistory { entries, has_more })
     }
 
+    /// Entries whose raw or cleaned text (or app name) contains `query`,
+    /// newest first, paginated like [`Self::get_history_entries`]. An empty
+    /// query returns the unfiltered history.
+    pub async fn search_history_entries(
+        &self,
+        query: &str,
+        cursor: Option<i64>,
+        limit: Option<usize>,
+    ) -> Result<PaginatedHistory> {
+        let query = query.trim();
+        if query.is_empty() {
+            return self.get_history_entries(cursor, limit).await;
+        }
+        let conn = self.get_connection()?;
+        Self::search_history_entries_with_conn(&conn, query, cursor, limit)
+    }
+
+    fn search_history_entries_with_conn(
+        conn: &Connection,
+        query: &str,
+        cursor: Option<i64>,
+        limit: Option<usize>,
+    ) -> Result<PaginatedHistory> {
+        let limit = limit.unwrap_or(50).clamp(1, 100);
+        let pattern = like_pattern(query);
+        let mut stmt = conn.prepare(
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
+             FROM transcription_history
+             WHERE (?2 IS NULL OR id < ?2)
+               AND (transcription_text LIKE ?1 ESCAPE '!'
+                    OR post_processed_text LIKE ?1 ESCAPE '!'
+                    OR app_name LIKE ?1 ESCAPE '!')
+             ORDER BY id DESC
+             LIMIT ?3",
+        )?;
+        let mut entries = stmt
+            .query_map(
+                params![pattern, cursor, (limit + 1) as i64],
+                Self::map_history_entry,
+            )?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let has_more = entries.len() > limit;
+        if has_more {
+            entries.pop();
+        }
+        Ok(PaginatedHistory { entries, has_more })
+    }
+
+    /// Every completed dictation, reduced to what Insights needs. Rows saved
+    /// before durations were recorded get theirs from the WAV header once.
+    pub fn stats_entries(&self) -> Result<Vec<crate::insights::StatsEntry>> {
+        let conn = self.get_connection()?;
+        let rows: Vec<(i64, String, crate::insights::StatsEntry)> = {
+            let mut stmt = conn.prepare(
+                "SELECT id, file_name, timestamp, transcription_text, post_processed_text, duration_ms, app_name
+                 FROM transcription_history
+                 WHERE transcription_text != ''
+                 ORDER BY timestamp ASC",
+            )?;
+            let mapped = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>("id")?,
+                    row.get::<_, String>("file_name")?,
+                    crate::insights::StatsEntry {
+                        timestamp: row.get("timestamp")?,
+                        raw_text: row.get("transcription_text")?,
+                        processed_text: row.get("post_processed_text")?,
+                        duration_ms: row.get("duration_ms")?,
+                        app_name: row.get("app_name")?,
+                    },
+                ))
+            })?;
+            mapped.collect::<std::result::Result<Vec<_>, _>>()?
+        };
+
+        let mut entries = Vec::with_capacity(rows.len());
+        for (id, file_name, mut entry) in rows {
+            if entry.duration_ms.is_none() {
+                // 0 marks "unknown" so a missing file is not re-read every time.
+                let duration = self.wav_duration_ms(&file_name).unwrap_or(0);
+                if let Err(e) = conn.execute(
+                    "UPDATE transcription_history SET duration_ms = ?1 WHERE id = ?2",
+                    params![duration, id],
+                ) {
+                    warn!("Could not store a recording duration: {}", e);
+                }
+                entry.duration_ms = Some(duration);
+            }
+            entries.push(entry);
+        }
+        Ok(entries)
+    }
+
+    /// Length of a saved recording, read from its WAV header.
+    fn wav_duration_ms(&self, file_name: &str) -> Option<i64> {
+        let path = recording_path(&self.recordings_dir, file_name)?;
+        let reader = hound::WavReader::open(path).ok()?;
+        let rate = reader.spec().sample_rate;
+        if rate == 0 {
+            return None;
+        }
+        Some(i64::from(reader.duration()) * 1000 / i64::from(rate))
+    }
+
     #[cfg(test)]
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
@@ -746,7 +894,9 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
+                post_process_requested,
+                duration_ms,
+                app_name
              FROM transcription_history
              ORDER BY timestamp DESC
              LIMIT 1",
@@ -773,7 +923,9 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
+                post_process_requested,
+                duration_ms,
+                app_name
              FROM transcription_history
              WHERE transcription_text != ''
              ORDER BY timestamp DESC
@@ -831,7 +983,9 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
+                post_process_requested,
+                duration_ms,
+                app_name
              FROM transcription_history
              WHERE id = ?1",
         )?;
@@ -877,6 +1031,27 @@ impl HistoryManager {
     }
 }
 
+/// Length in milliseconds of `sample_count` samples of 16 kHz recorder audio.
+pub fn samples_to_duration_ms(sample_count: usize) -> i64 {
+    let rate = i64::from(crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE);
+    (sample_count as i64).saturating_mul(1000) / rate
+}
+
+/// A SQL `LIKE` pattern matching `query` anywhere, with `%`, `_` and the
+/// escape character itself escaped (use with `ESCAPE '!'`).
+fn like_pattern(query: &str) -> String {
+    let mut pattern = String::with_capacity(query.len() + 2);
+    pattern.push('%');
+    for c in query.chars() {
+        if matches!(c, '%' | '_' | '!') {
+            pattern.push('!');
+        }
+        pattern.push(c);
+    }
+    pattern.push('%');
+    pattern
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -894,7 +1069,9 @@ mod tests {
                 transcription_text TEXT NOT NULL,
                 post_processed_text TEXT,
                 post_process_prompt TEXT,
-                post_process_requested BOOLEAN NOT NULL DEFAULT 0
+                post_process_requested BOOLEAN NOT NULL DEFAULT 0,
+                duration_ms INTEGER,
+                app_name TEXT
             );",
         )
         .expect("create transcription_history table");
@@ -947,6 +1124,56 @@ mod tests {
         assert_eq!(entry.timestamp, 200);
         assert_eq!(entry.transcription_text, "second");
         assert_eq!(entry.post_processed_text.as_deref(), Some("processed"));
+    }
+
+    #[test]
+    fn like_pattern_escapes_wildcards() {
+        assert_eq!(like_pattern("hello"), "%hello%");
+        assert_eq!(like_pattern("50% off_now!"), "%50!% off!_now!!%");
+    }
+
+    #[test]
+    fn samples_convert_to_milliseconds() {
+        assert_eq!(samples_to_duration_ms(16_000), 1_000);
+        assert_eq!(samples_to_duration_ms(8_000), 500);
+        assert_eq!(samples_to_duration_ms(0), 0);
+    }
+
+    fn search(
+        conn: &Connection,
+        q: &str,
+        cursor: Option<i64>,
+        limit: Option<usize>,
+    ) -> PaginatedHistory {
+        HistoryManager::search_history_entries_with_conn(conn, q, cursor, limit).expect("search")
+    }
+
+    #[test]
+    fn search_matches_raw_and_cleaned_text_and_paginates() {
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "buy milk", None);
+        insert_entry(&conn, 200, "um the report", Some("The quarterly report."));
+        insert_entry(&conn, 300, "report the bug", None);
+        insert_entry(&conn, 400, "unrelated", None);
+        insert_entry(&conn, 500, "100% done", None);
+
+        let page = search(&conn, "REPORT", None, Some(1));
+        assert_eq!(page.entries.len(), 1);
+        assert_eq!(page.entries[0].timestamp, 300);
+        assert!(page.has_more);
+
+        let next = search(&conn, "report", Some(page.entries[0].id), Some(10));
+        assert_eq!(next.entries.len(), 1);
+        assert_eq!(next.entries[0].timestamp, 200);
+        assert!(!next.has_more);
+
+        assert_eq!(search(&conn, "quarterly", None, None).entries.len(), 1);
+
+        // Wildcards are literal: "0%" only matches the entry containing it.
+        let literal = search(&conn, "0%", None, None);
+        assert_eq!(literal.entries.len(), 1);
+        assert_eq!(literal.entries[0].timestamp, 500);
+        assert!(search(&conn, "_", None, None).entries.is_empty());
     }
 
     #[test]

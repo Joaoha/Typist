@@ -174,3 +174,41 @@ pub async fn update_recording_retention_period(
 
     Ok(())
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn search_history_entries(
+    _app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    query: String,
+    cursor: Option<i64>,
+    limit: Option<usize>,
+) -> Result<PaginatedHistory, String> {
+    history_manager
+        .search_history_entries(&query, cursor, limit)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Usage statistics for the Insights view, computed locally from history.
+/// `utc_offset_minutes` is the user's offset from UTC (e.g. 60 for UTC+1),
+/// so days and hours are the user's local ones.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_insights(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    utc_offset_minutes: i32,
+) -> Result<crate::insights::InsightsSummary, String> {
+    let entries = match history_manager.stats_entries() {
+        Ok(entries) => entries,
+        Err(e) => return Err(e.to_string()),
+    };
+    let custom_words = crate::settings::get_settings(&app).custom_words;
+    Ok(crate::insights::compute_insights(
+        &entries,
+        &custom_words,
+        chrono::Utc::now().timestamp(),
+        crate::insights::offset_from_minutes(utc_offset_minutes),
+    ))
+}

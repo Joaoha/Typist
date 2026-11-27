@@ -797,6 +797,15 @@ impl ShortcutAction for TranscribeAction {
                     utils::hide_recording_overlay(&ah);
                     change_tray_icon(&ah, TrayIconState::Idle);
                 } else {
+                    // The app being dictated into, read before transcription
+                    // so a slow model doesn't give the user time to switch.
+                    let duration_ms =
+                        crate::managers::history::samples_to_duration_ms(samples.len());
+                    let metadata = crate::managers::history::EntryMetadata {
+                        duration_ms: Some(duration_ms),
+                        app_name: crate::active_app::frontmost_app_name(),
+                    };
+
                     // Save WAV concurrently with transcription
                     let sample_count = samples.len();
                     let file_name = format!("typist-{}.wav", chrono::Utc::now().timestamp());
@@ -853,12 +862,13 @@ impl ShortcutAction for TranscribeAction {
 
                             // Save to history if WAV was saved
                             if wav_saved {
-                                if let Err(err) = hm.save_entry(
+                                if let Err(err) = hm.save_entry_with_metadata(
                                     file_name,
                                     transcription,
                                     post_process,
                                     processed.post_processed_text.clone(),
                                     processed.post_process_prompt.clone(),
+                                    metadata,
                                 ) {
                                     error!("Failed to save history entry: {}", err);
                                 }
@@ -896,12 +906,13 @@ impl ShortcutAction for TranscribeAction {
                             debug!("Global Shortcut Transcription error: {}", err);
                             // Save entry with empty text so user can retry
                             if wav_saved {
-                                if let Err(save_err) = hm.save_entry(
+                                if let Err(save_err) = hm.save_entry_with_metadata(
                                     file_name,
                                     String::new(),
                                     post_process,
                                     None,
                                     None,
+                                    metadata,
                                 ) {
                                     error!("Failed to save failed history entry: {}", save_err);
                                 }
