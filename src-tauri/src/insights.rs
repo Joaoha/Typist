@@ -378,11 +378,17 @@ mod tests {
     #[test]
     fn cleanup_counts_removed_and_changed_words() {
         // "um" and "like" removed, nothing else changed.
-        assert_eq!(words_cleaned_up("um so I like went home", "So I went home."), 2);
+        assert_eq!(
+            words_cleaned_up("um so I like went home", "So I went home."),
+            2
+        );
         // Identical text (punctuation and case aside) changes nothing.
         assert_eq!(words_cleaned_up("hello world", "Hello, world."), 0);
         // A substituted word counts once.
-        assert_eq!(words_cleaned_up("their going home", "they're going home"), 1);
+        assert_eq!(
+            words_cleaned_up("their going home", "they're going home"),
+            1
+        );
         assert_eq!(words_cleaned_up("", "anything"), 0);
     }
 

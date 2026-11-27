@@ -1,5 +1,5 @@
-use crate::security::recording_paths::{is_app_generated_recording_name, recording_path};
 use crate::insights::{StatsEntry, TextStats};
+use crate::security::recording_paths::{is_app_generated_recording_name, recording_path};
 use crate::settings::RecordingRetentionPeriod;
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Local, Utc};
