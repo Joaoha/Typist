@@ -742,12 +742,17 @@
       "unsave": "Unstar",
       "delete": "Delete",
       "deleteError": "Couldn't delete this dictation.",
-      "inApp": "in {{app}}"
+      "inApp": "in {{app}}",
+      "retentionLimit_one": "Only your most recent dictation is kept here.",
+      "retentionLimit_other": "Only your most recent {{count}} dictations are kept here.",
+      "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
+      "retentionInsights": "Insights still counts every dictation.",
+      "retentionAction": "Change retention"
     }
   },
   "insights": {
     "title": "Insights",
-    "subtitle": "Calculated on this device from your dictation history.",
+    "subtitle": "Calculated on this device from every dictation, including ones whose transcripts have been removed by retention.",
     "loading": "Crunching your numbers...",
     "error": "Couldn't load insights.",
     "empty": "Dictate a few times and your stats will appear here.",
@@ -756,7 +761,7 @@
       "averageWpm": "Average speed",
       "wpmUnit": "wpm",
       "wordsCleanedUp": "Words cleaned up",
-      "dictionaryWords": "Dictionary words used",
+      "replacements": "Replacements",
       "dictations": "Dictations",
       "timeDictating": "Time dictating",
       "currentStreak": "Current streak",
@@ -769,7 +774,7 @@
     "hints": {
       "averageWpm": "Spoken words divided by recording time.",
       "wordsCleanedUp": "Words removed or changed by post-processing.",
-      "dictionaryWords": "Times your custom words appeared in pasted text."
+      "replacements": "Dictionary corrections applied to your dictations."
     },
     "heatmap": {
       "title": "Activity",

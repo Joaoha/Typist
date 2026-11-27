@@ -259,9 +259,9 @@ export const InsightsView: React.FC = () => {
             hint={t("insights.hints.wordsCleanedUp")}
           />
           <StatCard
-            label={t("insights.cards.dictionaryWords")}
-            value={formatCompact(insights.dictionary_words_used, locale)}
-            hint={t("insights.hints.dictionaryWords")}
+            label={t("insights.cards.replacements")}
+            value={formatCompact(insights.replacements, locale)}
+            hint={t("insights.hints.replacements")}
           />
           <StatCard
             label={t("insights.cards.dictations")}

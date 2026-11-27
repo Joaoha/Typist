@@ -88,10 +88,16 @@ pub async fn retry_history_entry_transcription(
     transcription_manager.initiate_model_load();
 
     let tm = Arc::clone(&transcription_manager);
-    let transcription = tauri::async_runtime::spawn_blocking(move || tm.transcribe(samples))
-        .await
-        .map_err(|e| format!("Transcription task panicked: {}", e))?
-        .map_err(|e| e.to_string())?;
+    // Corrections are counted on the thread that transcribes, so read the
+    // count inside the same blocking task.
+    let (transcription, correction_hits) = tauri::async_runtime::spawn_blocking(move || {
+        crate::audio_toolkit::text::reset_correction_hits();
+        let result = tm.transcribe(samples);
+        (result, crate::audio_toolkit::text::take_correction_hits())
+    })
+    .await
+    .map_err(|e| format!("Transcription task panicked: {}", e))?;
+    let transcription = transcription.map_err(|e| e.to_string())?;
 
     if transcription.is_empty() {
         return Err("Recording contains no speech".to_string());
@@ -103,11 +109,12 @@ pub async fn retry_history_entry_transcription(
     let processed =
         process_transcription_output(&app, &transcription, entry.post_process_requested).await;
     history_manager
-        .update_transcription(
+        .update_transcription_with_stats(
             id,
             transcription,
             processed.post_processed_text,
             processed.post_process_prompt,
+            Some(correction_hits),
         )
         .map(|_| ())
         .map_err(|e| e.to_string())
@@ -196,7 +203,7 @@ pub async fn search_history_entries(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_insights(
-    app: AppHandle,
+    _app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
     utc_offset_minutes: i32,
 ) -> Result<crate::insights::InsightsSummary, String> {
@@ -204,10 +211,8 @@ pub async fn get_insights(
         Ok(entries) => entries,
         Err(e) => return Err(e.to_string()),
     };
-    let custom_words = crate::settings::get_settings(&app).custom_words;
     Ok(crate::insights::compute_insights(
         &entries,
-        &custom_words,
         chrono::Utc::now().timestamp(),
         crate::insights::offset_from_minutes(utc_offset_minutes),
     ))

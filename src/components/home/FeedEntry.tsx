@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Check,
@@ -60,6 +60,17 @@ export const FeedEntry: React.FC<FeedEntryProps> = ({
   const [showOriginal, setShowOriginal] = useState(false);
   const [showPlayer, setShowPlayer] = useState(false);
   const [audioSrc, setAudioSrc] = useState<string | null>(null);
+  // Mirrors audioSrc so the unmount cleanup sees the latest URL.
+  const audioSrcRef = useRef<string | null>(null);
+
+  // Linux playback uses blob URLs, which hold the whole WAV in memory until
+  // revoked; release them when the player hides or the entry unmounts.
+  const releaseAudio = useCallback(() => {
+    const src = audioSrcRef.current;
+    if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
+    audioSrcRef.current = null;
+  }, []);
+  useEffect(() => releaseAudio, [releaseAudio]);
 
   const raw = entry.transcription_text.trim();
   const edited = entry.post_processed_text?.trim() ?? "";
@@ -70,13 +81,15 @@ export const FeedEntry: React.FC<FeedEntryProps> = ({
   const togglePlayer = async () => {
     if (showPlayer) {
       setShowPlayer(false);
+      setAudioSrc(null);
+      releaseAudio();
       return;
     }
-    if (!audioSrc) {
-      const url = await getAudioUrl(entry.file_name);
-      if (!url) return;
-      setAudioSrc(url);
-    }
+    const url = await getAudioUrl(entry.file_name);
+    if (!url) return;
+    releaseAudio();
+    audioSrcRef.current = url;
+    setAudioSrc(url);
     setShowPlayer(true);
   };
 

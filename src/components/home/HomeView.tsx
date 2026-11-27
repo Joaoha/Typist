@@ -12,6 +12,7 @@ import {
 } from "@/bindings";
 import { useOsType } from "@/hooks/useOsType";
 import { useInsights } from "@/hooks/useInsights";
+import { useSettings } from "@/hooks/useSettings";
 import { useNavigation } from "../shell/NavigationContext";
 import { FeedEntry } from "./FeedEntry";
 import { StatsStrip } from "./StatsStrip";
@@ -34,6 +35,7 @@ export const HomeView: React.FC = () => {
     : undefined;
   const osType = useOsType();
   const { insights } = useInsights();
+  const { settings } = useSettings();
 
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +99,9 @@ export const HomeView: React.FC = () => {
     loadPage();
   }, [loadPage]);
 
-  // Infinite scroll.
+  // Infinite scroll. Depends on entries.length so the observer is re-created
+  // after each page: a sentinel still on screen (short pages, tall window)
+  // fires again and keeps loading.
   useEffect(() => {
     if (loading || !hasMore) return;
     const sentinel = sentinelRef.current;
@@ -113,7 +117,7 @@ export const HomeView: React.FC = () => {
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [loading, hasMore, loadPage]);
+  }, [loading, hasMore, loadPage, entries.length]);
 
   // Live updates from the transcription pipeline.
   useEffect(() => {
@@ -215,6 +219,37 @@ export const HomeView: React.FC = () => {
 
   const groups = groupByDay(entries);
 
+  // When retention has trimmed history, say so: the feed is shorter than the
+  // usage Insights reports, which would otherwise look like lost data.
+  const retention = settings?.recording_retention_period ?? "preserve_limit";
+  const historyLimit = settings?.history_limit ?? 0;
+  const isCapped =
+    retention !== "never" &&
+    !activeQuery &&
+    !hasMore &&
+    !loading &&
+    entries.length > 0 &&
+    (insights?.total_dictations ?? 0) > entries.length;
+  const retentionNote = isCapped ? (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-mid-gray/5 px-5 py-3 text-xs text-mid-gray">
+      <span>
+        {retention === "preserve_limit"
+          ? t("home.feed.retentionLimit", { count: historyLimit })
+          : t("home.feed.retentionPeriod")}{" "}
+        {t("home.feed.retentionInsights")}
+      </span>
+      {navigation && (
+        <button
+          type="button"
+          onClick={() => navigation.navigate("advanced")}
+          className="font-medium text-text/70 hover:text-text cursor-pointer"
+        >
+          {t("home.feed.retentionAction")}
+        </button>
+      )}
+    </div>
+  ) : null;
+
   let feed: React.ReactNode;
   if (loading && entries.length === 0) {
     feed = <FeedMessage>{t("home.feed.loading")}</FeedMessage>;
@@ -259,6 +294,7 @@ export const HomeView: React.FC = () => {
           );
         })}
         <div ref={sentinelRef} className="h-1" />
+        {retentionNote}
       </div>
     );
   }

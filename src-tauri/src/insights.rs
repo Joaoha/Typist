@@ -1,13 +1,14 @@
 //! Usage statistics computed locally from dictation history.
 //!
 //! Everything here is pure so it can be unit-tested: the caller supplies the
-//! entries, the user's custom words, the current time and the user's UTC
-//! offset (calendar days and hours are local to the user).
+//! per-dictation statistics (kept in their own table so history retention
+//! does not erase them), the current time and the user's UTC offset
+//! (calendar days and hours are local to the user).
 
 use chrono::{DateTime, Duration, FixedOffset, NaiveDate, Timelike};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// How many days of daily activity are returned for the heatmap.
 pub const HEATMAP_DAYS: i64 = 371;
@@ -16,16 +17,49 @@ pub const TOP_APPS: usize = 5;
 /// Above this many word pairs the cleanup diff falls back to a cheaper count.
 const MAX_LCS_CELLS: usize = 4_000_000;
 
-/// One completed dictation, as far as statistics are concerned.
-#[derive(Clone, Debug, Default)]
+/// One dictation, as far as statistics are concerned. Holds counts only,
+/// never the transcript.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StatsEntry {
     /// Unix seconds.
     pub timestamp: i64,
-    pub raw_text: String,
-    pub processed_text: Option<String>,
+    /// Words the recognizer produced; 0 for a failed transcription.
+    pub raw_words: u64,
+    /// Words in the text that was pasted (cleaned when available).
+    pub final_words: u64,
+    /// Raw words removed or changed by post-processing.
+    pub cleaned_words: u64,
     /// Recording length; `None` or `<= 0` when unknown.
     pub duration_ms: Option<i64>,
     pub app_name: Option<String>,
+    /// User-taught phrase corrections applied to this dictation.
+    pub correction_hits: u64,
+}
+
+/// Word counts for one dictation's raw and (optionally) cleaned text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextStats {
+    pub raw_words: u64,
+    pub final_words: u64,
+    pub cleaned_words: u64,
+}
+
+impl TextStats {
+    pub fn from_texts(raw: &str, processed: Option<&str>) -> Self {
+        let raw_words = count_words(raw);
+        match processed.filter(|p| !p.trim().is_empty()) {
+            Some(p) => TextStats {
+                raw_words,
+                final_words: count_words(p),
+                cleaned_words: words_cleaned_up(raw, p),
+            },
+            None => TextStats {
+                raw_words,
+                final_words: raw_words,
+                cleaned_words: 0,
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
@@ -54,8 +88,8 @@ pub struct InsightsSummary {
     pub average_wpm: f64,
     /// Raw words removed or changed by post-processing.
     pub words_cleaned_up: u64,
-    /// Occurrences of the user's custom dictionary words in pasted text.
-    pub dictionary_words_used: u64,
+    /// User-taught phrase corrections applied across all dictations.
+    pub replacements: u64,
     pub current_streak_days: u32,
     pub longest_streak_days: u32,
     pub active_days: u32,
@@ -80,14 +114,6 @@ pub fn tokenize(text: &str) -> Vec<String> {
 
 pub fn count_words(text: &str) -> u64 {
     tokenize(text).len() as u64
-}
-
-/// The text that was actually pasted for an entry.
-fn final_text(entry: &StatsEntry) -> &str {
-    match entry.processed_text.as_deref() {
-        Some(p) if !p.trim().is_empty() => p,
-        _ => &entry.raw_text,
-    }
 }
 
 /// Raw words that did not survive post-processing unchanged: the raw word
@@ -191,17 +217,7 @@ pub fn offset_from_minutes(minutes: i32) -> FixedOffset {
         .unwrap_or_else(|| FixedOffset::east_opt(0).expect("zero offset is valid"))
 }
 
-pub fn compute_insights(
-    entries: &[StatsEntry],
-    custom_words: &[String],
-    now: i64,
-    offset: FixedOffset,
-) -> InsightsSummary {
-    let dictionary: HashSet<String> = custom_words
-        .iter()
-        .flat_map(|w| tokenize(w))
-        .collect::<HashSet<_>>();
-
+pub fn compute_insights(entries: &[StatsEntry], now: i64, offset: FixedOffset) -> InsightsSummary {
     let today = local_time(now, offset)
         .map(|t| t.date_naive())
         .unwrap_or_default();
@@ -212,35 +228,26 @@ pub fn compute_insights(
     let mut timed_words = 0u64;
     let mut timed_ms = 0u64;
     let mut words_cleaned = 0u64;
-    let mut dictionary_words_used = 0u64;
+    let mut replacements = 0u64;
     let mut active: BTreeSet<NaiveDate> = BTreeSet::new();
     let mut daily: BTreeMap<NaiveDate, (u32, u64)> = BTreeMap::new();
     let mut hourly = vec![0u32; 24];
     let mut apps: HashMap<String, (u32, u64)> = HashMap::new();
 
     for entry in entries {
-        if entry.raw_text.trim().is_empty() {
+        // Failed transcriptions produced no words; they are not dictations.
+        if entry.raw_words == 0 {
             continue;
         }
-        let pasted = tokenize(final_text(entry));
-        let words = pasted.len() as u64;
+        let words = entry.final_words;
         total_words += words;
         total_dictations += 1;
+        words_cleaned += entry.cleaned_words;
+        replacements += entry.correction_hits;
 
         if let Some(ms) = entry.duration_ms.filter(|ms| *ms > 0) {
-            timed_words += count_words(&entry.raw_text);
+            timed_words += entry.raw_words;
             timed_ms += ms as u64;
-        }
-
-        if let Some(processed) = entry.processed_text.as_deref() {
-            if !processed.trim().is_empty() {
-                words_cleaned += words_cleaned_up(&entry.raw_text, processed);
-            }
-        }
-
-        if !dictionary.is_empty() {
-            let hits = pasted.iter().filter(|w| dictionary.contains(*w)).count();
-            dictionary_words_used += hits as u64;
         }
 
         if let Some(name) = entry.app_name.as_deref().map(str::trim) {
@@ -287,7 +294,7 @@ pub fn compute_insights(
         total_duration_seconds: timed_ms / 1000,
         average_wpm: words_per_minute(timed_words, timed_ms),
         words_cleaned_up: words_cleaned,
-        dictionary_words_used,
+        replacements,
         current_streak_days,
         longest_streak_days,
         active_days: active.len() as u32,
@@ -321,12 +328,28 @@ mod tests {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").expect("valid date")
     }
 
-    fn entry(timestamp: i64, raw: &str) -> StatsEntry {
+    /// A stats row as the history manager would record it for this text.
+    fn dictation(
+        timestamp: i64,
+        raw: &str,
+        processed: Option<&str>,
+        duration_ms: Option<i64>,
+        app_name: Option<&str>,
+    ) -> StatsEntry {
+        let text = TextStats::from_texts(raw, processed);
         StatsEntry {
             timestamp,
-            raw_text: raw.to_string(),
-            ..Default::default()
+            raw_words: text.raw_words,
+            final_words: text.final_words,
+            cleaned_words: text.cleaned_words,
+            duration_ms,
+            app_name: app_name.map(str::to_string),
+            correction_hits: 0,
         }
+    }
+
+    fn entry(timestamp: i64, raw: &str) -> StatsEntry {
+        dictation(timestamp, raw, None, None, None)
     }
 
     #[test]
@@ -393,34 +416,46 @@ mod tests {
     }
 
     #[test]
+    fn text_stats_count_raw_final_and_cleaned_words() {
+        let cleaned = TextStats::from_texts("um hello there world", Some("Hello there, world."));
+        assert_eq!(
+            cleaned,
+            TextStats {
+                raw_words: 4,
+                final_words: 3,
+                cleaned_words: 1,
+            }
+        );
+        let plain = TextStats::from_texts("one two", Some("  "));
+        assert_eq!(plain.final_words, 2);
+        assert_eq!(plain.cleaned_words, 0);
+    }
+
+    #[test]
     fn insights_totals_wpm_and_cleanup() {
+        let mut first = dictation(
+            NOW - 60,
+            "um hello there world",
+            Some("Hello there, world."),
+            Some(2_000),
+            Some("Slack"),
+        );
+        first.correction_hits = 2;
         let entries = vec![
-            StatsEntry {
-                timestamp: NOW - 60,
-                raw_text: "um hello there world".to_string(),
-                processed_text: Some("Hello there, world.".to_string()),
-                duration_ms: Some(2_000),
-                app_name: Some("Slack".to_string()),
-            },
-            StatsEntry {
-                timestamp: NOW - DAY,
-                raw_text: "one two three four five six".to_string(),
-                processed_text: None,
-                duration_ms: Some(4_000),
-                app_name: Some("Code".to_string()),
-            },
+            first,
+            dictation(
+                NOW - DAY,
+                "one two three four five six",
+                None,
+                Some(4_000),
+                Some("Code"),
+            ),
             // Unknown duration: counted in words but not in WPM.
-            StatsEntry {
-                timestamp: NOW - 2 * DAY,
-                raw_text: "seven eight".to_string(),
-                processed_text: None,
-                duration_ms: Some(0),
-                app_name: Some("Slack".to_string()),
-            },
+            dictation(NOW - 2 * DAY, "seven eight", None, Some(0), Some("Slack")),
             // Failed transcription: ignored entirely.
             entry(NOW - 3 * DAY, "   "),
         ];
-        let s = compute_insights(&entries, &[], NOW, utc());
+        let s = compute_insights(&entries, NOW, utc());
         assert_eq!(s.total_dictations, 3);
         // 3 pasted (cleaned) + 6 + 2.
         assert_eq!(s.total_words, 11);
@@ -428,6 +463,7 @@ mod tests {
         assert!((s.average_wpm - 100.0).abs() < 1e-9);
         assert_eq!(s.total_duration_seconds, 6);
         assert_eq!(s.words_cleaned_up, 1);
+        assert_eq!(s.replacements, 2);
         assert_eq!(s.current_streak_days, 3);
         assert_eq!(s.longest_streak_days, 3);
         assert_eq!(s.active_days, 3);
@@ -455,11 +491,11 @@ mod tests {
         let ts = NOW - DAY + 11 * 3600 + 1800;
         let entries = vec![entry(ts, "late night words")];
 
-        let utc_summary = compute_insights(&entries, &[], NOW, utc());
+        let utc_summary = compute_insights(&entries, NOW, utc());
         assert_eq!(utc_summary.daily_activity[0].date, "2027-01-14");
         assert_eq!(utc_summary.hourly_activity[23], 1);
 
-        let plus_two = compute_insights(&entries, &[], NOW, offset_from_minutes(120));
+        let plus_two = compute_insights(&entries, NOW, offset_from_minutes(120));
         assert_eq!(plus_two.daily_activity[0].date, "2027-01-15");
         assert_eq!(plus_two.daily_activity[0].words, 3);
         assert_eq!(plus_two.hourly_activity[1], 1);
@@ -472,22 +508,9 @@ mod tests {
             entry(NOW - 400 * DAY, "too old"),
             entry(NOW - 10 * DAY, "recent"),
         ];
-        let s = compute_insights(&entries, &[], NOW, utc());
+        let s = compute_insights(&entries, NOW, utc());
         assert_eq!(s.daily_activity.len(), 1);
         assert_eq!(s.active_days, 2);
-    }
-
-    #[test]
-    fn dictionary_words_are_counted_case_insensitively() {
-        let entries = vec![StatsEntry {
-            timestamp: NOW,
-            raw_text: "typist and tauri".to_string(),
-            processed_text: Some("Typist and Tauri, via Typist.".to_string()),
-            ..Default::default()
-        }];
-        let words = vec!["Typist".to_string(), "Tauri".to_string()];
-        let s = compute_insights(&entries, &words, NOW, utc());
-        assert_eq!(s.dictionary_words_used, 3);
     }
 
     #[test]

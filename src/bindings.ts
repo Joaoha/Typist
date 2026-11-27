@@ -1051,9 +1051,9 @@ average_wpm: number;
  */
 words_cleaned_up: number; 
 /**
- * Occurrences of the user's custom dictionary words in pasted text.
+ * User-taught phrase corrections applied across all dictations.
  */
-dictionary_words_used: number; current_streak_days: number; longest_streak_days: number; active_days: number; top_apps: AppUsage[]; 
+replacements: number; current_streak_days: number; longest_streak_days: number; active_days: number; top_apps: AppUsage[]; 
 /**
  * Days with activity in the last [`HEATMAP_DAYS`], oldest first.
  */

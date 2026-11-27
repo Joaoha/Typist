@@ -797,14 +797,13 @@ impl ShortcutAction for TranscribeAction {
                     utils::hide_recording_overlay(&ah);
                     change_tray_icon(&ah, TrayIconState::Idle);
                 } else {
-                    // The app being dictated into, read before transcription
-                    // so a slow model doesn't give the user time to switch.
+                    // The app being dictated into. Looked up off this task (it
+                    // may spawn a helper process) and alongside the WAV save, so
+                    // it is read before a slow model gives the user time to switch.
+                    let frontmost = crate::active_app::frontmost_app_name;
+                    let app_name_handle = tauri::async_runtime::spawn_blocking(frontmost);
                     let duration_ms =
                         crate::managers::history::samples_to_duration_ms(samples.len());
-                    let metadata = crate::managers::history::EntryMetadata {
-                        duration_ms: Some(duration_ms),
-                        app_name: crate::active_app::frontmost_app_name(),
-                    };
 
                     // Save WAV concurrently with transcription
                     let sample_count = samples.len();
@@ -818,7 +817,11 @@ impl ShortcutAction for TranscribeAction {
 
                     // Transcribe concurrently with WAV save
                     let transcription_time = Instant::now();
+                    // Transcription runs on this thread, so the correction
+                    // count read right after it belongs to this dictation.
+                    crate::audio_toolkit::text::reset_correction_hits();
                     let transcription_result = tm.transcribe(samples);
+                    let correction_hits = crate::audio_toolkit::text::take_correction_hits();
 
                     // Await WAV save and verify
                     let wav_saved = match wav_handle.await {
@@ -842,6 +845,12 @@ impl ShortcutAction for TranscribeAction {
                             error!("WAV save task panicked: {}", e);
                             false
                         }
+                    };
+
+                    let metadata = crate::managers::history::EntryMetadata {
+                        duration_ms: Some(duration_ms),
+                        app_name: app_name_handle.await.ok().flatten(),
+                        correction_hits,
                     };
 
                     match transcription_result {
