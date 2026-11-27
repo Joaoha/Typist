@@ -1199,9 +1199,9 @@ impl ShortcutAction for MeetingScreenshotAction {
         let app = app.clone();
         // Capturing and encoding take a moment; keep the shortcut thread free.
         std::thread::spawn(move || {
-            let target = get_settings(&app).meeting_screenshot_target;
-            if let Err(e) =
-                crate::managers::meeting::screenshot::capture_for_live_meeting(&app, target, None)
+            // The target is the user's setting: by default a region, picked
+            // in the snip overlay.
+            if let Err(e) = crate::managers::meeting::screenshot::take_screenshot(&app, None, None)
             {
                 warn!("Meeting screenshot failed: {}", e);
                 crate::managers::meeting::emit_error(&app, "screenshot_failed", e);

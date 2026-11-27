@@ -24,6 +24,10 @@ pub mod types;
 pub mod assets;
 pub mod screenshot;
 
+// Region screenshots (the snip overlay) and the annotation editor.
+pub mod editor;
+pub mod snip;
+
 // Notes the user types during or after a meeting.
 pub mod notes;
 

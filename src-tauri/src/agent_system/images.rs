@@ -4,6 +4,11 @@
 //! sent in `images[]` and referenced from the markdown as
 //! `![caption](typist-image:<ref>)`; the server stores the image and rewrites
 //! the reference to an authenticated URL.
+//!
+//! The server's image has a caption but no title field. A screenshot's title
+//! is therefore sent in front of its caption, as `Title: caption` (see
+//! [`ImageAttachment::label`]), both in `images[].caption` and as the alt
+//! text of the markdown reference, so a reader sees it beside the image.
 
 use super::client::MAX_TRANSCRIPT_BODY_BYTES;
 use super::codec::base64_encode;
@@ -25,6 +30,8 @@ pub struct ImageAttachment {
     pub ref_id: String,
     pub mime_type: String,
     pub bytes: Vec<u8>,
+    /// A short line that says what the image shows.
+    pub title: Option<String>,
     pub caption: Option<String>,
     /// Position in the recording, used to place the image in the timeline.
     pub offset_seconds: Option<f64>,
@@ -79,9 +86,28 @@ impl ImageAttachment {
             ref_id,
             mime_type,
             bytes,
+            title: None,
             caption,
             offset_seconds,
         })
+    }
+
+    /// Give the image a title (one line; blank means none).
+    pub fn with_title(mut self, title: Option<String>) -> Self {
+        self.title = assets::normalise_title(title.as_deref());
+        self
+    }
+
+    /// What the image is called where it is referenced: `Title: caption`,
+    /// or whichever of the two it has, within the server's caption limit.
+    pub fn label(&self) -> Option<String> {
+        assets::asset_label(self.title.as_deref(), self.caption.as_deref())
+            .map(|label| {
+                truncate_chars(&label, MAX_CAPTION_CHARS)
+                    .trim_end()
+                    .to_string()
+            })
+            .filter(|label| !label.is_empty())
     }
 
     pub fn to_wire(&self) -> WireImage {
@@ -89,7 +115,8 @@ impl ImageAttachment {
             ref_id: self.ref_id.clone(),
             mime_type: self.mime_type.clone(),
             data_base64: base64_encode(&self.bytes),
-            caption: self.caption.clone(),
+            // The wire format has no title field: the title leads the caption.
+            caption: self.label(),
             offset_seconds: self.offset_seconds,
         }
     }
@@ -109,7 +136,7 @@ const IMAGE_BUDGET_BYTES: usize = MAX_TRANSCRIPT_BODY_BYTES - BODY_RESERVE_BYTES
 /// fields and the JSON punctuation around them.
 fn wire_size(image: &ImageAttachment) -> usize {
     let base64_len = image.bytes.len().div_ceil(3) * 4;
-    let caption_len = image.caption.as_ref().map_or(0, |c| c.len() * 2);
+    let caption_len = image.label().map_or(0, |c| c.len() * 2);
     base64_len + caption_len + image.ref_id.len() + image.mime_type.len() + 128
 }
 
@@ -172,20 +199,68 @@ pub fn meeting_images(
                     return None;
                 }
             };
-            ImageAttachment::new(
-                &format!("asset-{}", row.id),
-                &row.mime,
-                bytes,
-                row.caption,
-                Some(row.offset_ms as f64 / 1000.0),
-            )
+            attachment_for_row(&row, bytes)
         });
     take_within_limits(attachments, IMAGE_BUDGET_BYTES)
+}
+
+/// The attachment for a screenshot row whose (annotated) image is `bytes`.
+fn attachment_for_row(row: &assets::AssetRow, bytes: Vec<u8>) -> Option<ImageAttachment> {
+    let image = ImageAttachment::new(
+        &format!("asset-{}", row.id),
+        &row.mime,
+        bytes,
+        row.caption.clone(),
+        Some(row.offset_ms as f64 / 1000.0),
+    )?;
+    Some(image.with_title(row.title.clone()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_screenshot_title_leads_the_caption_on_the_wire() {
+        let row = |title: Option<&str>, caption: Option<&str>| assets::AssetRow {
+            id: 4,
+            meeting_id: 1,
+            kind: assets::KIND_SCREENSHOT.to_string(),
+            file_name: "s.png".to_string(),
+            mime: assets::MIME_PNG.to_string(),
+            title: title.map(str::to_string),
+            caption: caption.map(str::to_string),
+            offset_ms: 12_500,
+            created_at: 0,
+            rendered_file_name: None,
+        };
+        let wire = |title: Option<&str>, caption: Option<&str>| {
+            attachment_for_row(&row(title, caption), vec![1])
+                .expect("valid attachment")
+                .to_wire()
+        };
+
+        let both = wire(Some(" Pricing\ntable "), Some("Draft from Tuesday"));
+        assert_eq!(both.ref_id, "asset-4");
+        assert_eq!(both.offset_seconds, Some(12.5));
+        assert_eq!(
+            both.caption.as_deref(),
+            Some("Pricing table: Draft from Tuesday")
+        );
+        assert_eq!(
+            wire(Some("Pricing table"), None).caption.as_deref(),
+            Some("Pricing table")
+        );
+        assert_eq!(wire(None, Some("Draft")).caption.as_deref(), Some("Draft"));
+        assert_eq!(wire(None, None).caption, None);
+        assert_eq!(wire(Some("  "), Some(" ")).caption, None);
+
+        // Title and caption together still fit the server's caption limit.
+        let long = wire(Some("T"), Some("c".repeat(900).as_str()));
+        let caption = long.caption.unwrap();
+        assert_eq!(caption.chars().count(), MAX_CAPTION_CHARS);
+        assert!(caption.starts_with("T: ccc"));
+    }
 
     #[test]
     fn refs_are_sanitized() {

@@ -28,11 +28,26 @@ CREATE INDEX IF NOT EXISTS idx_meeting_assets_meeting
     ON meeting_assets(meeting_id, offset_ms);
 ";
 
+/// Migration that gives each asset a title, and lets a screenshot be
+/// annotated without losing the original: `annotations` holds the drawing as
+/// JSON (image pixel coordinates) and `rendered_file_name` names the
+/// flattened image shown in its place. Appended to the history DB's migration
+/// list after [`super::notes::MEETING_NOTES_MIGRATION`]; never edit it once
+/// released.
+pub const MEETING_ASSET_TITLE_MIGRATION: &str = "
+ALTER TABLE meeting_assets ADD COLUMN title TEXT;
+ALTER TABLE meeting_assets ADD COLUMN annotations TEXT;
+ALTER TABLE meeting_assets ADD COLUMN rendered_file_name TEXT;
+";
+
 pub const KIND_SCREENSHOT: &str = "screenshot";
 pub const MIME_PNG: &str = "image/png";
 
 /// Longest caption kept, in characters.
 pub const MAX_CAPTION_CHARS: usize = 500;
+
+/// Longest title kept, in characters. A title is one short line.
+pub const MAX_TITLE_CHARS: usize = 120;
 
 /// An asset row before its absolute path is resolved.
 #[derive(Clone, Debug, PartialEq)]
@@ -40,16 +55,38 @@ pub struct AssetRow {
     pub id: i64,
     pub meeting_id: i64,
     pub kind: String,
+    /// The file as it was captured. Never rewritten.
     pub file_name: String,
     pub mime: String,
+    pub title: Option<String>,
     pub caption: Option<String>,
     pub offset_ms: u64,
     pub created_at: i64,
+    /// The flattened, annotated image, when the asset has annotations.
+    pub rendered_file_name: Option<String>,
 }
 
 impl AssetRow {
+    /// The file to show, export and send: the annotated image when there is
+    /// one, else the original.
+    pub fn display_file_name(&self) -> &str {
+        self.rendered_file_name
+            .as_deref()
+            .unwrap_or(&self.file_name)
+    }
+
+    /// Every file this asset may have on disk: the original, the annotated
+    /// image and the thumbnail.
+    pub fn file_names(&self) -> Vec<String> {
+        let mut names = vec![self.file_name.clone(), thumbnail_name(&self.file_name)];
+        if let Some(rendered) = &self.rendered_file_name {
+            names.push(rendered.clone());
+        }
+        names
+    }
+
     pub fn into_asset(self, meetings_root: &Path) -> MeetingAsset {
-        let file_path = asset_path(meetings_root, self.meeting_id, &self.file_name)
+        let file_path = asset_path(meetings_root, self.meeting_id, self.display_file_name())
             .unwrap_or_else(|| meeting_dir(meetings_root, self.meeting_id));
         MeetingAsset {
             id: self.id,
@@ -57,7 +94,9 @@ impl AssetRow {
             kind: self.kind,
             file_path: file_path.to_string_lossy().to_string(),
             mime: self.mime,
+            title: self.title,
             caption: self.caption,
+            annotated: self.rendered_file_name.is_some(),
             offset_seconds: self.offset_ms as f64 / 1000.0,
             created_at: self.created_at,
         }
@@ -92,6 +131,32 @@ pub fn thumbnail_name(file_name: &str) -> String {
     }
 }
 
+/// File name of the annotated image stored beside an asset file. `stamp`
+/// makes each save a new file, so a viewer never shows a stale one.
+pub fn annotated_name(file_name: &str, stamp: i64) -> String {
+    match file_name.rsplit_once('.') {
+        Some((stem, _)) => format!("{stem}.annotated-{stamp}.png"),
+        None => format!("{file_name}.annotated-{stamp}.png"),
+    }
+}
+
+/// Remove every file of an asset from its meeting directory. Files that are
+/// already gone are ignored; other failures are returned with their path.
+pub fn remove_row_files(meetings_root: &Path, row: &AssetRow) -> Vec<(PathBuf, std::io::Error)> {
+    let mut failures = Vec::new();
+    for name in row.file_names() {
+        let Some(path) = asset_path(meetings_root, row.meeting_id, &name) else {
+            continue;
+        };
+        match std::fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => failures.push((path, e)),
+        }
+    }
+    failures
+}
+
 /// File name for a screenshot taken `offset_ms` into a meeting.
 pub fn screenshot_file_name(offset_ms: u64, created_at_ms: i64) -> String {
     format!("screenshot-{offset_ms:010}-{created_at_ms}.png")
@@ -104,6 +169,31 @@ pub fn normalise_caption(caption: Option<&str>) -> Option<String> {
         return None;
     }
     Some(trimmed.chars().take(MAX_CAPTION_CHARS).collect())
+}
+
+/// A title on one line: whitespace runs (line breaks included) become one
+/// space; blank titles become `None` and long ones are cut.
+pub fn normalise_title(title: Option<&str>) -> Option<String> {
+    let flat = title?.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.is_empty() {
+        return None;
+    }
+    let cut: String = flat.chars().take(MAX_TITLE_CHARS).collect();
+    Some(cut.trim_end().to_string())
+}
+
+/// What a screenshot is called in a transcript: `Title: caption`, or
+/// whichever of the two it has, on one line. `None` when it has neither.
+pub fn asset_label(title: Option<&str>, caption: Option<&str>) -> Option<String> {
+    let flat = |text: Option<&str>| {
+        let line = text?.split_whitespace().collect::<Vec<_>>().join(" ");
+        (!line.is_empty()).then_some(line)
+    };
+    match (flat(title), flat(caption)) {
+        (Some(title), Some(caption)) => Some(format!("{title}: {caption}")),
+        (Some(only), None) | (None, Some(only)) => Some(only),
+        (None, None) => None,
+    }
 }
 
 fn to_i64(v: u64) -> i64 {
@@ -121,6 +211,7 @@ pub struct NewAsset<'a> {
     pub kind: &'a str,
     pub file_name: &'a str,
     pub mime: &'a str,
+    pub title: Option<&'a str>,
     pub caption: Option<&'a str>,
     pub offset_ms: u64,
     pub created_at: i64,
@@ -130,16 +221,18 @@ pub fn insert_asset(conn: &Connection, new: NewAsset<'_>) -> Result<AssetRow> {
     if !is_plain_file_name(new.file_name) {
         return Err(anyhow!("Invalid asset file name"));
     }
+    let title = normalise_title(new.title);
     let caption = normalise_caption(new.caption);
     conn.execute(
         "INSERT INTO meeting_assets
-            (meeting_id, kind, file_name, mime, caption, offset_ms, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            (meeting_id, kind, file_name, mime, title, caption, offset_ms, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             new.meeting_id,
             new.kind,
             new.file_name,
             new.mime,
+            title,
             caption,
             to_i64(new.offset_ms),
             new.created_at
@@ -151,9 +244,11 @@ pub fn insert_asset(conn: &Connection, new: NewAsset<'_>) -> Result<AssetRow> {
         kind: new.kind.to_string(),
         file_name: new.file_name.to_string(),
         mime: new.mime.to_string(),
+        title,
         caption,
         offset_ms: new.offset_ms,
         created_at: new.created_at,
+        rendered_file_name: None,
     })
 }
 
@@ -164,14 +259,19 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AssetRow> {
         kind: row.get(2)?,
         file_name: row.get(3)?,
         mime: row.get(4)?,
+        title: row.get(8)?,
         caption: row.get(5)?,
         offset_ms: to_u64(row.get(6)?),
         created_at: row.get(7)?,
+        rendered_file_name: row.get(9)?,
     })
 }
 
+// The annotations are left out: they can be large and only the editor
+// reads them (see `get_annotations`).
 const SELECT_COLUMNS: &str =
-    "SELECT id, meeting_id, kind, file_name, mime, caption, offset_ms, created_at
+    "SELECT id, meeting_id, kind, file_name, mime, caption, offset_ms, created_at,
+            title, rendered_file_name
      FROM meeting_assets";
 
 /// Assets of a meeting in time order.
@@ -203,6 +303,72 @@ pub fn set_caption(conn: &Connection, asset_id: i64, caption: Option<&str>) -> R
         return Err(anyhow!("Meeting asset {} not found", asset_id));
     }
     Ok(())
+}
+
+pub fn set_title(conn: &Connection, asset_id: i64, title: Option<&str>) -> Result<()> {
+    let title = normalise_title(title);
+    let updated = conn.execute(
+        "UPDATE meeting_assets SET title = ?2 WHERE id = ?1",
+        params![asset_id, title],
+    )?;
+    if updated == 0 {
+        return Err(anyhow!("Meeting asset {} not found", asset_id));
+    }
+    Ok(())
+}
+
+/// The stored annotations of an asset (JSON), if it has any.
+pub fn get_annotations(conn: &Connection, asset_id: i64) -> Result<Option<String>> {
+    let found = conn
+        .query_row(
+            "SELECT annotations FROM meeting_assets WHERE id = ?1",
+            params![asset_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()?;
+    Ok(found.flatten())
+}
+
+/// What the screenshot editor saves in one step.
+#[derive(Clone, Copy, Debug)]
+pub struct AssetEdit<'a> {
+    pub title: Option<&'a str>,
+    pub caption: Option<&'a str>,
+    /// Annotations as JSON, with the flattened image they were rendered to.
+    /// Both `None` when the screenshot has no annotations.
+    pub annotations: Option<&'a str>,
+    pub rendered_file_name: Option<&'a str>,
+}
+
+/// Store an editor save and return the updated row.
+pub fn apply_edit(conn: &Connection, asset_id: i64, edit: AssetEdit<'_>) -> Result<AssetRow> {
+    if edit.annotations.is_some() != edit.rendered_file_name.is_some() {
+        return Err(anyhow!(
+            "Annotations and the annotated image must be saved together"
+        ));
+    }
+    if edit
+        .rendered_file_name
+        .is_some_and(|name| !is_plain_file_name(name))
+    {
+        return Err(anyhow!("Invalid asset file name"));
+    }
+    let updated = conn.execute(
+        "UPDATE meeting_assets
+         SET title = ?2, caption = ?3, annotations = ?4, rendered_file_name = ?5
+         WHERE id = ?1",
+        params![
+            asset_id,
+            normalise_title(edit.title),
+            normalise_caption(edit.caption),
+            edit.annotations,
+            edit.rendered_file_name
+        ],
+    )?;
+    if updated == 0 {
+        return Err(anyhow!("Meeting asset {} not found", asset_id));
+    }
+    get_asset(conn, asset_id)?.ok_or_else(|| anyhow!("Meeting asset {} not found", asset_id))
 }
 
 /// Delete one asset row and return it (so the caller can remove its files).
@@ -340,22 +506,20 @@ where
                 out.push_str("\n\n");
             }
             Item::Image(ms, asset) => {
-                let caption = asset.caption.as_deref().unwrap_or("").trim();
-                let alt = if caption.is_empty() {
-                    format!("Screenshot at {}", format_offset(ms))
-                } else {
-                    escape_alt(caption)
+                // The title (or failing that the caption) names the image;
+                // the line under it carries both, as `Title: caption`.
+                let label = asset_label(asset.title.as_deref(), asset.caption.as_deref());
+                let name = asset_label(asset.title.as_deref(), None).or_else(|| label.clone());
+                let alt = match &name {
+                    Some(name) => escape_alt(name),
+                    None => format!("Screenshot at {}", format_offset(ms)),
                 };
                 out.push_str(&format!("![{}]({})\n", alt, image_link(asset)));
-                if caption.is_empty() {
-                    out.push_str(&format!("_[{}] Screenshot_\n\n", format_offset(ms)));
-                } else {
-                    out.push_str(&format!(
-                        "_[{}] {}_\n\n",
-                        format_offset(ms),
-                        caption.split_whitespace().collect::<Vec<_>>().join(" ")
-                    ));
-                }
+                out.push_str(&format!(
+                    "_[{}] {}_\n\n",
+                    format_offset(ms),
+                    label.as_deref().unwrap_or("Screenshot")
+                ));
             }
         }
     }
@@ -394,6 +558,8 @@ mod tests {
         conn.execute_batch(MEETINGS_MIGRATION).expect("migrate");
         conn.execute_batch(MEETING_ASSETS_MIGRATION)
             .expect("migrate assets");
+        conn.execute_batch(MEETING_ASSET_TITLE_MIGRATION)
+            .expect("migrate asset titles");
         conn
     }
 
@@ -408,6 +574,7 @@ mod tests {
             kind: KIND_SCREENSHOT,
             file_name,
             mime: MIME_PNG,
+            title: None,
             caption,
             offset_ms,
             created_at: 0,
@@ -465,9 +632,11 @@ mod tests {
             kind: KIND_SCREENSHOT.to_string(),
             file_name: "s.png".to_string(),
             mime: MIME_PNG.to_string(),
+            title: None,
             caption: None,
             offset_ms: 61_250,
             created_at: 9,
+            rendered_file_name: None,
         };
         let asset = row.into_asset(Path::new("/root"));
         assert_eq!(
@@ -518,7 +687,9 @@ mod tests {
             kind: KIND_SCREENSHOT.to_string(),
             file_path: format!("/x/{id}.png"),
             mime: MIME_PNG.to_string(),
+            title: None,
             caption: caption.map(str::to_string),
+            annotated: false,
             offset_seconds,
             created_at: 0,
         }
@@ -568,6 +739,216 @@ _[1:35] Screenshot_\n\n";
         assert!(md.starts_with("# Meeting\n"));
         assert!(!md.contains("## Summary"));
         assert!(md.ends_with("_No speech was transcribed in this meeting._\n"));
+    }
+
+    #[test]
+    fn titles_are_one_short_line() {
+        assert_eq!(normalise_title(None), None);
+        assert_eq!(normalise_title(Some("  \n\t ")), None);
+        assert_eq!(
+            normalise_title(Some("  Q3 roadmap\r\n  slide  ")).as_deref(),
+            Some("Q3 roadmap slide")
+        );
+        let long = "é".repeat(MAX_TITLE_CHARS + 30);
+        assert_eq!(
+            normalise_title(Some(&long)).unwrap().chars().count(),
+            MAX_TITLE_CHARS
+        );
+        // A cut never leaves a trailing space.
+        let spaced = format!("{} tail", "x".repeat(MAX_TITLE_CHARS - 1));
+        assert_eq!(
+            normalise_title(Some(&spaced)).unwrap(),
+            "x".repeat(MAX_TITLE_CHARS - 1)
+        );
+    }
+
+    #[test]
+    fn labels_join_title_and_caption() {
+        assert_eq!(asset_label(None, None), None);
+        assert_eq!(asset_label(Some(" "), Some("")), None);
+        assert_eq!(
+            asset_label(Some("Roadmap"), None).as_deref(),
+            Some("Roadmap")
+        );
+        assert_eq!(
+            asset_label(None, Some("the\nslide")).as_deref(),
+            Some("the slide")
+        );
+        assert_eq!(
+            asset_label(Some("Roadmap"), Some("Q3 dates moved")).as_deref(),
+            Some("Roadmap: Q3 dates moved")
+        );
+    }
+
+    #[test]
+    fn title_is_stored_edited_and_cleared() {
+        let c = conn();
+        let m = create_meeting(&c, "M", 1, false).unwrap();
+        let mut new = new_asset(m, "a.png", Some("caption"), 0);
+        new.title = Some("  Pricing   table ");
+        let row = insert_asset(&c, new).unwrap();
+        assert_eq!(row.title.as_deref(), Some("Pricing table"));
+        assert_eq!(get_asset(&c, row.id).unwrap().unwrap(), row);
+
+        set_title(&c, row.id, Some("New name")).unwrap();
+        let read = get_asset(&c, row.id).unwrap().unwrap();
+        assert_eq!(read.title.as_deref(), Some("New name"));
+        assert_eq!(read.caption.as_deref(), Some("caption"), "caption is kept");
+        set_title(&c, row.id, Some("  ")).unwrap();
+        assert_eq!(get_asset(&c, row.id).unwrap().unwrap().title, None);
+        assert!(set_title(&c, row.id + 100, Some("x")).is_err());
+    }
+
+    #[test]
+    fn title_migration_keeps_existing_rows() {
+        // A database from before titles: the table as first released.
+        let c = Connection::open_in_memory().expect("open in-memory db");
+        c.execute_batch(MEETINGS_MIGRATION).expect("migrate");
+        c.execute_batch(MEETING_ASSETS_MIGRATION)
+            .expect("migrate assets");
+        let m = create_meeting(&c, "M", 1, false).unwrap();
+        c.execute(
+            "INSERT INTO meeting_assets
+                 (meeting_id, kind, file_name, mime, caption, offset_ms, created_at)
+             VALUES (?1, 'screenshot', 'old.png', 'image/png', 'old caption', 4200, 77)",
+            [m],
+        )
+        .unwrap();
+
+        c.execute_batch(MEETING_ASSET_TITLE_MIGRATION)
+            .expect("migrate asset titles");
+
+        let rows = list_assets(&c, m).unwrap();
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row.file_name, "old.png");
+        assert_eq!(row.caption.as_deref(), Some("old caption"));
+        assert_eq!((row.offset_ms, row.created_at), (4200, 77));
+        assert_eq!(row.title, None);
+        assert_eq!(row.rendered_file_name, None);
+        assert_eq!(row.display_file_name(), "old.png");
+        assert_eq!(get_annotations(&c, row.id).unwrap(), None);
+        // The new columns are usable on the old row.
+        set_title(&c, row.id, Some("Named later")).unwrap();
+        assert_eq!(
+            get_asset(&c, row.id).unwrap().unwrap().title.as_deref(),
+            Some("Named later")
+        );
+    }
+
+    #[test]
+    fn edit_stores_annotations_with_their_rendered_file() {
+        let c = conn();
+        let m = create_meeting(&c, "M", 1, false).unwrap();
+        let row = insert_asset(&c, new_asset(m, "s.png", None, 0)).unwrap();
+        let json = r#"{"version":1,"shapes":[{"type":"rect"}]}"#;
+        let rendered = annotated_name("s.png", 5);
+        assert_eq!(rendered, "s.annotated-5.png");
+
+        let edited = apply_edit(
+            &c,
+            row.id,
+            AssetEdit {
+                title: Some(" Slide "),
+                caption: Some("why it matters"),
+                annotations: Some(json),
+                rendered_file_name: Some(&rendered),
+            },
+        )
+        .unwrap();
+        assert_eq!(edited.title.as_deref(), Some("Slide"));
+        assert_eq!(edited.caption.as_deref(), Some("why it matters"));
+        assert_eq!(edited.file_name, "s.png", "the original is kept");
+        assert_eq!(edited.display_file_name(), "s.annotated-5.png");
+        assert_eq!(get_annotations(&c, row.id).unwrap().as_deref(), Some(json));
+        let asset = edited.clone().into_asset(Path::new("/root"));
+        assert!(asset.annotated);
+        assert!(asset.file_path.ends_with("s.annotated-5.png"));
+
+        // One without the other is refused, and so is a path.
+        let half = AssetEdit {
+            title: None,
+            caption: None,
+            annotations: Some(json),
+            rendered_file_name: None,
+        };
+        assert!(apply_edit(&c, row.id, half).is_err());
+        let path = AssetEdit {
+            rendered_file_name: Some("../x.png"),
+            ..half
+        };
+        assert!(apply_edit(&c, row.id, path).is_err());
+
+        // Clearing the annotations goes back to the original.
+        let cleared = AssetEdit {
+            title: Some("Slide"),
+            caption: None,
+            annotations: None,
+            rendered_file_name: None,
+        };
+        let plain = apply_edit(&c, row.id, cleared).unwrap();
+        assert_eq!(plain.display_file_name(), "s.png");
+        assert_eq!(get_annotations(&c, row.id).unwrap(), None);
+        assert!(apply_edit(&c, row.id + 100, cleared).is_err());
+    }
+
+    #[test]
+    fn deleting_an_asset_removes_all_of_its_files() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path();
+        let row = AssetRow {
+            id: 1,
+            meeting_id: 7,
+            kind: KIND_SCREENSHOT.to_string(),
+            file_name: "s.png".to_string(),
+            mime: MIME_PNG.to_string(),
+            title: None,
+            caption: None,
+            offset_ms: 0,
+            created_at: 0,
+            rendered_file_name: Some("s.annotated-5.png".to_string()),
+        };
+        let meeting = meeting_dir(root, 7);
+        std::fs::create_dir_all(&meeting).unwrap();
+        let mine = ["s.png", "s.thumb.png", "s.annotated-5.png"];
+        for name in mine.iter().chain(["other.png", "other.thumb.png"].iter()) {
+            std::fs::write(meeting.join(name), b"x").unwrap();
+        }
+
+        assert!(remove_row_files(root, &row).is_empty());
+        for name in mine {
+            assert!(!meeting.join(name).exists(), "{name} must be removed");
+        }
+        assert!(meeting.join("other.png").exists(), "other assets are kept");
+        assert!(meeting.join("other.thumb.png").exists());
+        // Files that are already gone are not an error.
+        assert!(remove_row_files(root, &row).is_empty());
+    }
+
+    #[test]
+    fn markdown_puts_the_title_beside_the_image() {
+        let meeting = MeetingDetail {
+            id: 1,
+            title: "Standup".to_string(),
+            started_at: 0,
+            duration_secs: 60,
+            system_audio: false,
+            segments: vec![seg(0, "hello")],
+            summary: None,
+        };
+        let mut both = shot(1, 10.0, Some("Q3 dates\nmoved"));
+        both.title = Some("The [roadmap]".to_string());
+        let mut titled = shot(2, 20.0, None);
+        titled.title = Some("Pricing table".to_string());
+        let md = build_meeting_markdown(&meeting, "d", &[], &[both, titled], |a| {
+            format!("images/{}.png", a.id)
+        });
+        let expected_tail = "**[0:00]** hello\n\n\
+![The \\[roadmap\\]](images/1.png)\n\
+_[0:10] The [roadmap]: Q3 dates moved_\n\n\
+![Pricing table](images/2.png)\n\
+_[0:20] Pricing table_\n\n";
+        assert!(md.ends_with(expected_tail), "{md}");
     }
 
     fn note(id: i64, offset_seconds: f64, text: &str) -> MeetingNote {

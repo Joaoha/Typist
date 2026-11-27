@@ -733,7 +733,9 @@ pub fn change_agent_system_after_meeting_setting(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::managers::meeting::assets::MEETING_ASSETS_MIGRATION;
+    use crate::managers::meeting::assets::{
+        MEETING_ASSETS_MIGRATION, MEETING_ASSET_TITLE_MIGRATION,
+    };
     use crate::managers::meeting::notes::{add_note, NoteOffset, MEETING_NOTES_MIGRATION};
     use crate::managers::meeting::types::MeetingSegment;
     use rusqlite::Connection;
@@ -746,6 +748,8 @@ mod tests {
             .expect("migrate assets");
         conn.execute_batch(MEETING_NOTES_MIGRATION)
             .expect("migrate notes");
+        conn.execute_batch(MEETING_ASSET_TITLE_MIGRATION)
+            .expect("migrate asset titles");
         conn
     }
 

@@ -70,6 +70,8 @@ static MIGRATIONS: &[M] = &[
     M::up(crate::managers::meeting::assets::MEETING_ASSETS_MIGRATION),
     // Meeting mode: notes the user types during or after a meeting.
     M::up(crate::managers::meeting::notes::MEETING_NOTES_MIGRATION),
+    // Meeting mode: a title for each screenshot, and its annotations.
+    M::up(crate::managers::meeting::assets::MEETING_ASSET_TITLE_MIGRATION),
 ];
 
 /// Per-dictation statistics (counts only, never text), keyed by the history
