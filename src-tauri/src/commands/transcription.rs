@@ -51,7 +51,8 @@ pub fn unload_model_manually(
 #[tauri::command]
 #[specta::specta]
 pub fn start_word_capture(app: AppHandle) -> Result<(), String> {
-    app.state::<Arc<TranscriptionManager>>().initiate_model_load();
+    app.state::<Arc<TranscriptionManager>>()
+        .initiate_model_load();
     app.state::<Arc<AudioRecordingManager>>()
         .try_start_recording(WORD_CAPTURE_BINDING)
 }
@@ -74,7 +75,9 @@ pub async fn stop_word_capture(app: AppHandle) -> Result<String, String> {
         .state::<Arc<AudioRecordingManager>>()
         .stop_recording(WORD_CAPTURE_BINDING)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "No audio was captured. Try holding the recording a bit longer.".to_string())?;
+        .ok_or_else(|| {
+            "No audio was captured. Try holding the recording a bit longer.".to_string()
+        })?;
 
     let tm = app.state::<Arc<TranscriptionManager>>().inner().clone();
     let text = tauri::async_runtime::spawn_blocking(move || tm.transcribe(samples))
