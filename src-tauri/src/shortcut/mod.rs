@@ -1212,6 +1212,24 @@ pub fn change_app_language_setting(app: AppHandle, language: String) -> Result<(
     Ok(())
 }
 
+// Plain comment, not a doc comment, to keep bindings.ts stable.
+// Saves the colourway and tells every open window (overlay, scratchpad,
+// transform picker) to switch to it.
+#[tauri::command]
+#[specta::specta]
+pub fn change_accent_theme_setting(
+    app: AppHandle,
+    theme: settings::AccentTheme,
+) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.accent_theme = theme;
+    settings::write_settings(&app, settings);
+
+    let _ = app.emit("accent-theme-changed", theme);
+
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn change_show_tray_icon_setting(app: AppHandle, enabled: bool) -> Result<(), String> {

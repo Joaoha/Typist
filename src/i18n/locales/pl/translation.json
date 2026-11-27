@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Pisanie",
+    "connection": {
+      "notConnected": "Nie połączono",
+      "open": "Otwórz ustawienia {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "dla {{name}}"
   },
   "onboarding": {
     "subtitle": "Aby rozpocząć, wybierz model transkrypcji",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Push To Talk",
         "description": "Przytrzymaj, aby nagrywać, puść, aby zatrzymać"
+      },
+      "appearance": {
+        "title": "Wygląd"
+      },
+      "accentTheme": {
+        "title": "Motyw kolorystyczny",
+        "description": "Kolor akcentu w oknach Typist.",
+        "options": {
+          "garnet": "Granat",
+          "lagoon": "Laguna",
+          "periwinkle": "Barwinek",
+          "mulberry": "Morwa"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Nagraj spotkanie",
+    "upNext": "Następne"
+  },
+  "meetingsPage": {
+    "subtitle": "Nagrane na tym urządzeniu. Nic go nie opuszcza, dopóki tego nie wyślesz.",
+    "inProject": "W projekcie {{project}}",
+    "sent": "Wysłano"
   },
   "insights": {
     "title": "Insights",

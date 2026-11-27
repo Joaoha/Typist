@@ -72,12 +72,12 @@ const AccessibilityPermissions: React.FC = () => {
     request: {
       text: t("accessibility.openSettings"),
       className:
-        "px-2 py-1 text-sm font-semibold bg-mid-gray/10 border  border-mid-gray/80 hover:bg-logo-primary/10 rounded cursor-pointer hover:border-logo-primary",
+        "h-[34px] px-3.5 text-sm font-medium bg-surface border border-line rounded-[9px] cursor-pointer hover:border-ink/30",
     },
     verify: {
       text: t("accessibility.openSettings"),
       className:
-        "bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-1 px-3 rounded-md text-sm flex items-center justify-center cursor-pointer",
+        "h-[34px] px-3.5 text-sm font-medium bg-surface border border-line rounded-[9px] cursor-pointer hover:border-ink/30",
     },
     granted: null,
   };
@@ -85,8 +85,8 @@ const AccessibilityPermissions: React.FC = () => {
   const config = buttonConfig[permissionState] as ButtonConfig;
 
   return (
-    <div className="p-4 w-full rounded-lg border border-mid-gray">
-      <div className="flex justify-between items-center gap-2">
+    <div className="p-4 w-full rounded-lg border border-line bg-surface">
+      <div className="flex justify-between items-center gap-4">
         <div className="">
           <p className="text-sm font-medium">
             {t("accessibility.permissionsDescription")}
@@ -94,7 +94,7 @@ const AccessibilityPermissions: React.FC = () => {
         </div>
         <button
           onClick={handleButtonClick}
-          className={`min-h-10 ${config.className}`}
+          className={`shrink-0 ${config.className}`}
         >
           {config.text}
         </button>

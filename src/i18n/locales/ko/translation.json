@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "작성",
+    "connection": {
+      "notConnected": "연결되지 않음",
+      "open": "{{name}} 설정 열기"
+    }
+  },
+  "brand": {
+    "forHost": "{{name}}용"
   },
   "onboarding": {
     "subtitle": "시작하려면 음성 인식 모델을 선택하세요",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "녹음 중 단축키 홀딩",
         "description": "누르고 있으면 녹음, 놓으면 정지"
+      },
+      "appearance": {
+        "title": "모양"
+      },
+      "accentTheme": {
+        "title": "색상 테마",
+        "description": "Typist 창에 사용되는 강조 색상입니다.",
+        "options": {
+          "garnet": "가넷",
+          "lagoon": "라군",
+          "periwinkle": "페리윙클",
+          "mulberry": "멀베리"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "회의 녹음",
+    "upNext": "다음 일정"
+  },
+  "meetingsPage": {
+    "subtitle": "이 기기에 녹음됩니다. 보내기 전에는 어떤 것도 기기를 떠나지 않습니다.",
+    "inProject": "{{project}}에 있음",
+    "sent": "보냄"
   },
   "insights": {
     "title": "Insights",

@@ -153,6 +153,31 @@ src/i18n/
 
 For translation contribution guidelines, see [CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md).
 
+## Design System
+
+**Page frame.** Every main section renders `Page` from `src/components/shell/Page.tsx` as its root (`title`, optional `sub`, optional `actions`, `children`). It owns the scroll area, the centred column (`max-w-[1040px] px-10`) and the 104px header, so titles and content start in the same place on every page. Never add another `max-w-*` wrapper or page heading inside a page. Settings tabs render inside the Settings page and add no frame of their own. `tests/shell.spec.ts` checks this.
+
+**Tokens.** Colours come from `src/styles/tokens.css`, keyed on `data-theme` on `:root` (four colourways, each with a light and a dark palette). Use the Tailwind names, not hex values:
+
+| Class stem   | Use                                                              |
+| ------------ | ---------------------------------------------------------------- |
+| `paper`      | Window chrome: sidebar, footer                                   |
+| `surface`    | The page and anything content sits on                            |
+| `ink`        | Text                                                             |
+| `muted`      | Secondary text                                                   |
+| `accent`     | Fill of the one primary action, and "on" controls (white text)   |
+| `accent-ink` | The accent as text, icon or outline (readable in light and dark) |
+| `line`       | Hairline borders and dividers (`border-line`)                    |
+| `wash`       | Hover and quiet fills (`bg-wash`)                                |
+
+The older names (`text`, `background`, `mid-gray`, `logo-primary`, `background-ui`) are mapped onto these in `src/App.css` and still work.
+
+**Type.** `ty-display` (Bricolage Grotesque: titles and figures), the default sans (Hanken Grotesk: everything you read), `ty-mono` or `font-mono` (JetBrains Mono: timestamps and shortcuts), `ty-eyebrow` (small uppercase label above a block). Fonts are bundled in `src/assets/fonts/`; the CSP does not allow remote fonts.
+
+**Rows, not cards.** Lists are hairline rows: `SettingsGroup` + `SettingContainer` for settings, `ty-rows` for a custom list whose rows carry `px-4`, `ty-row-hover -mx-3 px-3` for clickable rows. No nested cards, no pills or badges for decoration, no coloured notice boxes (`Alert` is a neutral box with a coloured icon), hairline borders only. The accent is for the single primary action on a page (`<Button variant="primary">`) and for meaningful state; everything else is `secondary` or `ghost`.
+
+**Theme.** The `accent_theme` setting (`garnet` default, `lagoon`, `periwinkle`, `mulberry`) is applied by `src/lib/theme.ts` in every window, and before first paint by `public/theme-init.js`.
+
 ## Code Style
 
 **Rust:**

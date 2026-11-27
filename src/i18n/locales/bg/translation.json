@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Писане",
+    "connection": {
+      "notConnected": "Няма връзка",
+      "open": "Отваряне на настройките за {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "за {{name}}"
   },
   "onboarding": {
     "subtitle": "За да започнете, изберете модел за транскрипция",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "Натискане за говорене",
         "description": "Задръжте за запис, пуснете за спиране"
+      },
+      "appearance": {
+        "title": "Облик"
+      },
+      "accentTheme": {
+        "title": "Цветова тема",
+        "description": "Акцентният цвят в прозорците на Typist.",
+        "options": {
+          "garnet": "Гранат",
+          "lagoon": "Лагуна",
+          "periwinkle": "Зимзелен",
+          "mulberry": "Черница"
+        }
       }
     },
     "models": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Запис на среща",
+    "upNext": "Предстои"
+  },
+  "meetingsPage": {
+    "subtitle": "Записано на това устройство. Нищо не го напуска, докато не го изпратите.",
+    "inProject": "В {{project}}",
+    "sent": "Изпратено"
   },
   "insights": {
     "title": "Insights",

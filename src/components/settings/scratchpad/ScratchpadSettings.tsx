@@ -1,5 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { Page } from "../../shell/Page";
 import { commands } from "@/bindings";
 import { SettingContainer, SettingsGroup } from "@/components/ui";
 import { Button } from "../../ui/Button";
@@ -20,24 +21,23 @@ export const ScratchpadSettings: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <SettingsGroup
-        title={t("scratchpad.title")}
-        description={t("scratchpad.settingsDescription")}
-      >
-        <ShortcutInput shortcutId="scratchpad_toggle" grouped={true} />
-        <SettingContainer
-          title={t("scratchpad.open")}
-          description={t("scratchpad.openDescription")}
-          descriptionMode="tooltip"
-          layout="horizontal"
-          grouped={true}
-        >
-          <Button variant="primary" size="md" onClick={openScratchpad}>
-            {t("scratchpad.openButton")}
-          </Button>
-        </SettingContainer>
-      </SettingsGroup>
-    </div>
+    <Page title={t("sidebar.scratchpad")}>
+      <div className="flex flex-col gap-9">
+        <SettingsGroup description={t("scratchpad.settingsDescription")}>
+          <ShortcutInput shortcutId="scratchpad_toggle" grouped={true} />
+          <SettingContainer
+            title={t("scratchpad.open")}
+            description={t("scratchpad.openDescription")}
+            descriptionMode="tooltip"
+            layout="horizontal"
+            grouped={true}
+          >
+            <Button variant="primary" size="md" onClick={openScratchpad}>
+              {t("scratchpad.openButton")}
+            </Button>
+          </SettingContainer>
+        </SettingsGroup>
+      </div>
+    </Page>
   );
 };

@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "ライティング",
+    "connection": {
+      "notConnected": "未接続",
+      "open": "{{name}} の設定を開く"
+    }
+  },
+  "brand": {
+    "forHost": "{{name}} 向け"
   },
   "onboarding": {
     "subtitle": "開始するには、文字起こしモデルを選択してください",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "プッシュトゥトーク",
         "description": "押し続けて録音、離して停止"
+      },
+      "appearance": {
+        "title": "外観"
+      },
+      "accentTheme": {
+        "title": "カラーテーマ",
+        "description": "Typist のウインドウで使うアクセントカラーです。",
+        "options": {
+          "garnet": "ガーネット",
+          "lagoon": "ラグーン",
+          "periwinkle": "ペリウィンクル",
+          "mulberry": "マルベリー"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "会議を録音",
+    "upNext": "次の予定"
+  },
+  "meetingsPage": {
+    "subtitle": "このデバイスで録音されます。送信するまで外部には出ません。",
+    "inProject": "{{project}} に追加済み",
+    "sent": "送信済み"
   },
   "insights": {
     "title": "Insights",

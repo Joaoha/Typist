@@ -6,6 +6,7 @@ import {
   settingsSections,
   type SidebarSection,
 } from "../Sidebar";
+import { Page } from "./Page";
 
 interface SettingsViewProps {
   activeTab: SidebarSection;
@@ -14,7 +15,8 @@ interface SettingsViewProps {
 
 /**
  * The Settings page: every section registered with "settings" placement
- * (General, Models, Advanced, Post Process, Debug, ...) as a tab.
+ * (General, Models, Advanced, Post Process, Debug, ...) in a sub-navigation
+ * on the left, with the chosen section's setting rows beside it.
  */
 export const SettingsView: React.FC<SettingsViewProps> = ({
   activeTab,
@@ -28,15 +30,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     active?.component ?? SECTIONS_CONFIG.general.component;
 
   return (
-    <div className="w-full flex flex-col items-center gap-6 py-4">
-      <div className="max-w-3xl w-full flex flex-col gap-4">
-        <h1 className="px-1 text-2xl font-semibold tracking-tight">
-          {t("settingsShell.title")}
-        </h1>
+    <Page title={t("settingsShell.title")}>
+      {/* Narrow windows stack the sub-navigation above the rows. */}
+      <div className="grid grid-cols-1 gap-x-12 gap-y-6 min-[1000px]:grid-cols-[176px_minmax(0,1fr)]">
         <div
           role="tablist"
           aria-label={t("settingsShell.tabsLabel")}
-          className="flex flex-wrap gap-1 border-b border-mid-gray/20"
+          className="flex flex-row flex-wrap gap-0.5 self-start p-px min-[1000px]:flex-col min-[1000px]:flex-nowrap"
         >
           {tabs.map((tab) => {
             const selected = tab.id === active?.id;
@@ -45,22 +45,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 key={tab.id}
                 type="button"
                 role="tab"
+                id={`settings-tab-${tab.id}`}
                 aria-selected={selected}
+                aria-controls="settings-panel"
+                data-active={selected}
                 data-testid={`settings-tab-${tab.id}`}
                 onClick={() => onTabChange(tab.id)}
-                className={`px-3 py-2 -mb-px text-sm border-b-2 transition-colors cursor-pointer ${
-                  selected
-                    ? "border-logo-primary text-text font-semibold"
-                    : "border-transparent text-text/65 hover:text-text"
-                }`}
+                className="ty-nav-item max-[999px]:w-auto"
               >
-                {t(tab.labelKey)}
+                <span className="truncate">{t(tab.labelKey)}</span>
               </button>
             );
           })}
         </div>
+        <div
+          role="tabpanel"
+          id="settings-panel"
+          aria-labelledby={active ? `settings-tab-${active.id}` : undefined}
+          className="min-w-0"
+        >
+          {active && (
+            <h2 className="ty-display mb-5 text-[18px]">
+              {t(active.labelKey)}
+            </h2>
+          )}
+          <ActiveComponent />
+        </div>
       </div>
-      <ActiveComponent />
-    </div>
+    </Page>
   );
 };

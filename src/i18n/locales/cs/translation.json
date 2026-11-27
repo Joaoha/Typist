@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Psaní",
+    "connection": {
+      "notConnected": "Nepřipojeno",
+      "open": "Otevřít nastavení {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "pro {{name}}"
   },
   "onboarding": {
     "subtitle": "Pro začátek vyberte model pro přepis",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Stisk a mluv",
         "description": "Podržte pro nahrávání, uvolněte pro zastavení"
+      },
+      "appearance": {
+        "title": "Vzhled"
+      },
+      "accentTheme": {
+        "title": "Barevný motiv",
+        "description": "Barva zvýraznění v oknech aplikace Typist.",
+        "options": {
+          "garnet": "Granát",
+          "lagoon": "Laguna",
+          "periwinkle": "Barvínek",
+          "mulberry": "Moruše"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Nahrát schůzku",
+    "upNext": "Následuje"
+  },
+  "meetingsPage": {
+    "subtitle": "Nahráno v tomto zařízení. Nic ho neopustí, dokud to neodešlete.",
+    "inProject": "V projektu {{project}}",
+    "sent": "Odesláno"
   },
   "insights": {
     "title": "Insights",

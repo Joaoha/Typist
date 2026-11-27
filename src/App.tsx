@@ -325,9 +325,9 @@ function App() {
           unstyled: true,
           classNames: {
             toast:
-              "bg-background border border-mid-gray/20 rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
+              "bg-surface border border-line rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
             title: "font-medium",
-            description: "text-mid-gray",
+            description: "text-muted",
           },
         }}
       />
@@ -338,19 +338,18 @@ function App() {
           onSectionChange={changeSection}
           onOpenSettings={() => changeSection(lastSettingsSection)}
         />
-        {/* Scrollable content area */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-            <div className="flex flex-col items-center px-8 py-6 gap-4">
-              <AccessibilityPermissions />
-              <NavigationContext.Provider value={navigation}>
-                <ErrorBoundary key={currentSection}>
-                  {renderSectionContent(currentSection, changeSection)}
-                </ErrorBoundary>
-              </NavigationContext.Provider>
-            </div>
+        {/* Each section renders the shared Page frame, which owns the
+            scroll area, the column and the header. */}
+        <main className="flex min-w-0 flex-1 flex-col bg-surface">
+          <div className="mx-auto w-full max-w-[1040px] shrink-0 px-10 pt-4 empty:hidden">
+            <AccessibilityPermissions />
           </div>
-        </div>
+          <NavigationContext.Provider value={navigation}>
+            <ErrorBoundary key={currentSection}>
+              {renderSectionContent(currentSection, changeSection)}
+            </ErrorBoundary>
+          </NavigationContext.Provider>
+        </main>
       </div>
       {/* Fixed footer at bottom */}
       <Footer />

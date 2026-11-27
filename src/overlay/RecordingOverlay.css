@@ -1,3 +1,6 @@
+@import "../styles/tokens.css";
+@import "../styles/fonts.css";
+
 .recording-overlay {
   height: 36px;
   width: 172px;
@@ -5,7 +8,8 @@
   grid-template-columns: auto 1fr auto;
   align-items: center;
   padding: 6px;
-  background: #000000cc;
+  /* Dark in both light and dark mode, as on the brand sheet. */
+  background: #131114e6;
   border-radius: 18px;
   opacity: 0;
   transition: opacity 300ms ease-out;
@@ -41,39 +45,39 @@
 
 .bar {
   width: 6px;
-  background: #3b82f6; /* default: blue (normal transcription) */
+  background: #ffffff; /* default: white (normal transcription) */
   max-height: 20px;
   border-radius: 2px;
   transition: height 80ms linear;
   min-height: 4px;
 }
 
-/* Indicator color by mode: a true blue for plain transcription, a vivid purple
-   for post-processed runs, so you can tell at a glance which you triggered.
+/* Indicator colour by mode: white for plain transcription, the colourway's
+   accent for post-processed runs, so you can tell at a glance which you triggered.
    The mic / transcription / cancel icons use currentColor, so setting `color`
    here tints them to match the bars. */
 .recording-overlay.mode-normal {
-  color: #3b82f6; /* blue-500 */
+  color: #ffffff;
 }
 
 .recording-overlay.mode-post {
-  color: #a855f7; /* purple-500 */
+  color: var(--accent-on-dark);
 }
 
 .recording-overlay.mode-normal .bar {
-  background: #3b82f6; /* blue-500 */
+  background: #ffffff;
 }
 
 .recording-overlay.mode-post .bar {
-  background: #a855f7; /* purple-500 */
+  background: var(--accent-on-dark);
 }
 
 .recording-overlay.mode-normal .transcribing-text {
-  color: #60a5fa; /* blue-400 */
+  color: #ffffff;
 }
 
 .recording-overlay.mode-post .transcribing-text {
-  color: #c084fc; /* purple-400 */
+  color: var(--accent-on-dark);
 }
 
 .recording-overlay.fade-in {
@@ -84,7 +88,12 @@
   color: white;
   font-size: 12px;
   font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    "Hanken Grotesk",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   animation: transcribing-pulse 1.5s infinite ease-in-out;
 }
 

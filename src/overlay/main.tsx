@@ -2,6 +2,9 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import RecordingOverlay from "./RecordingOverlay";
 import "@/i18n";
+import { initAccentTheme } from "@/lib/theme";
+
+initAccentTheme();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

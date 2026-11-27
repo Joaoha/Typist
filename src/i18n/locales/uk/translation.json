@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Текст",
+    "connection": {
+      "notConnected": "Не підключено",
+      "open": "Відкрити налаштування {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "для {{name}}"
   },
   "onboarding": {
     "subtitle": "Для початку оберіть модель транскрипції",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "Утримувати для запису (Push To Talk)",
         "description": "Утримуйте для запису, відпустіть для зупинки"
+      },
+      "appearance": {
+        "title": "Вигляд"
+      },
+      "accentTheme": {
+        "title": "Колірна тема",
+        "description": "Акцентний колір у вікнах Typist.",
+        "options": {
+          "garnet": "Гранат",
+          "lagoon": "Лагуна",
+          "periwinkle": "Барвінок",
+          "mulberry": "Шовковиця"
+        }
       }
     },
     "models": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Записати зустріч",
+    "upNext": "Далі"
+  },
+  "meetingsPage": {
+    "subtitle": "Записано на цьому пристрої. Ніщо не залишає його, доки ви не надішлете.",
+    "inProject": "У проєкті {{project}}",
+    "sent": "Надіслано"
   },
   "insights": {
     "title": "Insights",

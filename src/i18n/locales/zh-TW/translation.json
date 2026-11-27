@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "寫作",
+    "connection": {
+      "notConnected": "未連線",
+      "open": "開啟 {{name}} 設定"
+    }
+  },
+  "brand": {
+    "forHost": "適用於 {{name}}"
   },
   "onboarding": {
     "subtitle": "首先，請選擇一種模型",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "按住說話",
         "description": "按住錄製，放開停止"
+      },
+      "appearance": {
+        "title": "外觀"
+      },
+      "accentTheme": {
+        "title": "色彩主題",
+        "description": "Typist 各視窗使用的強調色。",
+        "options": {
+          "garnet": "石榴紅",
+          "lagoon": "潟湖青",
+          "periwinkle": "長春花藍",
+          "mulberry": "桑葚紫"
+        }
       }
     },
     "models": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "錄製會議",
+    "upNext": "接下來"
+  },
+  "meetingsPage": {
+    "subtitle": "在此裝置上錄製。在你傳送之前，任何內容都不會離開此裝置。",
+    "inProject": "已在 {{project}} 中",
+    "sent": "已傳送"
   },
   "insights": {
     "title": "Insights",

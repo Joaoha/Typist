@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { Search, X } from "lucide-react";
+import { Mic, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   commands,
@@ -14,6 +14,9 @@ import { useOsType } from "@/hooks/useOsType";
 import { useInsights } from "@/hooks/useInsights";
 import { useSettings } from "@/hooks/useSettings";
 import { useNavigation } from "../shell/NavigationContext";
+import { Page } from "../shell/Page";
+import { Button } from "../ui/Button";
+import { UpNext } from "./UpNext";
 import { FeedEntry } from "./FeedEntry";
 import { StatsStrip } from "./StatsStrip";
 import { describeDay, groupByDay } from "./feedFormat";
@@ -42,6 +45,7 @@ export const HomeView: React.FC = () => {
   const [hasMore, setHasMore] = useState(false);
   const [query, setQuery] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
+  const [startingMeeting, setStartingMeeting] = useState(false);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const entriesRef = useRef<HistoryEntry[]>([]);
@@ -217,6 +221,33 @@ export const HomeView: React.FC = () => {
     [osType],
   );
 
+  // Start a meeting recording the way the Meetings page does by default
+  // (with system audio where the platform supports it), then show it there.
+  const recordMeeting = useCallback(async () => {
+    setStartingMeeting(true);
+    try {
+      const status = await commands.getMeetingStatus();
+      if (status.state === "idle") {
+        const systemAudio = await commands.isSystemAudioCaptureSupported();
+        const result = await commands.startMeeting(systemAudio);
+        if (result.status === "error") {
+          toast.error(
+            t("settings.meetings.recorder.startError", { error: result.error }),
+          );
+          return;
+        }
+      }
+      navigation?.navigate("meetings");
+    } catch (error) {
+      console.error("Failed to start meeting:", error);
+      toast.error(
+        t("settings.meetings.recorder.startError", { error: String(error) }),
+      );
+    } finally {
+      setStartingMeeting(false);
+    }
+  }, [navigation, t]);
+
   const groups = groupByDay(entries);
 
   // When retention has trimmed history, say so: the feed is shorter than the
@@ -231,7 +262,7 @@ export const HomeView: React.FC = () => {
     entries.length > 0 &&
     (insights?.total_dictations ?? 0) > entries.length;
   const retentionNote = isCapped ? (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-mid-gray/5 px-5 py-3 text-xs text-mid-gray">
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px] text-muted">
       <span>
         {retention === "preserve_limit"
           ? t("home.feed.retentionLimit", { count: historyLimit })
@@ -242,7 +273,7 @@ export const HomeView: React.FC = () => {
         <button
           type="button"
           onClick={() => navigation.navigate("advanced")}
-          className="font-medium text-text/70 hover:text-text cursor-pointer"
+          className="font-medium text-ink hover:underline cursor-pointer"
         >
           {t("home.feed.retentionAction")}
         </button>
@@ -263,7 +294,7 @@ export const HomeView: React.FC = () => {
     );
   } else {
     feed = (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-9">
         {groups.map((group) => {
           const day = describeDay(group.key, i18n.language);
           const label =
@@ -273,23 +304,19 @@ export const HomeView: React.FC = () => {
                 ? t("home.feed.yesterday")
                 : day.label;
           return (
-            <section key={group.key} className="flex flex-col gap-2">
-              <h3 className="px-1 text-xs font-semibold uppercase tracking-wider text-mid-gray">
-                {label}
-              </h3>
-              <div className="rounded-xl border border-mid-gray/20 bg-background divide-y divide-mid-gray/15 overflow-hidden">
-                {group.entries.map((entry) => (
-                  <FeedEntry
-                    key={entry.id}
-                    entry={entry}
-                    onCopy={copyText}
-                    onRetry={retry}
-                    onToggleSaved={toggleSaved}
-                    onDelete={deleteEntry}
-                    getAudioUrl={getAudioUrl}
-                  />
-                ))}
-              </div>
+            <section key={group.key}>
+              <h2 className="ty-eyebrow mb-2">{label}</h2>
+              {group.entries.map((entry) => (
+                <FeedEntry
+                  key={entry.id}
+                  entry={entry}
+                  onCopy={copyText}
+                  onRetry={retry}
+                  onToggleSaved={toggleSaved}
+                  onDelete={deleteEntry}
+                  getAudioUrl={getAudioUrl}
+                />
+              ))}
             </section>
           );
         })}
@@ -300,25 +327,15 @@ export const HomeView: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto flex flex-col gap-8 py-4">
-      <header className="flex flex-col gap-1 px-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t(greetingKey(new Date().getHours()))}
-        </h1>
-        <p className="text-sm text-mid-gray">{t("home.subtitle")}</p>
-      </header>
-
-      <StatsStrip insights={insights} onOpenInsights={onOpenInsights} />
-
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4 px-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-mid-gray">
-            {t("home.feed.title")}
-          </h2>
-          <div className="relative w-64 max-w-full">
+    <Page
+      title={t(greetingKey(new Date().getHours()))}
+      sub={t("home.subtitle")}
+      actions={
+        <>
+          <div className="relative w-56">
             <Search
               size={14}
-              className="absolute start-2.5 top-1/2 -translate-y-1/2 text-mid-gray pointer-events-none"
+              className="absolute start-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
             />
             <input
               type="search"
@@ -326,7 +343,7 @@ export const HomeView: React.FC = () => {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("home.feed.searchPlaceholder")}
               aria-label={t("home.feed.searchPlaceholder")}
-              className="w-full ps-8 pe-8 py-1.5 text-sm rounded-lg bg-mid-gray/10 border border-transparent focus:border-logo-primary focus:bg-background focus:outline-none transition-colors [&::-webkit-search-cancel-button]:hidden"
+              className="h-[34px] w-full rounded-[9px] border border-line bg-surface ps-8 pe-8 text-sm text-ink placeholder:text-muted hover:border-ink/30 focus:border-accent-ink focus:outline-none transition-colors [&::-webkit-search-cancel-button]:hidden"
             />
             {query && (
               <button
@@ -334,21 +351,31 @@ export const HomeView: React.FC = () => {
                 onClick={() => setQuery("")}
                 title={t("home.feed.clearSearch")}
                 aria-label={t("home.feed.clearSearch")}
-                className="absolute end-2 top-1/2 -translate-y-1/2 text-mid-gray hover:text-text cursor-pointer"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
               >
                 <X size={14} />
               </button>
             )}
           </div>
-        </div>
-        {feed}
-      </div>
-    </div>
+          <Button
+            variant="primary"
+            onClick={recordMeeting}
+            disabled={startingMeeting}
+            data-testid="home-record-meeting"
+          >
+            <Mic size={15} />
+            {t("home.recordMeeting")}
+          </Button>
+        </>
+      }
+    >
+      <StatsStrip insights={insights} onOpenInsights={onOpenInsights} />
+      <UpNext />
+      <div className="mt-9">{feed}</div>
+    </Page>
   );
 };
 
 const FeedMessage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="rounded-xl border border-dashed border-mid-gray/30 px-6 py-10 text-center text-sm text-mid-gray">
-    {children}
-  </div>
+  <p className="py-6 text-muted">{children}</p>
 );

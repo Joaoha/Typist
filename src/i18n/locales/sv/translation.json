@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Skrivande",
+    "connection": {
+      "notConnected": "Inte ansluten",
+      "open": "Öppna inställningarna för {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "för {{name}}"
   },
   "onboarding": {
     "subtitle": "För att komma igång, välj en transkriptionsmodell",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "Tryck för att tala",
         "description": "Håll ned för att spela in, släpp för att stoppa"
+      },
+      "appearance": {
+        "title": "Utseende"
+      },
+      "accentTheme": {
+        "title": "Färgtema",
+        "description": "Accentfärgen i Typists fönster.",
+        "options": {
+          "garnet": "Granat",
+          "lagoon": "Lagun",
+          "periwinkle": "Vintergröna",
+          "mulberry": "Mullbär"
+        }
       }
     },
     "models": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Spela in möte",
+    "upNext": "Härnäst"
+  },
+  "meetingsPage": {
+    "subtitle": "Inspelat på den här enheten. Inget lämnar den förrän du skickar det.",
+    "inProject": "I {{project}}",
+    "sent": "Skickat"
   },
   "insights": {
     "title": "Insights",

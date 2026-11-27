@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Soạn thảo",
+    "connection": {
+      "notConnected": "Chưa kết nối",
+      "open": "Mở cài đặt {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "cho {{name}}"
   },
   "onboarding": {
     "subtitle": "Để bắt đầu, hãy chọn một mô hình chuyển đổi giọng nói",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Nhấn để nói",
         "description": "Giữ để ghi âm, thả để dừng"
+      },
+      "appearance": {
+        "title": "Giao diện"
+      },
+      "accentTheme": {
+        "title": "Chủ đề màu",
+        "description": "Màu nhấn dùng trong các cửa sổ của Typist.",
+        "options": {
+          "garnet": "Đỏ ngọc hồng lựu",
+          "lagoon": "Xanh đầm phá",
+          "periwinkle": "Tím dừa cạn",
+          "mulberry": "Tím dâu tằm"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Ghi âm cuộc họp",
+    "upNext": "Sắp tới"
+  },
+  "meetingsPage": {
+    "subtitle": "Được ghi trên thiết bị này. Không có gì rời khỏi thiết bị cho đến khi bạn gửi đi.",
+    "inProject": "Trong {{project}}",
+    "sent": "Đã gửi"
   },
   "insights": {
     "title": "Insights",

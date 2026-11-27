@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Текст",
+    "connection": {
+      "notConnected": "Не подключено",
+      "open": "Открыть настройки {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "для {{name}}"
   },
   "onboarding": {
     "subtitle": "Для начала выберите модель транскрипции",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Нажми и говори",
         "description": "Удерживайте, чтобы записать, отпустите, чтобы остановить"
+      },
+      "appearance": {
+        "title": "Оформление"
+      },
+      "accentTheme": {
+        "title": "Цветовая тема",
+        "description": "Акцентный цвет в окнах Typist.",
+        "options": {
+          "garnet": "Гранат",
+          "lagoon": "Лагуна",
+          "periwinkle": "Барвинок",
+          "mulberry": "Шелковица"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Записать встречу",
+    "upNext": "Далее"
+  },
+  "meetingsPage": {
+    "subtitle": "Записано на этом устройстве. Ничто не покидает его, пока вы не отправите.",
+    "inProject": "В проекте {{project}}",
+    "sent": "Отправлено"
   },
   "insights": {
     "title": "Insights",

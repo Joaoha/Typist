@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Yazım",
+    "connection": {
+      "notConnected": "Bağlı değil",
+      "open": "{{name}} ayarlarını aç"
+    }
+  },
+  "brand": {
+    "forHost": "{{name}} için"
   },
   "onboarding": {
     "subtitle": "Başlamak için bir transkripsiyon modeli seçin",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Bas Konuş",
         "description": "Kaydetmek için basılı tutun, durdurmak için bırakın"
+      },
+      "appearance": {
+        "title": "Görünüm"
+      },
+      "accentTheme": {
+        "title": "Renk teması",
+        "description": "Typist pencerelerinde kullanılan vurgu rengi.",
+        "options": {
+          "garnet": "Lal",
+          "lagoon": "Lagün",
+          "periwinkle": "Cezayir menekşesi",
+          "mulberry": "Dut"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Toplantıyı kaydet",
+    "upNext": "Sıradaki"
+  },
+  "meetingsPage": {
+    "subtitle": "Bu cihazda kaydedilir. Siz gönderene kadar hiçbir şey cihazdan çıkmaz.",
+    "inProject": "{{project}} projesinde",
+    "sent": "Gönderildi"
   },
   "insights": {
     "title": "Insights",
