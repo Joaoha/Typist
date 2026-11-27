@@ -1,0 +1,116 @@
+/*
+ * Typist design tokens.
+ *
+ * Four colourways, selected by `data-theme` on :root (see src/lib/theme.ts and
+ * public/theme-init.js). Garnet is the default and applies when the attribute
+ * is missing. Each colourway has a light palette (from the brand sheet) and a
+ * dark palette used when the system prefers dark.
+ *
+ *   --paper       window chrome: sidebar, floating windows
+ *   --surface     the page and anything content sits on
+ *   --ink         text
+ *   --muted       secondary text
+ *   --accent      fill for the one primary action and for "on" controls;
+ *                 always carries --on-accent (white) text at 4.5:1 or better
+ *   --accent-ink  the accent as text, icon or outline on paper/surface;
+ *                 4.5:1 or better on both (same as --accent in light mode)
+ *   --line        hairline borders and dividers
+ *   --wash        hover and quiet fills
+ *   --accent-on-dark  the accent on a surface that is dark in both modes
+ *                 (the recording pill); same in light and dark
+ */
+
+:root,
+:root[data-theme="garnet"] {
+  --paper: #f4f1ec;
+  --surface: #ffffff;
+  --ink: #1c1a1e;
+  --muted: #6e696f;
+  --accent: #8e2445;
+  --accent-ink: #8e2445;
+  --accent-on-dark: #ee8fab;
+}
+
+:root[data-theme="lagoon"] {
+  --paper: #f0f3f2;
+  --surface: #ffffff;
+  --ink: #15211f;
+  --muted: #5e6a68;
+  --accent: #1e6e73;
+  --accent-ink: #1e6e73;
+  --accent-on-dark: #62c3ca;
+}
+
+:root[data-theme="periwinkle"] {
+  --paper: #f2f2f6;
+  --surface: #ffffff;
+  --ink: #191a2c;
+  --muted: #65677e;
+  --accent: #4b5caf;
+  --accent-ink: #4b5caf;
+  --accent-on-dark: #a3b0f2;
+}
+
+:root[data-theme="mulberry"] {
+  --paper: #f4f1f4;
+  --surface: #ffffff;
+  --ink: #1e1820;
+  --muted: #6d6570;
+  --accent: #6a2678;
+  --accent-ink: #6a2678;
+  --accent-on-dark: #d79be2;
+}
+
+:root {
+  color-scheme: light dark;
+  --on-accent: #ffffff;
+  --line: color-mix(in srgb, var(--ink) 11%, transparent);
+  --wash: color-mix(in srgb, var(--ink) 5%, transparent);
+  /* Recording indicator: a state colour, the same in every colourway. */
+  --recording: #c2334d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root,
+  :root[data-theme="garnet"] {
+    --paper: #161315;
+    --surface: #1d191c;
+    --ink: #f3eff1;
+    --muted: #a8a0a6;
+    --accent: #ba4067;
+    --accent-ink: #ee8fab;
+  }
+
+  :root[data-theme="lagoon"] {
+    --paper: #101615;
+    --surface: #161d1c;
+    --ink: #edf2f1;
+    --muted: #9ba8a5;
+    --accent: #217e86;
+    --accent-ink: #62c3ca;
+  }
+
+  :root[data-theme="periwinkle"] {
+    --paper: #121320;
+    --surface: #191a28;
+    --ink: #efeff6;
+    --muted: #a1a3b8;
+    --accent: #5568c0;
+    --accent-ink: #a3b0f2;
+  }
+
+  :root[data-theme="mulberry"] {
+    --paper: #161217;
+    --surface: #1d181f;
+    --ink: #f3eef4;
+    --muted: #a9a0ac;
+    --accent: #9e49ab;
+    --accent-ink: #d79be2;
+  }
+
+  :root {
+    --line: color-mix(in srgb, var(--ink) 14%, transparent);
+    --wash: color-mix(in srgb, var(--ink) 7%, transparent);
+    --recording: #e5566f;
+  }
+}

@@ -5,9 +5,13 @@ import { toast } from "sonner";
 import { Copy, ExternalLink, Loader2, LogOut, RefreshCw } from "lucide-react";
 import {
   commands,
+  type AgentSystemAfterMeeting,
   type AgentSystemError,
   type AgentSystemPairing,
 } from "@/bindings";
+import { useSettings } from "@/hooks/useSettings";
+import { Dropdown } from "../ui/Dropdown";
+import { SettingContainer } from "../ui/SettingContainer";
 import { formatDateTime } from "@/utils/dateFormat";
 import {
   toAgentSystemError,
@@ -396,16 +400,13 @@ export const AgentSystemSettings: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <div className="px-4 flex flex-col gap-1">
-        <h2 className="text-base font-semibold">
-          {t("agentSystem.settings.title")}
-        </h2>
-        <p className="text-sm text-mid-gray">
+    <div className="flex flex-col gap-9">
+      <div className="flex flex-col gap-1">
+        <p className="max-w-[70ch] text-muted">
           {t("agentSystem.settings.description", { name: serverName })}
         </p>
         {status?.server_url && (
-          <p className="text-xs text-mid-gray break-all">
+          <p className="text-[13px] text-muted break-all">
             {t("agentSystem.settings.server", { url: status.server_url })}
           </p>
         )}
@@ -413,6 +414,43 @@ export const AgentSystemSettings: React.FC = () => {
       <SettingsGroup title={t("agentSystem.pairing.title")}>
         {body}
       </SettingsGroup>
+      {status && !status.blocked_by_policy && status.server_url && (
+        <SettingsGroup title={t("sidebar.meetings")}>
+          <AfterMeetingSetting />
+        </SettingsGroup>
+      )}
     </div>
+  );
+};
+
+/** Whether a stopped meeting recording is offered for sending. */
+const AfterMeetingSetting: React.FC = () => {
+  const { t } = useTranslation();
+  const { getSetting, updateSetting, isUpdating } = useSettings();
+  const mode: AgentSystemAfterMeeting =
+    getSetting("agent_system_after_meeting") ?? "ask";
+
+  return (
+    <SettingContainer
+      title={t("agentSystem.afterMeeting.title")}
+      description={t("agentSystem.afterMeeting.description")}
+    >
+      <div data-testid="after-meeting-setting">
+        <Dropdown
+          options={[
+            { value: "ask", label: t("agentSystem.afterMeeting.ask") },
+            { value: "never", label: t("agentSystem.afterMeeting.never") },
+          ]}
+          selectedValue={mode}
+          onSelect={(value) =>
+            updateSetting(
+              "agent_system_after_meeting",
+              value as AgentSystemAfterMeeting,
+            )
+          }
+          disabled={isUpdating("agent_system_after_meeting")}
+        />
+      </div>
+    </SettingContainer>
   );
 };

@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "الكتابة",
+    "connection": {
+      "notConnected": "غير متصل",
+      "open": "فتح إعدادات {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "لـ {{name}}"
   },
   "onboarding": {
     "subtitle": "للبدء، اختر نموذج التفريغ الصوتي",
@@ -232,6 +240,19 @@
       "pushToTalk": {
         "label": "اضغط للتحدث",
         "description": "استمر في الضغط للتسجيل، واترك للتوقف"
+      },
+      "appearance": {
+        "title": "المظهر"
+      },
+      "accentTheme": {
+        "title": "سمة الألوان",
+        "description": "اللون المميز المستخدم في نوافذ Typist.",
+        "options": {
+          "garnet": "عقيقي",
+          "lagoon": "أزرق البحيرة",
+          "periwinkle": "بنفسجي فاتح",
+          "mulberry": "توتي"
+        }
       }
     },
     "sound": {
@@ -621,6 +642,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "تعذّرت إضافة الملاحظة: {{error}}",
+        "saveError": "تعذّر حفظ الملاحظة: {{error}}",
+        "deleteError": "تعذّر حذف الملاحظة: {{error}}",
+        "edit": "تعديل الملاحظة",
+        "delete": "حذف الملاحظة",
+        "deleteTitle": "حذف الملاحظة",
+        "deleteConfirm": "هل تريد حذف هذه الملاحظة؟ لا يمكن التراجع عن ذلك."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "تسجيل اجتماع",
+    "upNext": "التالي"
+  },
+  "meetingsPage": {
+    "subtitle": "مسجَّل على هذا الجهاز. لا شيء يغادره حتى ترسله.",
+    "inProject": "في {{project}}",
+    "sent": "تم الإرسال",
+    "export": "تصدير",
+    "noteCount_one": "الملاحظات: {{count}}",
+    "noteCount": "الملاحظات: {{count}}",
+    "screenshotCount_one": "لقطات الشاشة: {{count}}",
+    "screenshotCount": "لقطات الشاشة: {{count}}",
+    "live": {
+      "recording": "جارٍ التسجيل",
+      "stopAndSave": "إيقاف وحفظ",
+      "transcript": "النص المباشر",
+      "yourNotes": "ملاحظاتك",
+      "notePlaceholder": "اكتب ملاحظة واضغط Enter",
+      "noteHint": "تُختم الملاحظات ولقطات الشاشة بالوقت، فتظهر في النص حيث حدثت."
+    },
+    "timeline": {
+      "title": "الخط الزمني",
+      "all": "الكل",
+      "transcript": "النص",
+      "mine": "الملاحظات ولقطات الشاشة",
+      "addNote": "أضف ملاحظة واضغط Enter",
+      "emptyMine": "لا توجد ملاحظات أو لقطات شاشة بعد."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "هل تريد إرسال هذا الاجتماع إلى {{name}}؟",
+      "description": "{{title}} · {{duration}}. يُضاف إلى المشروع الذي تختاره، حيث يمكن لوكلائك استخدامه.",
+      "findProject": "ابحث عن مشروع",
+      "projects": "المشاريع",
+      "lastUsed": "آخر استخدام",
+      "knowledge": "Project Knowledge",
+      "noMatch": "لا توجد مشاريع تطابق «{{query}}».",
+      "dontAskAgain": "لا تسألني مجددًا",
+      "notNow": "ليس الآن",
+      "sendTo": "إرسال إلى {{name}}",
+      "openIn": "فتح في {{name}}",
+      "done": "تم"
+    },
+    "afterMeeting": {
+      "title": "بعد الاجتماع",
+      "description": "ما يحدث عند توقف التسجيل.",
+      "ask": "اسألني أين أرسله",
+      "never": "لا تسأل"
     }
   }
 }

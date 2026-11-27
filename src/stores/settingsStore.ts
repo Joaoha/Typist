@@ -12,6 +12,7 @@ import type {
   OrtAcceleratorSetting,
   PhraseCorrection,
   Snippet,
+  AccentTheme,
   CleanupLevel,
   StyleTones,
   AppCategoryRule,
@@ -192,6 +193,8 @@ const settingUpdaters: {
     );
     if (result.status === "error") throw new Error(result.error);
   },
+  accent_theme: (value) =>
+    commands.changeAccentThemeSetting(value as AccentTheme),
   meeting_auto_record: (value) =>
     commands.changeMeetingAutoRecordSetting(value as MeetingAutoRecordMode),
   meeting_auto_record_apps: (value) =>

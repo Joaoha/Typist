@@ -43,6 +43,10 @@ fn to_i64(v: u64) -> i64 {
     i64::try_from(v).unwrap_or(i64::MAX)
 }
 
+fn to_u32(v: i64) -> u32 {
+    u32::try_from(v).unwrap_or(0)
+}
+
 /// Join segment texts into one transcript (one segment per line).
 pub fn transcript_text(segments: &[MeetingSegment]) -> String {
     segments
@@ -109,10 +113,17 @@ pub fn finish_meeting(conn: &Connection, id: i64, ended_at: i64, duration_secs: 
     Ok(())
 }
 
+/// Every meeting, newest first. The note and screenshot counts come from
+/// the same statement (indexed sub-selects), so the list costs one query
+/// however many meetings there are.
 pub fn list_meetings(conn: &Connection) -> Result<Vec<MeetingSummary>> {
     let mut stmt = conn.prepare(
         "SELECT m.id, m.title, m.started_at, m.duration_secs,
                 (m.summary IS NOT NULL AND TRIM(m.summary) <> '') AS has_summary,
+                (SELECT COUNT(*) FROM meeting_notes n
+                 WHERE n.meeting_id = m.id) AS note_count,
+                (SELECT COUNT(*) FROM meeting_assets a
+                 WHERE a.meeting_id = m.id AND a.kind = 'screenshot') AS screenshot_count,
                 COALESCE((SELECT GROUP_CONCAT(text, ' ') FROM (
                     SELECT s.text FROM meeting_segments s
                     WHERE s.meeting_id = m.id
@@ -131,6 +142,8 @@ pub fn list_meetings(conn: &Connection) -> Result<Vec<MeetingSummary>> {
             duration_secs: to_u64(row.get("duration_secs")?),
             preview: make_preview(&preview, PREVIEW_CHARS),
             has_summary: row.get("has_summary")?,
+            note_count: to_u32(row.get("note_count")?),
+            screenshot_count: to_u32(row.get("screenshot_count")?),
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -394,6 +407,37 @@ mod tests {
         assert_eq!(list[1].id, a);
         assert!(!list[1].has_summary);
         assert_eq!(list[1].preview, "hello world");
+    }
+
+    #[test]
+    fn list_counts_notes_and_screenshots_per_meeting() {
+        let c = conn();
+        let a = create_meeting(&c, "With extras", 100, false).unwrap();
+        let b = create_meeting(&c, "Plain", 200, false).unwrap();
+        for (text, offset_ms) in [("first", 1_000), ("second", 2_000)] {
+            c.execute(
+                "INSERT INTO meeting_notes (meeting_id, text, offset_ms, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, 1, 1)",
+                params![a, text, offset_ms],
+            )
+            .unwrap();
+        }
+        for (kind, file_name) in [("screenshot", "a.png"), ("other", "b.bin")] {
+            c.execute(
+                "INSERT INTO meeting_assets
+                     (meeting_id, kind, file_name, mime, offset_ms, created_at)
+                 VALUES (?1, ?2, ?3, 'image/png', 0, 1)",
+                params![a, kind, file_name],
+            )
+            .unwrap();
+        }
+
+        let list = list_meetings(&c).unwrap();
+        assert_eq!(list[0].id, b);
+        assert_eq!((list[0].note_count, list[0].screenshot_count), (0, 0));
+        assert_eq!(list[1].id, a);
+        assert_eq!(list[1].note_count, 2);
+        assert_eq!(list[1].screenshot_count, 1, "only screenshots are counted");
     }
 
     #[test]

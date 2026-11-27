@@ -45,6 +45,10 @@ pub struct MeetingSummary {
     pub duration_secs: u64,
     pub preview: String,
     pub has_summary: bool,
+    /// Notes the user typed in this meeting.
+    pub note_count: u32,
+    /// Screenshots captured in this meeting.
+    pub screenshot_count: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]

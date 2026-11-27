@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Yazım",
+    "connection": {
+      "notConnected": "Bağlı değil",
+      "open": "{{name}} ayarlarını aç"
+    }
+  },
+  "brand": {
+    "forHost": "{{name}} için"
   },
   "onboarding": {
     "subtitle": "Başlamak için bir transkripsiyon modeli seçin",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Bas Konuş",
         "description": "Kaydetmek için basılı tutun, durdurmak için bırakın"
+      },
+      "appearance": {
+        "title": "Görünüm"
+      },
+      "accentTheme": {
+        "title": "Renk teması",
+        "description": "Typist pencerelerinde kullanılan vurgu rengi.",
+        "options": {
+          "garnet": "Lal",
+          "lagoon": "Lagün",
+          "periwinkle": "Cezayir menekşesi",
+          "mulberry": "Dut"
+        }
       }
     },
     "sound": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Not eklenemedi: {{error}}",
+        "saveError": "Not kaydedilemedi: {{error}}",
+        "deleteError": "Not silinemedi: {{error}}",
+        "edit": "Notu düzenle",
+        "delete": "Notu sil",
+        "deleteTitle": "Notu sil",
+        "deleteConfirm": "Bu not silinsin mi? Bu işlem geri alınamaz."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "Toplantıyı kaydet",
+    "upNext": "Sıradaki"
+  },
+  "meetingsPage": {
+    "subtitle": "Bu cihazda kaydedilir. Siz gönderene kadar hiçbir şey cihazdan çıkmaz.",
+    "inProject": "{{project}} projesinde",
+    "sent": "Gönderildi",
+    "export": "Dışa aktar",
+    "noteCount_one": "{{count}} not",
+    "noteCount": "{{count}} not",
+    "screenshotCount_one": "{{count}} ekran görüntüsü",
+    "screenshotCount": "{{count}} ekran görüntüsü",
+    "live": {
+      "recording": "Kaydediliyor",
+      "stopAndSave": "Durdur ve kaydet",
+      "transcript": "Canlı döküm",
+      "yourNotes": "Notlarınız",
+      "notePlaceholder": "Bir not yazıp Enter'a basın",
+      "noteHint": "Notlar ve ekran görüntüleri zamanla damgalanır; böylece dökümde gerçekleştikleri yerde dururlar."
+    },
+    "timeline": {
+      "title": "Zaman çizelgesi",
+      "all": "Tümü",
+      "transcript": "Döküm",
+      "mine": "Notlar ve ekran görüntüleri",
+      "addNote": "Bir not ekleyip Enter'a basın",
+      "emptyMine": "Henüz not veya ekran görüntüsü yok."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Bu toplantı {{name}} hizmetine gönderilsin mi?",
+      "description": "{{title}} · {{duration}}. Seçtiğiniz projeye eklenir; ajanlarınız onu orada kullanabilir.",
+      "findProject": "Proje bul",
+      "projects": "Projeler",
+      "lastUsed": "Son kullanılan",
+      "knowledge": "Project Knowledge",
+      "noMatch": "“{{query}}” ile eşleşen proje yok.",
+      "dontAskAgain": "Bir daha sorma",
+      "notNow": "Şimdi değil",
+      "sendTo": "Gönder: {{name}}",
+      "openIn": "{{name}} içinde aç",
+      "done": "Bitti"
+    },
+    "afterMeeting": {
+      "title": "Toplantıdan sonra",
+      "description": "Kayıt durduğunda ne olacağı.",
+      "ask": "Nereye gönderileceğini sor",
+      "never": "Sorma"
     }
   }
 }

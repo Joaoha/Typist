@@ -32,12 +32,14 @@ impl Brand {
         Brand::from_id(option_env!("TYPIST_BRAND"))
     }
 
-    /// Display name of the Agent System deployment.
+    /// Name of the Agent System deployment as shown to users ("for Agent X",
+    /// "Send this meeting to Agent X?"). Display only: product names,
+    /// identifiers and bundle config keep their own spelling.
     pub fn server_name(self) -> Option<&'static str> {
         match self {
             Brand::Unbranded => None,
             Brand::AgentPurple => Some("Agent Purple"),
-            Brand::AgentX => Some("AgentX"),
+            Brand::AgentX => Some("Agent X"),
         }
     }
 
@@ -98,5 +100,13 @@ mod tests {
             Some("https://staging.example.com")
         );
         assert_eq!(Brand::AgentPurple.server_name(), Some("Agent Purple"));
+    }
+
+    #[test]
+    fn editions_are_shown_as_two_words() {
+        assert_eq!(Brand::AgentPurple.server_name(), Some("Agent Purple"));
+        assert_eq!(Brand::AgentX.server_name(), Some("Agent X"));
+        // The build id keeps its own spelling.
+        assert_eq!(Brand::from_id(Some("agentx")), Brand::AgentX);
     }
 }

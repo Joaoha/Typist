@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "כתיבה",
+    "connection": {
+      "notConnected": "לא מחובר",
+      "open": "פתיחת ההגדרות של {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "עבור {{name}}"
   },
   "onboarding": {
     "subtitle": "כדי להתחיל, בחר מודל תמלול",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "לחץ כדי לדבר",
         "description": "החזק כדי להקליט, שחרר כדי לעצור"
+      },
+      "appearance": {
+        "title": "מראה"
+      },
+      "accentTheme": {
+        "title": "ערכת צבעים",
+        "description": "צבע ההדגשה בחלונות של Typist.",
+        "options": {
+          "garnet": "גרנט",
+          "lagoon": "לגונה",
+          "periwinkle": "וינקה",
+          "mulberry": "תות עץ"
+        }
       }
     },
     "models": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "לא ניתן היה להוסיף את ההערה: {{error}}",
+        "saveError": "לא ניתן היה לשמור את ההערה: {{error}}",
+        "deleteError": "לא ניתן היה למחוק את ההערה: {{error}}",
+        "edit": "עריכת הערה",
+        "delete": "מחיקת הערה",
+        "deleteTitle": "מחיקת הערה",
+        "deleteConfirm": "למחוק את ההערה הזו? לא ניתן לבטל את הפעולה."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "הקלטת פגישה",
+    "upNext": "הבא בתור"
+  },
+  "meetingsPage": {
+    "subtitle": "הוקלט במכשיר הזה. שום דבר לא יוצא ממנו עד שתשלחו אותו.",
+    "inProject": "ב-{{project}}",
+    "sent": "נשלח",
+    "export": "ייצוא",
+    "noteCount_one": "הערות: {{count}}",
+    "noteCount": "הערות: {{count}}",
+    "screenshotCount_one": "צילומי מסך: {{count}}",
+    "screenshotCount": "צילומי מסך: {{count}}",
+    "live": {
+      "recording": "מקליט",
+      "stopAndSave": "עצירה ושמירה",
+      "transcript": "תמלול חי",
+      "yourNotes": "ההערות שלך",
+      "notePlaceholder": "הקלידו הערה והקישו Enter",
+      "noteHint": "הערות וצילומי מסך מקבלים חותמת זמן, ולכן הם מופיעים בתמלול במקום שבו נוצרו."
+    },
+    "timeline": {
+      "title": "ציר זמן",
+      "all": "הכול",
+      "transcript": "תמלול",
+      "mine": "הערות וצילומי מסך",
+      "addNote": "הוסיפו הערה והקישו Enter",
+      "emptyMine": "עדיין אין הערות או צילומי מסך."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "לשלוח את הפגישה הזו אל {{name}}?",
+      "description": "{{title}} · {{duration}}. היא תתווסף לפרויקט שתבחרו, שם הסוכנים שלכם יוכלו להשתמש בה.",
+      "findProject": "חיפוש פרויקט",
+      "projects": "פרויקטים",
+      "lastUsed": "בשימוש אחרון",
+      "knowledge": "Project Knowledge",
+      "noMatch": "אין פרויקטים שתואמים ל״{{query}}״.",
+      "dontAskAgain": "אל תשאל שוב",
+      "notNow": "לא עכשיו",
+      "sendTo": "שליחה אל {{name}}",
+      "openIn": "פתיחה ב-{{name}}",
+      "done": "סיום"
+    },
+    "afterMeeting": {
+      "title": "אחרי פגישה",
+      "description": "מה קורה כשהקלטה נעצרת.",
+      "ask": "לשאול לאן לשלוח",
+      "never": "לא לשאול"
     }
   }
 }

@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Текст",
+    "connection": {
+      "notConnected": "Не подключено",
+      "open": "Открыть настройки {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "для {{name}}"
   },
   "onboarding": {
     "subtitle": "Для начала выберите модель транскрипции",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Нажми и говори",
         "description": "Удерживайте, чтобы записать, отпустите, чтобы остановить"
+      },
+      "appearance": {
+        "title": "Оформление"
+      },
+      "accentTheme": {
+        "title": "Цветовая тема",
+        "description": "Акцентный цвет в окнах Typist.",
+        "options": {
+          "garnet": "Гранат",
+          "lagoon": "Лагуна",
+          "periwinkle": "Барвинок",
+          "mulberry": "Шелковица"
+        }
       }
     },
     "sound": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Не удалось добавить заметку: {{error}}",
+        "saveError": "Не удалось сохранить заметку: {{error}}",
+        "deleteError": "Не удалось удалить заметку: {{error}}",
+        "edit": "Изменить заметку",
+        "delete": "Удалить заметку",
+        "deleteTitle": "Удалить заметку",
+        "deleteConfirm": "Удалить эту заметку? Это действие нельзя отменить."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "Записать встречу",
+    "upNext": "Далее"
+  },
+  "meetingsPage": {
+    "subtitle": "Записано на этом устройстве. Ничто не покидает его, пока вы не отправите.",
+    "inProject": "В проекте {{project}}",
+    "sent": "Отправлено",
+    "export": "Экспорт",
+    "noteCount_one": "Заметки: {{count}}",
+    "noteCount": "Заметки: {{count}}",
+    "screenshotCount_one": "Снимки экрана: {{count}}",
+    "screenshotCount": "Снимки экрана: {{count}}",
+    "live": {
+      "recording": "Идёт запись",
+      "stopAndSave": "Остановить и сохранить",
+      "transcript": "Расшифровка в реальном времени",
+      "yourNotes": "Ваши заметки",
+      "notePlaceholder": "Введите заметку и нажмите Enter",
+      "noteHint": "Заметки и снимки экрана помечаются временем, поэтому стоят в расшифровке там, где были сделаны."
+    },
+    "timeline": {
+      "title": "Хронология",
+      "all": "Всё",
+      "transcript": "Расшифровка",
+      "mine": "Заметки и снимки экрана",
+      "addNote": "Добавьте заметку и нажмите Enter",
+      "emptyMine": "Пока нет заметок и снимков экрана."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Отправить эту встречу в {{name}}?",
+      "description": "{{title}} · {{duration}}. Она добавится в выбранный проект, где её смогут использовать ваши агенты.",
+      "findProject": "Найти проект",
+      "projects": "Проекты",
+      "lastUsed": "Последний использованный",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Нет проектов, подходящих под «{{query}}».",
+      "dontAskAgain": "Больше не спрашивать",
+      "notNow": "Не сейчас",
+      "sendTo": "Отправить в {{name}}",
+      "openIn": "Открыть в {{name}}",
+      "done": "Готово"
+    },
+    "afterMeeting": {
+      "title": "После встречи",
+      "description": "Что происходит, когда запись останавливается.",
+      "ask": "Спрашивать, куда отправить",
+      "never": "Не спрашивать"
     }
   }
 }

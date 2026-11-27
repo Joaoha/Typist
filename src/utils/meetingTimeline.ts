@@ -1,4 +1,4 @@
-import type { MeetingAsset, MeetingSegment } from "@/bindings";
+import type { MeetingAsset, MeetingNote, MeetingSegment } from "@/bindings";
 
 /** Insert an asset keeping time order and ignoring duplicates (same id). */
 export const mergeAsset = (
@@ -11,17 +11,50 @@ export const mergeAsset = (
   );
 };
 
+/** Insert a note keeping time order and ignoring duplicates (same id). */
+export const mergeNote = (
+  notes: MeetingNote[],
+  note: MeetingNote,
+): MeetingNote[] => {
+  if (notes.some((n) => n.id === note.id)) return notes;
+  return [...notes, note].sort(
+    (a, b) => a.offset_seconds - b.offset_seconds || a.id - b.id,
+  );
+};
+
 export type TimelineItem =
   | { kind: "segment"; atMs: number; segment: MeetingSegment }
+  | { kind: "note"; atMs: number; note: MeetingNote }
   | { kind: "asset"; atMs: number; asset: MeetingAsset };
 
+/** What a timeline shows: all of it, what was said, or what the user added. */
+export type TimelineFilter = "all" | "transcript" | "mine";
+
+export const TIMELINE_FILTERS: TimelineFilter[] = ["all", "transcript", "mine"];
+
+/** At the same offset: what was said, the note about it, then the screenshot. */
+const KIND_ORDER: Record<TimelineItem["kind"], number> = {
+  segment: 0,
+  note: 1,
+  asset: 2,
+};
+
+const itemId = (item: TimelineItem): number =>
+  item.kind === "note"
+    ? item.note.id
+    : item.kind === "asset"
+      ? item.asset.id
+      : 0;
+
 /**
- * Segments (non-empty ones) and assets in one time-ordered list. At the same
- * offset a segment comes before an asset.
+ * Segments (non-empty ones), notes and assets in one time-ordered list. At
+ * the same offset a segment comes first, then a note, then an asset; two of
+ * the same kind keep the order they were made in.
  */
 export const buildTimeline = (
   segments: MeetingSegment[],
   assets: MeetingAsset[],
+  notes: MeetingNote[] = [],
 ): TimelineItem[] => {
   const items: TimelineItem[] = [
     ...segments
@@ -31,6 +64,11 @@ export const buildTimeline = (
         atMs: segment.start_ms,
         segment,
       })),
+    ...notes.map((note) => ({
+      kind: "note" as const,
+      atMs: Math.round(note.offset_seconds * 1000),
+      note,
+    })),
     ...assets.map((asset) => ({
       kind: "asset" as const,
       atMs: Math.round(asset.offset_seconds * 1000),
@@ -40,6 +78,18 @@ export const buildTimeline = (
   return items.sort(
     (a, b) =>
       a.atMs - b.atMs ||
-      (a.kind === b.kind ? 0 : a.kind === "segment" ? -1 : 1),
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+      itemId(a) - itemId(b),
+  );
+};
+
+/** Keep the items a filter shows; the order is unchanged. */
+export const filterTimeline = (
+  items: TimelineItem[],
+  filter: TimelineFilter,
+): TimelineItem[] => {
+  if (filter === "all") return items;
+  return items.filter((item) =>
+    filter === "transcript" ? item.kind === "segment" : item.kind !== "segment",
   );
 };

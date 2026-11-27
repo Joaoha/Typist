@@ -126,6 +126,18 @@ pub enum OverlayPosition {
     Bottom,
 }
 
+// The colourway used by every window. Plain comment, not a doc comment, to
+// keep bindings.ts stable.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum AccentTheme {
+    #[default]
+    Garnet,
+    Lagoon,
+    Periwinkle,
+    Mulberry,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ModelUnloadTimeout {
@@ -483,6 +495,9 @@ pub struct AppSettings {
     // Command Mode is off by default; its shortcut is only registered when on.
     #[serde(default)]
     pub command_mode_enabled: bool,
+    // Colourway for the app's windows; stores that predate it get Garnet.
+    #[serde(default)]
+    pub accent_theme: AccentTheme,
     // Meetings: auto-record on detected calls, and screenshots.
     #[serde(default)]
     pub meeting_auto_record: crate::managers::call_detect::MeetingAutoRecordMode,
@@ -1032,6 +1047,7 @@ pub fn get_default_settings() -> AppSettings {
         custom_transforms: Vec::new(),
         transform_after_dictation_id: None,
         command_mode_enabled: false,
+        accent_theme: AccentTheme::default(),
         meeting_auto_record: Default::default(),
         meeting_auto_record_apps: Default::default(),
         meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
@@ -1328,6 +1344,19 @@ mod tests {
         rescue_legacy_keys(&raw, &mut defaults);
         assert_eq!(defaults.post_process_api_keys["openai"], "sk-legacy-rescue");
         assert_eq!(defaults.post_process_api_keys["groq"], "");
+    }
+
+    #[test]
+    fn accent_theme_defaults_to_garnet_for_old_stores() {
+        assert_eq!(get_default_settings().accent_theme, AccentTheme::Garnet);
+        let mut value = serde_json::to_value(get_default_settings()).unwrap();
+        value.as_object_mut().unwrap().remove("accent_theme");
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(settings.accent_theme, AccentTheme::Garnet);
+        assert_eq!(
+            serde_json::to_value(AccentTheme::Periwinkle).unwrap(),
+            serde_json::json!("periwinkle")
+        );
     }
 
     #[test]

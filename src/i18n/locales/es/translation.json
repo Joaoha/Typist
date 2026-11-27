@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Escritura",
+    "connection": {
+      "notConnected": "Sin conexión",
+      "open": "Abrir los ajustes de {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "para {{name}}"
   },
   "onboarding": {
     "subtitle": "Para comenzar, elige un modelo de transcripción",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Presionar para Hablar",
         "description": "Mantén presionado para grabar, suelta para detener"
+      },
+      "appearance": {
+        "title": "Apariencia"
+      },
+      "accentTheme": {
+        "title": "Tema de color",
+        "description": "El color de acento de las ventanas de Typist.",
+        "options": {
+          "garnet": "Granate",
+          "lagoon": "Laguna",
+          "periwinkle": "Vincapervinca",
+          "mulberry": "Mora"
+        }
       }
     },
     "sound": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "No se pudo añadir la nota: {{error}}",
+        "saveError": "No se pudo guardar la nota: {{error}}",
+        "deleteError": "No se pudo eliminar la nota: {{error}}",
+        "edit": "Editar nota",
+        "delete": "Eliminar nota",
+        "deleteTitle": "Eliminar nota",
+        "deleteConfirm": "¿Eliminar esta nota? Esta acción no se puede deshacer."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "Grabar reunión",
+    "upNext": "A continuación"
+  },
+  "meetingsPage": {
+    "subtitle": "Grabado en este dispositivo. Nada sale de él hasta que lo envías.",
+    "inProject": "En {{project}}",
+    "sent": "Enviado",
+    "export": "Exportar",
+    "noteCount_one": "{{count}} nota",
+    "noteCount": "{{count}} notas",
+    "screenshotCount_one": "{{count}} captura de pantalla",
+    "screenshotCount": "{{count}} capturas de pantalla",
+    "live": {
+      "recording": "Grabando",
+      "stopAndSave": "Detener y guardar",
+      "transcript": "Transcripción en directo",
+      "yourNotes": "Tus notas",
+      "notePlaceholder": "Escribe una nota y pulsa Enter",
+      "noteHint": "Las notas y las capturas llevan la hora, así que aparecen en la transcripción donde ocurrieron."
+    },
+    "timeline": {
+      "title": "Cronología",
+      "all": "Todo",
+      "transcript": "Transcripción",
+      "mine": "Notas y capturas de pantalla",
+      "addNote": "Añade una nota y pulsa Enter",
+      "emptyMine": "Aún no hay notas ni capturas de pantalla."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "¿Enviar esta reunión a {{name}}?",
+      "description": "{{title}} · {{duration}}. Se añade al proyecto que elijas, donde tus agentes pueden usarla.",
+      "findProject": "Buscar un proyecto",
+      "projects": "Proyectos",
+      "lastUsed": "Último usado",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Ningún proyecto coincide con «{{query}}».",
+      "dontAskAgain": "No volver a preguntar",
+      "notNow": "Ahora no",
+      "sendTo": "Enviar a {{name}}",
+      "openIn": "Abrir en {{name}}",
+      "done": "Listo"
+    },
+    "afterMeeting": {
+      "title": "Después de una reunión",
+      "description": "Qué ocurre cuando se detiene una grabación.",
+      "ask": "Preguntar adónde enviarla",
+      "never": "No preguntar"
     }
   }
 }

@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "寫作",
+    "connection": {
+      "notConnected": "未連線",
+      "open": "開啟 {{name}} 設定"
+    }
+  },
+  "brand": {
+    "forHost": "適用於 {{name}}"
   },
   "onboarding": {
     "subtitle": "首先，請選擇一種模型",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "按住說話",
         "description": "按住錄製，放開停止"
+      },
+      "appearance": {
+        "title": "外觀"
+      },
+      "accentTheme": {
+        "title": "色彩主題",
+        "description": "Typist 各視窗使用的強調色。",
+        "options": {
+          "garnet": "石榴紅",
+          "lagoon": "潟湖青",
+          "periwinkle": "長春花藍",
+          "mulberry": "桑葚紫"
+        }
       }
     },
     "models": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "無法新增筆記：{{error}}",
+        "saveError": "無法儲存筆記：{{error}}",
+        "deleteError": "無法刪除筆記：{{error}}",
+        "edit": "編輯筆記",
+        "delete": "刪除筆記",
+        "deleteTitle": "刪除筆記",
+        "deleteConfirm": "要刪除這則筆記嗎？此操作無法復原。"
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "錄製會議",
+    "upNext": "接下來"
+  },
+  "meetingsPage": {
+    "subtitle": "在此裝置上錄製。在你傳送之前，任何內容都不會離開此裝置。",
+    "inProject": "已在 {{project}} 中",
+    "sent": "已傳送",
+    "export": "匯出",
+    "noteCount_one": "{{count}} 則筆記",
+    "noteCount": "{{count}} 則筆記",
+    "screenshotCount_one": "{{count}} 張螢幕截圖",
+    "screenshotCount": "{{count}} 張螢幕截圖",
+    "live": {
+      "recording": "正在錄製",
+      "stopAndSave": "停止並儲存",
+      "transcript": "即時逐字稿",
+      "yourNotes": "你的筆記",
+      "notePlaceholder": "輸入筆記後按 Enter",
+      "noteHint": "筆記和螢幕截圖會標上時間，因此會出現在逐字稿中對應的位置。"
+    },
+    "timeline": {
+      "title": "時間軸",
+      "all": "全部",
+      "transcript": "逐字稿",
+      "mine": "筆記和螢幕截圖",
+      "addNote": "新增筆記後按 Enter",
+      "emptyMine": "尚無筆記或螢幕截圖。"
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "要將此會議傳送到 {{name}} 嗎？",
+      "description": "{{title}} · {{duration}}。它會加入你選擇的專案，供你的代理程式使用。",
+      "findProject": "尋找專案",
+      "projects": "專案",
+      "lastUsed": "上次使用",
+      "knowledge": "Project Knowledge",
+      "noMatch": "沒有符合「{{query}}」的專案。",
+      "dontAskAgain": "不要再詢問",
+      "notNow": "暫時不要",
+      "sendTo": "傳送到 {{name}}",
+      "openIn": "在 {{name}} 中開啟",
+      "done": "完成"
+    },
+    "afterMeeting": {
+      "title": "會議結束後",
+      "description": "錄製停止時的處理方式。",
+      "ask": "詢問要傳送到哪裡",
+      "never": "不詢問"
     }
   }
 }

@@ -94,9 +94,9 @@ const TransformPicker: React.FC = () => {
   return (
     <div
       dir={direction}
-      className="flex flex-col h-screen w-screen bg-background text-text border border-mid-gray/30 rounded-lg overflow-hidden"
+      className="flex flex-col h-screen w-screen bg-background text-text border border-line rounded-lg overflow-hidden"
     >
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-mid-gray/20">
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-line">
         <WandSparkles width={16} height={16} />
         <span className="text-sm font-semibold">
           {t("transforms.picker.title")}
@@ -130,7 +130,7 @@ const TransformPicker: React.FC = () => {
           ))
         )}
       </div>
-      <div className="px-3 py-1.5 text-xs text-mid-gray border-t border-mid-gray/20">
+      <div className="px-3 py-1.5 text-xs text-mid-gray border-t border-line">
         {t("transforms.picker.hint")}
       </div>
     </div>

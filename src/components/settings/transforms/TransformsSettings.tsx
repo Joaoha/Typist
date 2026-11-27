@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Page } from "../../shell/Page";
 import { toast } from "sonner";
 import { commands, type Transform } from "@/bindings";
 import {
@@ -260,88 +261,92 @@ export const TransformsSettings: React.FC = () => {
   ];
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      {!postProcessEnabled && (
-        <Alert variant="info">{t("transforms.setupNeeded")}</Alert>
-      )}
-
-      <SettingsGroup
-        title={t("transforms.shortcutGroup")}
-        description={t("transforms.howTo")}
-      >
-        <ShortcutInput shortcutId="transform_picker" grouped={true} />
-      </SettingsGroup>
-
-      <SettingsGroup title={t("transforms.listGroup")}>
-        {transforms.map((transform) => (
-          <TransformRow
-            key={transform.id}
-            transform={transform}
-            hasShortcut={!!bindings[transformBindingId(transform.id)]}
-            onToggleShortcut={handleToggleShortcut}
-            onEdit={(item) =>
-              setDraft({ id: item.id, name: item.name, prompt: item.prompt })
-            }
-            onDelete={handleDelete}
-          />
-        ))}
-        {draft ? (
-          <TransformEditor
-            draft={draft}
-            onChange={setDraft}
-            onSave={handleSave}
-            onCancel={() => setDraft(null)}
-            saving={saving}
-          />
-        ) : (
-          <div className="px-4 py-3">
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => setDraft({ id: null, name: "", prompt: "" })}
-            >
-              {t("transforms.create")}
-            </Button>
-          </div>
+    <Page title={t("sidebar.transforms")}>
+      <div className="flex flex-col gap-9">
+        {!postProcessEnabled && (
+          <Alert variant="info">{t("transforms.setupNeeded")}</Alert>
         )}
-      </SettingsGroup>
 
-      <SettingsGroup title={t("transforms.afterDictation.title")}>
-        <SettingContainer
-          title={t("transforms.afterDictation.title")}
-          description={t("transforms.afterDictation.description")}
-          descriptionMode="tooltip"
-          layout="horizontal"
-          grouped={true}
+        <SettingsGroup
+          title={t("transforms.shortcutGroup")}
+          description={t("transforms.howTo")}
         >
-          <Dropdown
-            options={afterDictationOptions}
-            selectedValue={afterDictationId ?? AFTER_DICTATION_OFF}
-            onSelect={(value) =>
-              updateSetting(
-                "transform_after_dictation_id",
-                value === AFTER_DICTATION_OFF ? null : value,
-              )
-            }
-            disabled={isUpdating("transform_after_dictation_id")}
-          />
-        </SettingContainer>
-      </SettingsGroup>
+          <ShortcutInput shortcutId="transform_picker" grouped={true} />
+        </SettingsGroup>
 
-      <SettingsGroup title={t("transforms.commandMode.groupTitle")}>
-        <ToggleSwitch
-          checked={commandModeEnabled}
-          onChange={(enabled) => updateSetting("command_mode_enabled", enabled)}
-          isUpdating={isUpdating("command_mode_enabled")}
-          label={t("transforms.commandMode.toggleLabel")}
-          description={t("transforms.commandMode.toggleDescription")}
-          descriptionMode="inline"
-          grouped={true}
-        />
-        {commandModeEnabled && (
-          <ShortcutInput shortcutId="command_mode" grouped={true} />
-        )}
-      </SettingsGroup>
-    </div>
+        <SettingsGroup title={t("transforms.listGroup")}>
+          {transforms.map((transform) => (
+            <TransformRow
+              key={transform.id}
+              transform={transform}
+              hasShortcut={!!bindings[transformBindingId(transform.id)]}
+              onToggleShortcut={handleToggleShortcut}
+              onEdit={(item) =>
+                setDraft({ id: item.id, name: item.name, prompt: item.prompt })
+              }
+              onDelete={handleDelete}
+            />
+          ))}
+          {draft ? (
+            <TransformEditor
+              draft={draft}
+              onChange={setDraft}
+              onSave={handleSave}
+              onCancel={() => setDraft(null)}
+              saving={saving}
+            />
+          ) : (
+            <div className="px-4 py-3">
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => setDraft({ id: null, name: "", prompt: "" })}
+              >
+                {t("transforms.create")}
+              </Button>
+            </div>
+          )}
+        </SettingsGroup>
+
+        <SettingsGroup title={t("transforms.afterDictation.title")}>
+          <SettingContainer
+            title={t("transforms.afterDictation.title")}
+            description={t("transforms.afterDictation.description")}
+            descriptionMode="tooltip"
+            layout="horizontal"
+            grouped={true}
+          >
+            <Dropdown
+              options={afterDictationOptions}
+              selectedValue={afterDictationId ?? AFTER_DICTATION_OFF}
+              onSelect={(value) =>
+                updateSetting(
+                  "transform_after_dictation_id",
+                  value === AFTER_DICTATION_OFF ? null : value,
+                )
+              }
+              disabled={isUpdating("transform_after_dictation_id")}
+            />
+          </SettingContainer>
+        </SettingsGroup>
+
+        <SettingsGroup title={t("transforms.commandMode.groupTitle")}>
+          <ToggleSwitch
+            checked={commandModeEnabled}
+            onChange={(enabled) =>
+              updateSetting("command_mode_enabled", enabled)
+            }
+            isUpdating={isUpdating("command_mode_enabled")}
+            label={t("transforms.commandMode.toggleLabel")}
+            description={t("transforms.commandMode.toggleDescription")}
+            descriptionMode="inline"
+            grouped={true}
+          />
+          {commandModeEnabled && (
+            <ShortcutInput shortcutId="command_mode" grouped={true} />
+          )}
+        </SettingsGroup>
+      </div>
+    </Page>
   );
 };

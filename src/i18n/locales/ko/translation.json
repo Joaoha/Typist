@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "작성",
+    "connection": {
+      "notConnected": "연결되지 않음",
+      "open": "{{name}} 설정 열기"
+    }
+  },
+  "brand": {
+    "forHost": "{{name}}용"
   },
   "onboarding": {
     "subtitle": "시작하려면 음성 인식 모델을 선택하세요",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "녹음 중 단축키 홀딩",
         "description": "누르고 있으면 녹음, 놓으면 정지"
+      },
+      "appearance": {
+        "title": "모양"
+      },
+      "accentTheme": {
+        "title": "색상 테마",
+        "description": "Typist 창에 사용되는 강조 색상입니다.",
+        "options": {
+          "garnet": "가넷",
+          "lagoon": "라군",
+          "periwinkle": "페리윙클",
+          "mulberry": "멀베리"
+        }
       }
     },
     "sound": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "메모를 추가하지 못했습니다: {{error}}",
+        "saveError": "메모를 저장하지 못했습니다: {{error}}",
+        "deleteError": "메모를 삭제하지 못했습니다: {{error}}",
+        "edit": "메모 편집",
+        "delete": "메모 삭제",
+        "deleteTitle": "메모 삭제",
+        "deleteConfirm": "이 메모를 삭제할까요? 되돌릴 수 없습니다."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "회의 녹음",
+    "upNext": "다음 일정"
+  },
+  "meetingsPage": {
+    "subtitle": "이 기기에 녹음됩니다. 보내기 전에는 어떤 것도 기기를 떠나지 않습니다.",
+    "inProject": "{{project}}에 있음",
+    "sent": "보냄",
+    "export": "내보내기",
+    "noteCount_one": "메모 {{count}}개",
+    "noteCount": "메모 {{count}}개",
+    "screenshotCount_one": "스크린샷 {{count}}개",
+    "screenshotCount": "스크린샷 {{count}}개",
+    "live": {
+      "recording": "녹음 중",
+      "stopAndSave": "중지 후 저장",
+      "transcript": "실시간 전사",
+      "yourNotes": "내 메모",
+      "notePlaceholder": "메모를 입력하고 Enter를 누르세요",
+      "noteHint": "메모와 스크린샷에는 시간이 기록되어 전사 내용의 해당 시점에 표시됩니다."
+    },
+    "timeline": {
+      "title": "타임라인",
+      "all": "전체",
+      "transcript": "전사",
+      "mine": "메모 및 스크린샷",
+      "addNote": "메모를 추가하고 Enter를 누르세요",
+      "emptyMine": "아직 메모나 스크린샷이 없습니다."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "이 회의를 {{name}}(으)로 보낼까요?",
+      "description": "{{title}} · {{duration}}. 선택한 프로젝트에 추가되어 에이전트가 활용할 수 있습니다.",
+      "findProject": "프로젝트 찾기",
+      "projects": "프로젝트",
+      "lastUsed": "최근 사용",
+      "knowledge": "Project Knowledge",
+      "noMatch": "“{{query}}”와 일치하는 프로젝트가 없습니다.",
+      "dontAskAgain": "다시 묻지 않기",
+      "notNow": "나중에",
+      "sendTo": "{{name}}(으)로 보내기",
+      "openIn": "{{name}}에서 열기",
+      "done": "완료"
+    },
+    "afterMeeting": {
+      "title": "회의 후",
+      "description": "녹음이 중지되면 일어나는 일입니다.",
+      "ask": "보낼 곳 묻기",
+      "never": "묻지 않기"
     }
   }
 }

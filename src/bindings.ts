@@ -349,6 +349,14 @@ async changeAppLanguageSetting(language: string) : Promise<Result<null, string>>
     else return { status: "error", error: e  as any };
 }
 },
+async changeAccentThemeSetting(theme: AccentTheme) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_accent_theme_setting", { theme }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeUpdateChecksSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_update_checks_setting", { enabled }) };
@@ -1428,6 +1436,7 @@ historyUpdatePayload: "history-update-payload"
 
 /** user-defined types **/
 
+export type AccentTheme = "garnet" | "lagoon" | "periwinkle" | "mulberry"
 export type AgentSystemAfterMeeting = "ask" | "never"
 export type AgentSystemCalendar = { connected: boolean; events: AgentSystemCalendarEvent[] }
 export type AgentSystemCalendarEvent = { id: string; title: string; start: string; end: string; join_url: string | null; provider: string }
@@ -1471,7 +1480,7 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget; agent_system_after_meeting?: AgentSystemAfterMeeting }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; accent_theme?: AccentTheme; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget; agent_system_after_meeting?: AgentSystemAfterMeeting }
 export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
@@ -1607,7 +1616,15 @@ export type MeetingScreenshotTarget = "screen" | "active_window"
 export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string }
 export type MeetingState = "idle" | "recording" | "finalising"
 export type MeetingStatus = { state: MeetingState; meeting_id: number | null; started_at: number | null; elapsed_secs: number; system_audio: boolean; segments_transcribed: number }
-export type MeetingSummary = { id: number; title: string; started_at: number; duration_secs: number; preview: string; has_summary: boolean }
+export type MeetingSummary = { id: number; title: string; started_at: number; duration_secs: number; preview: string; has_summary: boolean; 
+/**
+ * Notes the user typed in this meeting.
+ */
+note_count: number; 
+/**
+ * Screenshots captured in this meeting.
+ */
+screenshot_count: number }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; url: string | null; sha256: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; is_directory: boolean; engine_type: EngineType; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_15"

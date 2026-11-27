@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Psaní",
+    "connection": {
+      "notConnected": "Nepřipojeno",
+      "open": "Otevřít nastavení {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "pro {{name}}"
   },
   "onboarding": {
     "subtitle": "Pro začátek vyberte model pro přepis",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "Stisk a mluv",
         "description": "Podržte pro nahrávání, uvolněte pro zastavení"
+      },
+      "appearance": {
+        "title": "Vzhled"
+      },
+      "accentTheme": {
+        "title": "Barevný motiv",
+        "description": "Barva zvýraznění v oknech aplikace Typist.",
+        "options": {
+          "garnet": "Granát",
+          "lagoon": "Laguna",
+          "periwinkle": "Barvínek",
+          "mulberry": "Moruše"
+        }
       }
     },
     "sound": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Poznámku se nepodařilo přidat: {{error}}",
+        "saveError": "Poznámku se nepodařilo uložit: {{error}}",
+        "deleteError": "Poznámku se nepodařilo smazat: {{error}}",
+        "edit": "Upravit poznámku",
+        "delete": "Smazat poznámku",
+        "deleteTitle": "Smazat poznámku",
+        "deleteConfirm": "Smazat tuto poznámku? Tuto akci nelze vrátit zpět."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "Nahrát schůzku",
+    "upNext": "Následuje"
+  },
+  "meetingsPage": {
+    "subtitle": "Nahráno v tomto zařízení. Nic ho neopustí, dokud to neodešlete.",
+    "inProject": "V projektu {{project}}",
+    "sent": "Odesláno",
+    "export": "Exportovat",
+    "noteCount_one": "Poznámky: {{count}}",
+    "noteCount": "Poznámky: {{count}}",
+    "screenshotCount_one": "Snímky obrazovky: {{count}}",
+    "screenshotCount": "Snímky obrazovky: {{count}}",
+    "live": {
+      "recording": "Nahrává se",
+      "stopAndSave": "Zastavit a uložit",
+      "transcript": "Živý přepis",
+      "yourNotes": "Vaše poznámky",
+      "notePlaceholder": "Napište poznámku a stiskněte Enter",
+      "noteHint": "Poznámky a snímky obrazovky dostanou časovou značku, takže jsou v přepisu tam, kde vznikly."
+    },
+    "timeline": {
+      "title": "Časová osa",
+      "all": "Vše",
+      "transcript": "Přepis",
+      "mine": "Poznámky a snímky obrazovky",
+      "addNote": "Přidejte poznámku a stiskněte Enter",
+      "emptyMine": "Zatím žádné poznámky ani snímky obrazovky."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Odeslat tuto schůzku do {{name}}?",
+      "description": "{{title}} · {{duration}}. Přidá se do projektu, který vyberete, kde ji mohou využít vaši agenti.",
+      "findProject": "Najít projekt",
+      "projects": "Projekty",
+      "lastUsed": "Naposledy použitý",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Žádný projekt neodpovídá „{{query}}“.",
+      "dontAskAgain": "Příště se neptat",
+      "notNow": "Teď ne",
+      "sendTo": "Odeslat do {{name}}",
+      "openIn": "Otevřít v {{name}}",
+      "done": "Hotovo"
+    },
+    "afterMeeting": {
+      "title": "Po schůzce",
+      "description": "Co se stane, když se nahrávání zastaví.",
+      "ask": "Zeptat se, kam ji odeslat",
+      "never": "Neptat se"
     }
   }
 }

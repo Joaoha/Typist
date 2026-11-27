@@ -95,11 +95,8 @@ export const DictionarySettings: React.FC = () => {
   const busy = isUpdating("custom_words") || isUpdating("starred_words");
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <SettingsGroup
-        title={t("dictation.dictionary.title")}
-        description={t("dictation.dictionary.description")}
-      >
+    <div className="flex flex-col gap-9">
+      <SettingsGroup description={t("dictation.dictionary.description")}>
         <div className="p-4 flex items-center gap-2">
           <Input
             type="text"

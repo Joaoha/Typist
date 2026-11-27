@@ -1,26 +1,28 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   BarChart3,
-  BookA,
+  BookOpen,
   Cog,
   FlaskConical,
   History,
   House,
   Info,
+  Scissors,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   Cpu,
+  StickyNote,
+  Type,
   Users,
-  TextQuote,
-  Palette,
   WandSparkles,
-  NotebookPen,
   Send,
 } from "lucide-react";
-import TypistTextLogo from "./icons/TypistTextLogo";
-import TypistMark from "./icons/TypistMark";
+import { Lockup } from "./brand/Lockup";
 import { useSettings } from "../hooks/useSettings";
+import { useAgentSystemStore } from "../stores/agentSystemStore";
+import { serverDisplayName } from "./agent-system/agentSystemUtils";
 import {
   GeneralSettings,
   AdvancedSettings,
@@ -78,22 +80,36 @@ export interface SectionConfig {
 export const MAIN_NAV_ORDER: readonly string[] = [
   "home",
   "meetings",
+  "scratchpad",
   "insights",
   "dictionary",
   "snippets",
   "style",
   "transforms",
-  "scratchpad",
+];
+
+/**
+ * Top-level entries shown under the sidebar's "Writing" heading. Every other
+ * main section sits in the first, unlabelled group. Order within each group
+ * still comes from `MAIN_NAV_ORDER`.
+ */
+export const WRITING_NAV_GROUP: readonly string[] = [
+  "dictionary",
+  "snippets",
+  "style",
+  "transforms",
 ];
 
 /**
  * Section registry. To add a page, append an entry here: its key decides the
- * slot (see `MAIN_NAV_ORDER`), and `placement` overrides the default.
+ * slot (see `MAIN_NAV_ORDER`), and `placement` overrides the default. Every
+ * main page renders the shared `Page` frame as its root; settings tabs render
+ * inside the Settings page and must not add their own frame or heading.
  */
 export const SECTIONS_CONFIG = {
   general: {
     labelKey: "sidebar.general",
-    icon: TypistMark,
+    icon: SlidersHorizontal,
     component: GeneralSettings,
     enabled: () => true,
   },
@@ -156,21 +172,21 @@ export const SECTIONS_CONFIG = {
   },
   dictionary: {
     labelKey: "sidebar.dictionary",
-    icon: BookA,
+    icon: BookOpen,
     component: DictionaryView,
     enabled: () => true,
     placement: "main",
   },
   snippets: {
     labelKey: "sidebar.snippets",
-    icon: TextQuote,
+    icon: Scissors,
     component: SnippetsSettings,
     enabled: () => true,
     placement: "main",
   },
   style: {
     labelKey: "sidebar.style",
-    icon: Palette,
+    icon: Type,
     component: StyleSettings,
     enabled: () => true,
     placement: "main",
@@ -184,7 +200,7 @@ export const SECTIONS_CONFIG = {
   },
   scratchpad: {
     labelKey: "sidebar.scratchpad",
-    icon: NotebookPen,
+    icon: StickyNote,
     component: ScratchpadSettings,
     enabled: () => true,
     placement: "main",
@@ -255,19 +271,58 @@ const NavItem: React.FC<{
     type="button"
     onClick={onClick}
     data-testid={testId}
+    data-active={active}
     aria-current={active ? "page" : undefined}
-    className={`flex gap-3 items-center px-3 py-2 w-full rounded-lg text-start cursor-pointer transition-colors ${
-      active
-        ? "bg-logo-primary/20 text-text font-semibold"
-        : "text-text/75 hover:bg-mid-gray/15 hover:text-text"
-    }`}
+    className="ty-nav-item shrink-0"
   >
-    <Icon width={18} height={18} size={18} className="shrink-0" />
-    <span className="text-sm truncate" title={label}>
+    <Icon width={16} height={16} size={16} className="shrink-0" />
+    <span className="truncate" title={label}>
       {label}
     </span>
   </button>
 );
+
+/**
+ * The Agent System connection: a status dot, the deployment's name and the
+ * connected account. Opens its settings. Hidden when the connector cannot be
+ * used at all (no server set, or turned off by policy).
+ */
+const ConnectionRow: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
+  const { t } = useTranslation();
+  const status = useAgentSystemStore((s) => s.status);
+
+  if (!status || status.blocked_by_policy || !status.server_url) return null;
+
+  const name = serverDisplayName(t, status);
+  const account = status.paired
+    ? status.user?.email || status.user?.display_name || null
+    : null;
+  const detail = account ?? t("sidebar.connection.notConnected");
+  const label = t("sidebar.connection.open", { name });
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-testid="nav-connection"
+      data-connected={status.paired}
+      title={label}
+      aria-label={label}
+      className="ty-nav-item shrink-0 py-1.5"
+    >
+      <span
+        aria-hidden="true"
+        className={`h-2 w-2 shrink-0 rounded-full ${
+          status.paired ? "bg-[#3f8f6b]" : "border border-muted"
+        }`}
+      />
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate text-ink">{name}</span>
+        <span className="block truncate text-[12px] font-normal">{detail}</span>
+      </span>
+    </button>
+  );
+};
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeSection,
@@ -276,30 +331,54 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation();
   const { settings } = useSettings();
+  const brandName = useAgentSystemStore((s) => s.status?.brand_name);
+  const refreshStatus = useAgentSystemStore((s) => s.refreshStatus);
   const sections = mainSections(settings);
+  const primary = sections.filter((s) => !WRITING_NAV_GROUP.includes(s.id));
+  const writing = sections.filter((s) => WRITING_NAV_GROUP.includes(s.id));
   const inSettings = isSettingsSection(activeSection);
+
+  // The edition sub-line and the connection row both come from the Agent
+  // System status.
+  useEffect(() => {
+    refreshStatus();
+  }, [refreshStatus]);
+
+  const renderItem = (section: ResolvedSection) => (
+    <NavItem
+      key={section.id}
+      testId={`nav-${section.id}`}
+      label={t(section.labelKey)}
+      icon={section.icon}
+      active={activeSection === section.id}
+      onClick={() => onSectionChange(section.id)}
+    />
+  );
 
   return (
     <nav
       aria-label={t("sidebar.navigation")}
-      className="flex flex-col w-52 shrink-0 h-full border-e border-mid-gray/15 bg-mid-gray/5 px-3 pb-3"
+      className="flex h-full w-[224px] shrink-0 flex-col border-e border-line bg-paper px-3 pb-3"
     >
-      <div className="px-2 pt-5 pb-4">
-        <TypistTextLogo width={110} />
+      <div className="flex h-[68px] shrink-0 items-center px-2">
+        <Lockup host={brandName} />
       </div>
-      <div className="flex flex-col gap-0.5 flex-1 overflow-y-auto">
-        {sections.map((section) => (
-          <NavItem
-            key={section.id}
-            testId={`nav-${section.id}`}
-            label={t(section.labelKey)}
-            icon={section.icon}
-            active={activeSection === section.id}
-            onClick={() => onSectionChange(section.id)}
-          />
-        ))}
+      {/* The 1px padding keeps the active item's outline from being clipped. */}
+      <div className="-m-px flex min-h-0 flex-1 flex-col overflow-y-auto p-px">
+        <div className="flex flex-col gap-0.5">{primary.map(renderItem)}</div>
+        {writing.length > 0 && (
+          <>
+            <div className="ty-eyebrow mb-1.5 mt-6 px-2.5">
+              {t("sidebar.writing")}
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {writing.map(renderItem)}
+            </div>
+          </>
+        )}
       </div>
-      <div className="pt-3 border-t border-mid-gray/15">
+      <div className="flex shrink-0 flex-col gap-0.5 pt-3">
+        <ConnectionRow onOpen={() => onSectionChange("agentSystem")} />
         <NavItem
           testId="nav-settings"
           label={t("sidebar.settings")}

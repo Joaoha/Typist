@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Escrita",
+    "connection": {
+      "notConnected": "Não conectado",
+      "open": "Abrir as configurações de {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "para {{name}}"
   },
   "onboarding": {
     "subtitle": "Para começar, escolha um modelo de transcrição",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "Pressionar para Falar",
         "description": "Segure para gravar, solte para parar"
+      },
+      "appearance": {
+        "title": "Aparência"
+      },
+      "accentTheme": {
+        "title": "Tema de cores",
+        "description": "A cor de destaque das janelas do Typist.",
+        "options": {
+          "garnet": "Granada",
+          "lagoon": "Lagoa",
+          "periwinkle": "Pervinca",
+          "mulberry": "Amora"
+        }
       }
     },
     "models": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Não foi possível adicionar a nota: {{error}}",
+        "saveError": "Não foi possível guardar a nota: {{error}}",
+        "deleteError": "Não foi possível eliminar a nota: {{error}}",
+        "edit": "Editar nota",
+        "delete": "Eliminar nota",
+        "deleteTitle": "Eliminar nota",
+        "deleteConfirm": "Eliminar esta nota? Esta ação não pode ser anulada."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "Gravar reunião",
+    "upNext": "A seguir"
+  },
+  "meetingsPage": {
+    "subtitle": "Gravado neste dispositivo. Nada sai dele até você enviar.",
+    "inProject": "Em {{project}}",
+    "sent": "Enviado",
+    "export": "Exportar",
+    "noteCount_one": "{{count}} nota",
+    "noteCount": "{{count}} notas",
+    "screenshotCount_one": "{{count}} captura de ecrã",
+    "screenshotCount": "{{count}} capturas de ecrã",
+    "live": {
+      "recording": "A gravar",
+      "stopAndSave": "Parar e guardar",
+      "transcript": "Transcrição em direto",
+      "yourNotes": "As suas notas",
+      "notePlaceholder": "Escreva uma nota e prima Enter",
+      "noteHint": "As notas e as capturas de ecrã ficam com a hora, por isso aparecem na transcrição onde aconteceram."
+    },
+    "timeline": {
+      "title": "Linha do tempo",
+      "all": "Tudo",
+      "transcript": "Transcrição",
+      "mine": "Notas e capturas de ecrã",
+      "addNote": "Adicione uma nota e prima Enter",
+      "emptyMine": "Ainda não há notas nem capturas de ecrã."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Enviar esta reunião para {{name}}?",
+      "description": "{{title}} · {{duration}}. É adicionada ao projeto que escolher, onde os seus agentes a podem usar.",
+      "findProject": "Procurar um projeto",
+      "projects": "Projetos",
+      "lastUsed": "Último usado",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Nenhum projeto corresponde a «{{query}}».",
+      "dontAskAgain": "Não perguntar novamente",
+      "notNow": "Agora não",
+      "sendTo": "Enviar para {{name}}",
+      "openIn": "Abrir em {{name}}",
+      "done": "Concluído"
+    },
+    "afterMeeting": {
+      "title": "Depois de uma reunião",
+      "description": "O que acontece quando uma gravação para.",
+      "ask": "Perguntar para onde enviar",
+      "never": "Não perguntar"
     }
   }
 }

@@ -9,16 +9,20 @@ interface StatsStripProps {
   onOpenInsights?: () => void;
 }
 
-const Stat: React.FC<{ value: string; label: string }> = ({ value, label }) => (
-  <div className="flex items-baseline gap-2 min-w-0">
-    <span className="text-2xl font-semibold tabular-nums tracking-tight">
+const Figure: React.FC<{ value: string; label: string; first?: boolean }> = ({
+  value,
+  label,
+  first = false,
+}) => (
+  <div className={`min-w-0 ${first ? "" : "border-s border-line ps-8"}`}>
+    <div className="ty-display truncate text-[34px] leading-none tabular-nums">
       {value}
-    </span>
-    <span className="text-sm text-mid-gray truncate">{label}</span>
+    </div>
+    <div className="mt-2 truncate text-muted">{label}</div>
   </div>
 );
 
-/** Total words, speed and streak at a glance, Wispr-style. */
+/** Total words, speed and streak: three figures divided by hairlines. */
 export const StatsStrip: React.FC<StatsStripProps> = ({
   insights,
   onOpenInsights,
@@ -36,20 +40,22 @@ export const StatsStrip: React.FC<StatsStripProps> = ({
     : placeholder;
 
   return (
-    <div className="rounded-xl border border-mid-gray/20 bg-mid-gray/5 px-6 py-5 flex flex-wrap items-center gap-x-10 gap-y-3">
-      <Stat value={words} label={t("home.stats.totalWords")} />
-      <Stat value={wpm} label={t("home.stats.wpm")} />
-      <Stat
-        value={streak}
-        label={t("home.stats.streak", {
-          count: insights?.current_streak_days ?? 0,
-        })}
-      />
+    <div className="border-b border-line pb-8">
+      <div data-testid="home-figures" className="grid grid-cols-3">
+        <Figure first value={words} label={t("home.stats.totalWords")} />
+        <Figure value={wpm} label={t("home.stats.wpm")} />
+        <Figure
+          value={streak}
+          label={t("home.stats.streak", {
+            count: insights?.current_streak_days ?? 0,
+          })}
+        />
+      </div>
       {onOpenInsights && (
         <button
           type="button"
           onClick={onOpenInsights}
-          className="ms-auto flex items-center gap-1 text-sm text-mid-gray hover:text-text transition-colors cursor-pointer"
+          className="mt-5 flex items-center gap-1 text-[13px] text-muted hover:text-ink transition-colors cursor-pointer"
         >
           {t("home.stats.seeInsights")}
           <ArrowRight size={14} className="rtl:rotate-180" />

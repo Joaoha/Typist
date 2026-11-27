@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Писане",
+    "connection": {
+      "notConnected": "Няма връзка",
+      "open": "Отваряне на настройките за {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "за {{name}}"
   },
   "onboarding": {
     "subtitle": "За да започнете, изберете модел за транскрипция",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "Натискане за говорене",
         "description": "Задръжте за запис, пуснете за спиране"
+      },
+      "appearance": {
+        "title": "Облик"
+      },
+      "accentTheme": {
+        "title": "Цветова тема",
+        "description": "Акцентният цвят в прозорците на Typist.",
+        "options": {
+          "garnet": "Гранат",
+          "lagoon": "Лагуна",
+          "periwinkle": "Зимзелен",
+          "mulberry": "Черница"
+        }
       }
     },
     "models": {
@@ -643,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Бележката не можа да бъде добавена: {{error}}",
+        "saveError": "Бележката не можа да бъде запазена: {{error}}",
+        "deleteError": "Бележката не можа да бъде изтрита: {{error}}",
+        "edit": "Редактиране на бележката",
+        "delete": "Изтриване на бележката",
+        "deleteTitle": "Изтриване на бележката",
+        "deleteConfirm": "Да се изтрие ли тази бележка? Това не може да бъде отменено."
       }
     },
     "debug": {
@@ -997,6 +1027,34 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
+    },
+    "recordMeeting": "Запис на среща",
+    "upNext": "Предстои"
+  },
+  "meetingsPage": {
+    "subtitle": "Записано на това устройство. Нищо не го напуска, докато не го изпратите.",
+    "inProject": "В {{project}}",
+    "sent": "Изпратено",
+    "export": "Експортиране",
+    "noteCount_one": "{{count}} бележка",
+    "noteCount": "{{count}} бележки",
+    "screenshotCount_one": "{{count}} екранна снимка",
+    "screenshotCount": "{{count}} екранни снимки",
+    "live": {
+      "recording": "Записва се",
+      "stopAndSave": "Спри и запази",
+      "transcript": "Транскрипция на живо",
+      "yourNotes": "Вашите бележки",
+      "notePlaceholder": "Напишете бележка и натиснете Enter",
+      "noteHint": "Бележките и екранните снимки се отбелязват с часа, така че застават в транскрипцията там, където са се случили."
+    },
+    "timeline": {
+      "title": "Хронология",
+      "all": "Всичко",
+      "transcript": "Транскрипция",
+      "mine": "Бележки и екранни снимки",
+      "addNote": "Добавете бележка и натиснете Enter",
+      "emptyMine": "Все още няма бележки или екранни снимки."
     }
   },
   "insights": {
@@ -1234,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Да се изпрати ли тази среща до {{name}}?",
+      "description": "{{title}} · {{duration}}. Добавя се към избрания от вас проект, където агентите ви могат да я използват.",
+      "findProject": "Намерете проект",
+      "projects": "Проекти",
+      "lastUsed": "Последно използван",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Няма проекти, съответстващи на „{{query}}“.",
+      "dontAskAgain": "Не питай повече",
+      "notNow": "Не сега",
+      "sendTo": "Изпрати до {{name}}",
+      "openIn": "Отвори в {{name}}",
+      "done": "Готово"
+    },
+    "afterMeeting": {
+      "title": "След среща",
+      "description": "Какво се случва, когато записът спре.",
+      "ask": "Питай къде да се изпрати",
+      "never": "Не питай"
     }
   }
 }

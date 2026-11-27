@@ -3,6 +3,8 @@ import {
   buildTranscriptText,
   computeElapsedSecs,
   formatDuration,
+  formatDurationShort,
+  formatMeetingWhen,
   formatOffsetMs,
 } from "../../src/utils/meetingFormat";
 
@@ -23,6 +25,52 @@ describe("formatDuration", () => {
     expect(formatDuration(-5)).toBe("0:00");
     expect(formatDuration(Number.NaN)).toBe("0:00");
     expect(formatDuration(61.9)).toBe("1:01");
+  });
+});
+
+describe("formatDurationShort", () => {
+  test("rounds to whole minutes from a minute on", () => {
+    expect(formatDurationShort(60, "en")).toBe("1 min");
+    expect(formatDurationShort(24 * 60 + 12, "en")).toBe("24 min");
+    expect(formatDurationShort(95 * 60, "en")).toBe("95 min");
+  });
+
+  test("uses seconds under a minute and clamps bad input", () => {
+    expect(formatDurationShort(42, "en")).toBe("42 sec");
+    expect(formatDurationShort(-3, "en")).toBe("0 sec");
+    expect(formatDurationShort(Number.NaN, "en")).toBe("0 sec");
+  });
+
+  test("falls back to the clock for an unusable locale", () => {
+    expect(formatDurationShort(125, "not a locale")).toBe("2:05");
+  });
+});
+
+describe("formatMeetingWhen", () => {
+  // Local times, so the test does not depend on the machine's time zone.
+  const now = new Date(2026, 10, 27, 16, 30);
+  const at = (...parts: [number, number, number, number, number]) =>
+    Math.floor(new Date(...parts).getTime() / 1000);
+  // Some runtimes put a narrow no-break space before "pm"; NFKC makes it
+  // an ordinary space.
+  const when = (startedAt: number) =>
+    formatMeetingWhen(startedAt, "en-AU", now).normalize("NFKC");
+
+  test("names today and yesterday", () => {
+    expect(when(at(2026, 10, 27, 14, 0))).toBe("Today, 2:00 pm");
+    expect(when(at(2026, 10, 26, 9, 30))).toBe("Yesterday, 9:30 am");
+  });
+
+  test("gives the weekday and date before that", () => {
+    expect(when(at(2026, 10, 25, 11, 0))).toBe("Wed, 25 Nov, 11:00 am");
+  });
+
+  test("adds the year once it is not this year", () => {
+    expect(when(at(2025, 11, 24, 15, 15))).toBe("Wed, 24 Dec 2025, 3:15 pm");
+  });
+
+  test("is empty for a time that is not a date", () => {
+    expect(formatMeetingWhen(Number.NaN, "en-AU", now)).toBe("");
   });
 });
 

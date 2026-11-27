@@ -245,7 +245,7 @@ const ScratchpadApp: React.FC = () => {
       dir={direction}
       className="flex flex-col h-screen w-screen bg-background text-text"
     >
-      <div className="flex items-center gap-1 px-2 pt-2 border-b border-mid-gray/20 overflow-x-auto">
+      <div className="flex items-center gap-1 px-2 pt-2 border-b border-line overflow-x-auto">
         {notes.map((note) => {
           const isActive = note.id === activeId;
           return renamingId === note.id ? (
@@ -272,7 +272,7 @@ const ScratchpadApp: React.FC = () => {
               className={`px-3 py-1 text-sm rounded-t-md truncate max-w-[10rem] cursor-pointer ${
                 isActive
                   ? "bg-logo-primary/30 font-medium"
-                  : "hover:bg-mid-gray/15 opacity-80"
+                  : "hover:bg-wash opacity-80"
               }`}
             >
               {note.title || t("scratchpad.untitled")}
@@ -284,7 +284,7 @@ const ScratchpadApp: React.FC = () => {
           onClick={() => void createNote()}
           title={t("scratchpad.newNote")}
           aria-label={t("scratchpad.newNote")}
-          className="p-1 rounded-md hover:bg-mid-gray/15 cursor-pointer"
+          className="p-1 rounded-md hover:bg-wash cursor-pointer"
         >
           <Plus width={16} height={16} />
         </button>
@@ -297,7 +297,7 @@ const ScratchpadApp: React.FC = () => {
           }
           aria-label={t("scratchpad.history")}
           className={`p-1 rounded-md cursor-pointer ${
-            showHistory ? "bg-logo-primary/30" : "hover:bg-mid-gray/15"
+            showHistory ? "bg-logo-primary/30" : "hover:bg-wash"
           }`}
         >
           <History width={16} height={16} />
@@ -327,7 +327,7 @@ const ScratchpadApp: React.FC = () => {
           <button
             type="button"
             onClick={() => setConfirmingDelete(false)}
-            className="px-2 py-0.5 rounded-md hover:bg-mid-gray/15 cursor-pointer"
+            className="px-2 py-0.5 rounded-md hover:bg-wash cursor-pointer"
           >
             {t("scratchpad.cancel")}
           </button>
@@ -347,8 +347,8 @@ const ScratchpadApp: React.FC = () => {
           className="flex-1 min-w-0 resize-none bg-transparent p-3 text-sm leading-6 outline-none"
         />
         {showHistory && (
-          <div className="w-48 shrink-0 border-s border-mid-gray/20 overflow-y-auto">
-            <div className="flex items-center justify-between px-2 py-1 border-b border-mid-gray/20">
+          <div className="w-48 shrink-0 border-s border-line overflow-y-auto">
+            <div className="flex items-center justify-between px-2 py-1 border-b border-line">
               <span className="text-xs font-medium uppercase tracking-wide text-mid-gray">
                 {t("scratchpad.history")}
               </span>
@@ -356,7 +356,7 @@ const ScratchpadApp: React.FC = () => {
                 type="button"
                 onClick={() => setShowHistory(false)}
                 aria-label={t("scratchpad.hideHistory")}
-                className="p-0.5 rounded hover:bg-mid-gray/15 cursor-pointer"
+                className="p-0.5 rounded hover:bg-wash cursor-pointer"
               >
                 <X width={14} height={14} />
               </button>
@@ -369,7 +369,7 @@ const ScratchpadApp: React.FC = () => {
               versions.map((version) => (
                 <div
                   key={version.id}
-                  className="px-2 py-2 border-b border-mid-gray/10 space-y-1"
+                  className="px-2 py-2 border-b border-line space-y-1"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-medium">
@@ -402,7 +402,7 @@ const ScratchpadApp: React.FC = () => {
         )}
       </div>
 
-      <div className="flex items-center justify-between px-3 py-1 text-xs text-mid-gray border-t border-mid-gray/20">
+      <div className="flex items-center justify-between px-3 py-1 text-xs text-mid-gray border-t border-line">
         <span className="truncate text-red-400">{error}</span>
         <span>{saving ? t("scratchpad.saving") : t("scratchpad.saved")}</span>
       </div>

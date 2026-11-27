@@ -4,6 +4,7 @@ import type { InsightsSummary } from "@/bindings";
 import { useInsights } from "@/hooks/useInsights";
 import { formatCompact, parseDateKey } from "../home/feedFormat";
 import { buildHeatmap } from "./heatmap";
+import { Page } from "../shell/Page";
 
 const LEVEL_CLASSES = [
   "bg-mid-gray/15",
@@ -18,14 +19,8 @@ const Card: React.FC<{
   className?: string;
   children: React.ReactNode;
 }> = ({ title, className = "", children }) => (
-  <section
-    className={`rounded-xl border border-mid-gray/20 bg-background p-5 flex flex-col gap-4 ${className}`}
-  >
-    {title && (
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-mid-gray">
-        {title}
-      </h2>
-    )}
+  <section className={`flex min-w-0 flex-col gap-4 ${className}`}>
+    {title && <h2 className="ty-eyebrow">{title}</h2>}
     {children}
   </section>
 );
@@ -37,16 +32,16 @@ const StatCard: React.FC<{
   hint?: string;
 }> = ({ label, value, unit, hint }) => (
   <div
-    className="rounded-xl border border-mid-gray/20 bg-mid-gray/5 px-4 py-4 flex flex-col gap-1 min-w-0"
+    className="min-w-0 border-s border-line ps-6 [&:nth-child(4n+1)]:border-s-0 [&:nth-child(4n+1)]:ps-0"
     title={hint}
   >
-    <span className="text-xs text-mid-gray truncate">{label}</span>
-    <span className="flex items-baseline gap-1.5">
-      <span className="text-2xl font-semibold tabular-nums tracking-tight truncate">
+    <div className="flex items-baseline gap-1.5">
+      <span className="ty-display truncate text-[28px] leading-none tabular-nums">
         {value}
       </span>
-      {unit && <span className="text-sm text-mid-gray">{unit}</span>}
-    </span>
+      {unit && <span className="text-[13px] text-muted">{unit}</span>}
+    </div>
+    <div className="mt-2 truncate text-muted">{label}</div>
   </div>
 );
 
@@ -242,7 +237,7 @@ export const InsightsView: React.FC = () => {
           });
     body = (
       <>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-4 gap-y-8 border-b border-line pb-8">
           <StatCard
             label={t("insights.cards.totalWords")}
             value={formatCompact(insights.total_words, locale)}
@@ -282,7 +277,7 @@ export const InsightsView: React.FC = () => {
           />
         </div>
         <Heatmap insights={insights} />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-x-12 gap-y-9 min-[1000px]:grid-cols-2">
           <TopApps insights={insights} />
           <ActiveHours insights={insights} />
         </div>
@@ -291,20 +286,12 @@ export const InsightsView: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto flex flex-col gap-6 py-4">
-      <header className="flex flex-col gap-1 px-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("insights.title")}
-        </h1>
-        <p className="text-sm text-mid-gray">{t("insights.subtitle")}</p>
-      </header>
-      {body}
-    </div>
+    <Page title={t("insights.title")} sub={t("insights.subtitle")}>
+      <div className="flex flex-col gap-9">{body}</div>
+    </Page>
   );
 };
 
 const Message: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="rounded-xl border border-dashed border-mid-gray/30 px-6 py-10 text-center text-sm text-mid-gray">
-    {children}
-  </div>
+  <p className="py-6 text-muted">{children}</p>
 );

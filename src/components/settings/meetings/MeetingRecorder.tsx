@@ -1,58 +1,62 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AppWindow, Camera, Circle, Loader2, Square } from "lucide-react";
+import { AppWindow, Camera, Loader2, Square } from "lucide-react";
 import type {
   MeetingAsset,
+  MeetingNote,
   MeetingScreenshotTarget,
   MeetingSegment,
   MeetingStatus,
 } from "@/bindings";
 import { computeElapsedSecs, formatDuration } from "@/utils/meetingFormat";
 import { Button } from "../../ui/Button";
-import { Input } from "../../ui/Input";
-import { SettingsGroup } from "../../ui/SettingsGroup";
-import { ToggleSwitch } from "../../ui/ToggleSwitch";
+import { Page } from "../../shell/Page";
+import { AddNoteInput, type NoteChangeHandler } from "./MeetingNotes";
 import { MeetingTimeline } from "./MeetingScreenshots";
+import { MeetingViewBar } from "./MeetingViewBar";
 
 interface MeetingRecorderProps {
-  status: MeetingStatus | null;
+  /** The running (or finalising) meeting. */
+  status: MeetingStatus;
   statusReceivedAt: number;
-  systemAudioSupported: boolean | null;
-  includeSystemAudio: boolean;
-  onIncludeSystemAudioChange: (value: boolean) => void;
-  liveSegments: MeetingSegment[];
+  title: string;
+  segments: MeetingSegment[];
+  assets: MeetingAsset[];
+  notes: MeetingNote[];
   busy: boolean;
-  onStart: () => void;
-  onStop: () => void;
-  liveAssets: MeetingAsset[];
-  onAssetChanged: (asset: MeetingAsset | null, id: number) => void;
   capturing: boolean;
-  onScreenshot: (
-    target: MeetingScreenshotTarget,
-    caption: string | null,
-  ) => Promise<boolean>;
+  onStop: () => void;
+  onScreenshot: (target: MeetingScreenshotTarget) => void;
+  onAssetChanged: (asset: MeetingAsset | null, id: number) => void;
+  onNoteAdded: (note: MeetingNote) => void;
+  onNoteChanged: NoteChangeHandler;
+  onBack: () => void;
 }
 
+/**
+ * The live recording page: what is being said on the left, and on the right
+ * the user's own notes and screenshots, each stamped with the time it was
+ * made. Stopping saves the meeting.
+ */
 export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
   status,
   statusReceivedAt,
-  systemAudioSupported,
-  includeSystemAudio,
-  onIncludeSystemAudioChange,
-  liveSegments,
+  title,
+  segments,
+  assets,
+  notes,
   busy,
-  onStart,
-  onStop,
-  liveAssets,
-  onAssetChanged,
   capturing,
+  onStop,
   onScreenshot,
+  onAssetChanged,
+  onNoteAdded,
+  onNoteChanged,
+  onBack,
 }) => {
   const { t } = useTranslation();
-  const state = status?.state ?? "idle";
-  const isRecording = state === "recording";
-  const isFinalising = state === "finalising";
-  const isActive = isRecording || isFinalising;
+  const isRecording = status.state === "recording";
+  const meetingId = status.meeting_id;
 
   // Tick once a second while recording so the elapsed clock stays live.
   const [now, setNow] = useState(() => Date.now());
@@ -63,186 +67,144 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
     return () => window.clearInterval(timer);
   }, [isRecording]);
 
-  const elapsed = status
-    ? isRecording
-      ? computeElapsedSecs(
-          now,
-          status.started_at,
-          status.elapsed_secs,
-          statusReceivedAt,
-        )
-      : status.elapsed_secs
-    : 0;
+  const elapsed = isRecording
+    ? computeElapsedSecs(
+        now,
+        status.started_at,
+        status.elapsed_secs,
+        statusReceivedAt,
+      )
+    : status.elapsed_secs;
 
-  // Keep the newest segment in view as the transcript streams in.
+  // Keep the newest segment in view as the transcript streams in, unless
+  // the reader has scrolled back to look at something earlier.
   const scrollRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef(true);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [liveSegments.length, liveAssets.length]);
-
-  const unsupported = systemAudioSupported === false;
-
-  const [caption, setCaption] = useState("");
-  const takeScreenshot = async (target: MeetingScreenshotTarget) => {
-    const ok = await onScreenshot(target, caption.trim() || null);
-    if (ok) setCaption("");
-  };
+    if (el && followRef.current) el.scrollTop = el.scrollHeight;
+  }, [segments.length]);
 
   return (
-    <SettingsGroup
-      title={t("settings.meetings.recorder.title")}
-      description={t("settings.meetings.recorder.description")}
+    <Page
+      title={title.trim() || t("settings.meetings.untitled")}
+      sub={
+        <span
+          data-testid="live-status"
+          className="flex min-w-0 items-center gap-2"
+        >
+          {isRecording ? (
+            <span className="ty-rec-dot" aria-hidden="true" />
+          ) : (
+            <Loader2 width={14} height={14} className="shrink-0 animate-spin" />
+          )}
+          <span className="truncate">
+            {isRecording
+              ? t("meetingsPage.live.recording")
+              : t("settings.meetings.recorder.finalising")}
+            {" · "}
+            <span className="tabular-nums">{formatDuration(elapsed)}</span>
+            {" · "}
+            {status.system_audio
+              ? t("settings.meetings.recorder.withSystemAudio")
+              : t("settings.meetings.recorder.micOnly")}
+          </span>
+        </span>
+      }
+      actions={
+        <>
+          <Button
+            variant="ghost"
+            data-testid="live-capture-window"
+            onClick={() => onScreenshot("active_window")}
+            disabled={!isRecording || capturing}
+            title={t("settings.meetings.screenshots.takeWindow")}
+            aria-label={t("settings.meetings.screenshots.takeWindow")}
+            className="px-2.5 text-muted"
+          >
+            <AppWindow width={15} height={15} />
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid="live-screenshot"
+            onClick={() => onScreenshot("screen")}
+            disabled={!isRecording || capturing}
+            title={t("settings.meetings.screenshots.takeScreen")}
+          >
+            {capturing ? (
+              <Loader2 width={15} height={15} className="animate-spin" />
+            ) : (
+              <Camera width={15} height={15} />
+            )}
+            {t("settings.meetings.screenshots.take")}
+          </Button>
+          <Button
+            variant="primary"
+            data-testid="live-stop"
+            onClick={onStop}
+            disabled={busy || !isRecording}
+          >
+            <Square width={13} height={13} fill="currentColor" />
+            {t("meetingsPage.live.stopAndSave")}
+          </Button>
+        </>
+      }
     >
-      <ToggleSwitch
-        checked={!unsupported && includeSystemAudio}
-        onChange={onIncludeSystemAudioChange}
-        disabled={unsupported || isActive || systemAudioSupported === null}
-        label={t("settings.meetings.systemAudio.label")}
-        description={
-          unsupported
-            ? t("settings.meetings.systemAudio.unsupported")
-            : t("settings.meetings.systemAudio.description")
-        }
-        descriptionMode="inline"
-        grouped
-      />
-
-      <div className="px-4 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          {isRecording && (
-            <Circle
-              width={12}
-              height={12}
-              className="shrink-0 text-red-500 animate-pulse"
-              fill="currentColor"
-            />
-          )}
-          {isFinalising && (
-            <Loader2
-              width={16}
-              height={16}
-              className="shrink-0 text-logo-primary animate-spin"
-            />
-          )}
-          <div className="min-w-0">
-            <p className="text-sm font-medium">
-              {isRecording
-                ? t("settings.meetings.recorder.recording")
-                : isFinalising
-                  ? t("settings.meetings.recorder.finalising")
-                  : t("settings.meetings.recorder.idle")}
-            </p>
-            {isActive && status && (
-              <p className="text-xs text-mid-gray flex gap-3">
-                <span>
-                  {status.system_audio
-                    ? t("settings.meetings.recorder.withSystemAudio")
-                    : t("settings.meetings.recorder.micOnly")}
-                </span>
-                <span>
-                  {t("settings.meetings.recorder.segmentsCount", {
-                    count: status.segments_transcribed,
-                  })}
-                </span>
+      <MeetingViewBar onBack={onBack}>
+        <span className="truncate text-[13px]">
+          {t("settings.meetings.recorder.segmentsCount", {
+            count: status.segments_transcribed,
+          })}
+        </span>
+      </MeetingViewBar>
+      <div className="grid grid-cols-1 gap-x-12 gap-y-9 min-[880px]:grid-cols-[minmax(0,1fr)_340px]">
+        <section className="min-w-0">
+          <h2 className="ty-eyebrow mb-1">
+            {t("meetingsPage.live.transcript")}
+          </h2>
+          <div
+            ref={scrollRef}
+            data-testid="live-transcript"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              followRef.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            }}
+            className="max-h-[calc(100vh-18rem)] min-h-24 overflow-y-auto"
+          >
+            {segments.some((s) => s.text.trim().length > 0) ? (
+              <MeetingTimeline segments={segments} assets={[]} />
+            ) : (
+              <p className="py-3 text-muted">
+                {t("settings.meetings.recorder.waitingForSegments")}
               </p>
             )}
           </div>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          {isActive && (
-            <span className="font-mono text-lg tabular-nums">
-              {formatDuration(elapsed)}
-            </span>
-          )}
-          {isActive ? (
-            <Button
-              variant="danger"
-              size="md"
-              onClick={onStop}
-              disabled={busy || isFinalising}
-              className="flex items-center gap-2"
-            >
-              <Square width={14} height={14} fill="currentColor" />
-              <span>{t("settings.meetings.recorder.stop")}</span>
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              size="md"
-              onClick={onStart}
-              disabled={busy || status === null}
-              className="flex items-center gap-2"
-            >
-              <Circle width={14} height={14} fill="currentColor" />
-              <span>{t("settings.meetings.recorder.start")}</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {isRecording && (
-        <div className="px-4 py-3 flex flex-wrap items-center gap-2">
-          <Input
-            type="text"
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                takeScreenshot("screen");
-              }
-            }}
-            placeholder={t("settings.meetings.screenshots.captionPlaceholder")}
-            variant="compact"
-            className="flex-1 min-w-40"
-            disabled={capturing}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => takeScreenshot("screen")}
-            disabled={capturing}
-            className="flex items-center gap-1"
-          >
-            {capturing ? (
-              <Loader2 width={14} height={14} className="animate-spin" />
-            ) : (
-              <Camera width={14} height={14} />
-            )}
-            <span>{t("settings.meetings.screenshots.takeScreen")}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => takeScreenshot("active_window")}
-            disabled={capturing}
-            className="flex items-center gap-1"
-          >
-            <AppWindow width={14} height={14} />
-            <span>{t("settings.meetings.screenshots.takeWindow")}</span>
-          </Button>
-        </div>
-      )}
-
-      {isActive && (
-        <div
-          ref={scrollRef}
-          className="px-4 py-3 max-h-64 overflow-y-auto flex flex-col gap-2"
-        >
-          {liveSegments.length === 0 && liveAssets.length === 0 ? (
-            <p className="text-sm text-text/50 italic">
-              {t("settings.meetings.recorder.waitingForSegments")}
-            </p>
-          ) : (
-            <MeetingTimeline
-              segments={liveSegments}
-              assets={liveAssets}
-              onAssetChanged={onAssetChanged}
+        </section>
+        <section className="min-w-0">
+          <h2 className="ty-eyebrow mb-3">
+            {t("meetingsPage.live.yourNotes")}
+          </h2>
+          {meetingId !== null && (
+            <AddNoteInput
+              meetingId={meetingId}
+              onAdded={onNoteAdded}
+              placeholder={t("meetingsPage.live.notePlaceholder")}
+              disabled={!isRecording}
             />
           )}
-        </div>
-      )}
-    </SettingsGroup>
+          <p className="mt-2 mb-2 text-[12.5px] text-muted">
+            {t("meetingsPage.live.noteHint")}
+          </p>
+          <MeetingTimeline
+            segments={[]}
+            assets={assets}
+            notes={notes}
+            onAssetChanged={onAssetChanged}
+            onNoteChanged={onNoteChanged}
+          />
+        </section>
+      </div>
+    </Page>
   );
 };
