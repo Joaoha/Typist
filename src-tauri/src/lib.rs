@@ -1,4 +1,5 @@
 mod actions;
+mod agent_system;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
 mod audio_feedback;
@@ -672,6 +673,17 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::rename_meeting,
             commands::meeting::summarise_meeting,
             commands::meeting::is_system_audio_capture_supported,
+            agent_system::commands::agent_system_get_status,
+            agent_system::commands::agent_system_set_server_url,
+            agent_system::commands::agent_system_start_pairing,
+            agent_system::commands::agent_system_poll_pairing,
+            agent_system::commands::agent_system_cancel_pairing,
+            agent_system::commands::agent_system_refresh,
+            agent_system::commands::agent_system_unpair,
+            agent_system::commands::agent_system_list_projects,
+            agent_system::commands::agent_system_get_sent_items,
+            agent_system::commands::agent_system_send,
+            agent_system::commands::agent_system_calendar_upcoming,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 
