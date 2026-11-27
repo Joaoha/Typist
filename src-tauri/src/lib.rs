@@ -902,10 +902,10 @@ pub fn run(cli_args: CliArgs) {
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
                     .title("Typist")
-                    .inner_size(680.0, 570.0)
-                    .min_inner_size(680.0, 570.0)
+                    .inner_size(1120.0, 760.0)
+                    .min_inner_size(820.0, 600.0)
                     .resizable(true)
-                    .maximizable(false)
+                    .maximizable(true)
                     .visible(false)
                     // Only the bundled frontend may load in a window with IPC.
                     .on_navigation(|url| {

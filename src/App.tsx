@@ -340,7 +340,7 @@ function App() {
         />
         {/* Scrollable content area */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
             <div className="flex flex-col items-center px-8 py-6 gap-4">
               <AccessibilityPermissions />
               <NavigationContext.Provider value={navigation}>
