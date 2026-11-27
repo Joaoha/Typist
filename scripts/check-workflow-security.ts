@@ -22,7 +22,8 @@ for (const name of fs.readdirSync(dir).filter((f) => f.endsWith(".yml"))) {
     if (/secrets:\s*inherit/.test(code)) {
       problems.push(`${name}:${i + 1}: uses secrets: inherit`);
     }
-    const uses = code.match(/uses:\s*([^\s]+)/);
+    // Anchor on the YAML key so `statuses: read` is not mistaken for `uses:`.
+    const uses = code.match(/^\s*(?:-\s+)?uses:\s*([^\s]+)/);
     if (uses && !uses[1].startsWith("./")) {
       if (!/@[0-9a-f]{40}$/.test(uses[1])) {
         problems.push(

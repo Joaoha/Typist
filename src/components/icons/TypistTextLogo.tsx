@@ -39,7 +39,14 @@ const TypistTextLogo = ({
         {WORDMARK}
       </text>
       {/* Caret after the wordmark */}
-      <rect x="300" y="30" width="13" height="56" rx="3" className="logo-primary">
+      <rect
+        x="300"
+        y="30"
+        width="13"
+        height="56"
+        rx="3"
+        className="logo-primary"
+      >
         <animate
           attributeName="opacity"
           values="1;1;0;0;1"

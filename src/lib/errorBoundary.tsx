@@ -36,7 +36,9 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
         return this.props.fallback;
       }
 
-      return <ErrorFallback error={this.state.error} onReset={this.handleReset} />;
+      return (
+        <ErrorFallback error={this.state.error} onReset={this.handleReset} />
+      );
     }
 
     return this.props.children;
@@ -56,7 +58,10 @@ const ErrorFallback: React.FC<{
           {t("errors.appCrashed", { defaultValue: "Something went wrong" })}
         </h2>
         <p className="text-sm text-muted-foreground mb-4">
-          {error?.message || t("errors.anErrorOccurred", { defaultValue: "An unexpected error occurred." })}
+          {error?.message ||
+            t("errors.anErrorOccurred", {
+              defaultValue: "An unexpected error occurred.",
+            })}
         </p>
         <button
           onClick={onReset}
