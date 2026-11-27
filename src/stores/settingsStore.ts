@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  AgentSystemAfterMeeting,
   AppSettings as Settings,
   AudioDevice,
   MeetingAutoRecordApps,
@@ -203,6 +204,10 @@ const settingUpdaters: {
   meeting_screenshot_target: (value) =>
     commands.changeMeetingScreenshotTargetSetting(
       value as MeetingScreenshotTarget,
+    ),
+  agent_system_after_meeting: (value) =>
+    commands.changeAgentSystemAfterMeetingSetting(
+      value as AgentSystemAfterMeeting,
     ),
 };
 

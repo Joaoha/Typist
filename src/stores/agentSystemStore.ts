@@ -3,6 +3,7 @@ import {
   commands,
   type AgentSystemError,
   type AgentSystemProject,
+  type AgentSystemSendOptions,
   type AgentSystemSentItem,
   type AgentSystemStatus,
   type AgentSystemTranscriptKind,
@@ -39,10 +40,12 @@ interface AgentSystemStore {
   setStatus: (status: AgentSystemStatus) => void;
   loadProjects: (force?: boolean) => Promise<void>;
   loadSent: () => Promise<void>;
+  /** `options` choose a meeting's notes and screenshots; omitted sends all. */
   send: (
     kind: AgentSystemTranscriptKind,
     localId: number,
     projectId: string,
+    options?: AgentSystemSendOptions,
   ) => Promise<boolean>;
 }
 
@@ -113,7 +116,7 @@ export const useAgentSystemStore = create<AgentSystemStore>()((set, get) => ({
     }
   },
 
-  send: async (kind, localId, projectId) => {
+  send: async (kind, localId, projectId, options) => {
     const key = sentKey(kind, localId);
     if (get().sending[key]?.state === "sending") return false;
     set((s) => ({
@@ -121,7 +124,12 @@ export const useAgentSystemStore = create<AgentSystemStore>()((set, get) => ({
     }));
     let error: AgentSystemError | null = null;
     try {
-      const result = await commands.agentSystemSend(kind, localId, projectId);
+      const result = await commands.agentSystemSend(
+        kind,
+        localId,
+        projectId,
+        options ?? null,
+      );
       if (result.status === "ok") {
         set((s) => {
           const sending = { ...s.sending };

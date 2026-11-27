@@ -11,18 +11,22 @@ use super::contract::{
     ProjectsResponse, WireUser,
 };
 use super::images::{meeting_images, ImageAttachment};
-use super::markdown::{build_transcript_request, DraftSegment, TranscriptDraft};
+use super::markdown::{build_transcript_request, DraftNote, DraftSegment, TranscriptDraft};
+use super::prompt;
 use super::state::{self, sent_key, DeviceCredential, PairedDevice, SentRecord};
 use super::types::{
-    AgentSystemCalendar, AgentSystemCalendarEvent, AgentSystemError, AgentSystemPairing,
-    AgentSystemPairingPoll, AgentSystemPairingState, AgentSystemProject, AgentSystemSentItem,
-    AgentSystemStatus, AgentSystemTranscriptKind, AgentSystemUser,
+    AgentSystemAfterMeeting, AgentSystemCalendar, AgentSystemCalendarEvent, AgentSystemError,
+    AgentSystemPairing, AgentSystemPairingPoll, AgentSystemPairingState, AgentSystemProject,
+    AgentSystemSendOptions, AgentSystemSendPrompt, AgentSystemSentItem, AgentSystemStatus,
+    AgentSystemTranscriptKind, AgentSystemUser,
 };
 use crate::managers::history::HistoryManager;
+use crate::managers::meeting::notes as meeting_notes;
 use crate::managers::meeting::store as meeting_store;
 use crate::security::managed_policy;
 use crate::security::secret_store::KeyringBackend;
 use crate::security::url_policy::ProviderEndpoint;
+use crate::settings::{get_settings, write_settings};
 use reqwest::Method;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, State};
@@ -84,6 +88,12 @@ fn paired_device(persisted: &state::PersistedState) -> Option<(ProviderEndpoint,
     } else {
         None
     }
+}
+
+/// Whether this device is paired with the current server. Makes no network
+/// request and does not touch the credential store.
+pub(super) fn is_paired(app: &AppHandle) -> bool {
+    paired_device(&state::load(app)).is_some()
 }
 
 fn build_status(persisted: &state::PersistedState) -> AgentSystemStatus {
@@ -420,39 +430,64 @@ fn wav_duration_secs(path: &std::path::Path) -> u64 {
     }
 }
 
+/// The draft for meeting `local_id`, read from the history database. The
+/// meeting and its notes are looked up by that id here, so a send can only
+/// carry content of the meeting it names, and a meeting that does not exist
+/// cannot be sent. Notes that are left out are not read at all.
+fn meeting_draft(
+    conn: &rusqlite::Connection,
+    local_id: i64,
+    include_notes: bool,
+) -> Result<TranscriptDraft, AgentSystemError> {
+    let meeting = meeting_store::get_meeting(conn, local_id)
+        .map_err(|_| AgentSystemError::Internal)?
+        .ok_or(AgentSystemError::ItemNotFound)?;
+    let notes = if include_notes {
+        meeting_notes::list_notes(conn, local_id).map_err(|_| AgentSystemError::Internal)?
+    } else {
+        Vec::new()
+    };
+    let title = if meeting.title.trim().is_empty() {
+        "Meeting".to_string()
+    } else {
+        meeting.title
+    };
+    Ok(TranscriptDraft {
+        kind: AgentSystemTranscriptKind::Meeting,
+        local_id,
+        title,
+        recorded_at: meeting.started_at,
+        duration_seconds: meeting.duration_secs,
+        summary: meeting.summary,
+        segments: meeting
+            .segments
+            .into_iter()
+            .map(|s| DraftSegment {
+                start_ms: s.start_ms,
+                text: s.text,
+            })
+            .collect(),
+        notes: notes
+            .into_iter()
+            .map(|n| DraftNote {
+                offset_ms: (n.offset_seconds.max(0.0) * 1000.0).round() as u64,
+                text: n.text,
+            })
+            .collect(),
+        original_text: None,
+    })
+}
+
 async fn load_meeting_draft(
     history: Arc<HistoryManager>,
     local_id: i64,
+    include_notes: bool,
 ) -> Result<TranscriptDraft, AgentSystemError> {
     tauri::async_runtime::spawn_blocking(move || {
         let conn = history
             .open_connection()
             .map_err(|_| AgentSystemError::Internal)?;
-        let meeting = meeting_store::get_meeting(&conn, local_id)
-            .map_err(|_| AgentSystemError::Internal)?
-            .ok_or(AgentSystemError::ItemNotFound)?;
-        let title = if meeting.title.trim().is_empty() {
-            "Meeting".to_string()
-        } else {
-            meeting.title
-        };
-        Ok(TranscriptDraft {
-            kind: AgentSystemTranscriptKind::Meeting,
-            local_id,
-            title,
-            recorded_at: meeting.started_at,
-            duration_seconds: meeting.duration_secs,
-            summary: meeting.summary,
-            segments: meeting
-                .segments
-                .into_iter()
-                .map(|s| DraftSegment {
-                    start_ms: s.start_ms,
-                    text: s.text,
-                })
-                .collect(),
-            original_text: None,
-        })
+        meeting_draft(&conn, local_id, include_notes)
     })
     .await
     .map_err(|_| AgentSystemError::Internal)?
@@ -495,6 +530,7 @@ async fn load_dictation_draft(
         duration_seconds,
         summary: None,
         segments: vec![DraftSegment { start_ms: 0, text }],
+        notes: Vec::new(),
         original_text,
     })
 }
@@ -513,7 +549,9 @@ async fn load_meeting_images(
 }
 
 // Send a meeting or dictation to a project. Re-sending the same item updates
-// the same server transcript (same externalKey).
+// the same server transcript (same externalKey). For a meeting, `options`
+// can leave out its notes or screenshots (null sends everything); the
+// transcript is always sent. Options are ignored for a dictation.
 #[tauri::command]
 #[specta::specta]
 pub async fn agent_system_send(
@@ -522,7 +560,9 @@ pub async fn agent_system_send(
     kind: AgentSystemTranscriptKind,
     local_id: i64,
     project_id: String,
+    options: Option<AgentSystemSendOptions>,
 ) -> Result<AgentSystemSentItem, AgentSystemError> {
+    let options = options.unwrap_or_default();
     let project_id = project_id.trim().to_string();
     if project_id.is_empty() {
         return Err(AgentSystemError::Rejected);
@@ -530,20 +570,27 @@ pub async fn agent_system_send(
     let (endpoint, credential) = signed_context(&app)?;
     let history = history_manager.inner().clone();
     let draft = match kind {
-        AgentSystemTranscriptKind::Meeting => load_meeting_draft(history, local_id).await?,
+        AgentSystemTranscriptKind::Meeting => {
+            load_meeting_draft(history, local_id, options.include_notes).await?
+        }
         AgentSystemTranscriptKind::Dictation => load_dictation_draft(history, local_id).await?,
     };
     if !draft.has_content() {
         return Err(AgentSystemError::EmptyTranscript);
     }
     let images = match kind {
-        AgentSystemTranscriptKind::Meeting => {
+        AgentSystemTranscriptKind::Meeting if options.include_screenshots => {
             let history = history_manager.inner().clone();
             load_meeting_images(app.clone(), history, local_id).await
         }
-        AgentSystemTranscriptKind::Dictation => Vec::new(),
+        _ => Vec::new(),
     };
-    send_draft(&app, &endpoint, &credential, &draft, &project_id, &images).await
+    let sent = send_draft(&app, &endpoint, &credential, &draft, &project_id, &images).await?;
+    if kind == AgentSystemTranscriptKind::Meeting {
+        // The user answered the after-meeting prompt for this meeting.
+        prompt::pending().clear_for(local_id);
+    }
+    Ok(sent)
 }
 
 /// Build, size-check and upload one transcript, then record it as sent.
@@ -599,10 +646,11 @@ pub async fn send_draft(
         s.sent.insert(sent_key(draft.kind, draft.local_id), record);
     });
     log::info!(
-        "Sent {} {} to Agent System ({} images)",
+        "Sent {} {} to Agent System ({} images, {} notes)",
         draft.kind,
         draft.local_id,
-        images.len()
+        images.len(),
+        draft.notes.len()
     );
     Ok(item)
 }
@@ -642,4 +690,122 @@ pub async fn agent_system_calendar_upcoming(
             })
             .collect(),
     })
+}
+
+// The finished meeting the user is being asked about sending, if any. A
+// window shown after the `agent-system-send-prompt` event fired reads it
+// here. Reading it never sends anything.
+#[tauri::command]
+#[specta::specta]
+pub fn agent_system_get_send_prompt(app: AppHandle) -> Option<AgentSystemSendPrompt> {
+    let pending = prompt::pending().get()?;
+    if !prompt::still_wanted(&app) {
+        // Unpaired, blocked by policy or switched off since it was recorded.
+        prompt::pending().clear();
+        return None;
+    }
+    Some(pending)
+}
+
+// Dismiss the send prompt for a meeting without sending it.
+#[tauri::command]
+#[specta::specta]
+pub fn agent_system_dismiss_send_prompt(meeting_id: i64) {
+    prompt::pending().clear_for(meeting_id);
+}
+
+// Whether to offer sending a meeting when its recording stops.
+#[tauri::command]
+#[specta::specta]
+pub fn change_agent_system_after_meeting_setting(
+    app: AppHandle,
+    mode: AgentSystemAfterMeeting,
+) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.agent_system_after_meeting = mode;
+    write_settings(&app, settings);
+    if mode == AgentSystemAfterMeeting::Never {
+        prompt::pending().clear();
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::managers::meeting::assets::MEETING_ASSETS_MIGRATION;
+    use crate::managers::meeting::notes::{add_note, NoteOffset, MEETING_NOTES_MIGRATION};
+    use crate::managers::meeting::types::MeetingSegment;
+    use rusqlite::Connection;
+
+    fn conn() -> Connection {
+        let conn = Connection::open_in_memory().expect("open in-memory db");
+        conn.execute_batch(meeting_store::MEETINGS_MIGRATION)
+            .expect("migrate");
+        conn.execute_batch(MEETING_ASSETS_MIGRATION)
+            .expect("migrate assets");
+        conn.execute_batch(MEETING_NOTES_MIGRATION)
+            .expect("migrate notes");
+        conn
+    }
+
+    /// A meeting with one spoken segment and one typed note.
+    fn meeting(c: &mut Connection, title: &str, speech: &str, note: &str) -> i64 {
+        let id = meeting_store::create_meeting(c, title, 100, false).unwrap();
+        let segment = MeetingSegment {
+            meeting_id: id,
+            start_ms: 0,
+            end_ms: 60_000,
+            text: speech.to_string(),
+        };
+        meeting_store::insert_segment(c, &segment).unwrap();
+        add_note(c, id, note, NoteOffset::At(12.5), 0).unwrap();
+        id
+    }
+
+    #[test]
+    fn a_meeting_that_does_not_exist_cannot_be_sent() {
+        let mut c = conn();
+        let id = meeting(&mut c, "Real", "speech", "note");
+        for include_notes in [true, false] {
+            let missing = meeting_draft(&c, id + 404, include_notes);
+            assert_eq!(missing.err(), Some(AgentSystemError::ItemNotFound));
+        }
+    }
+
+    #[test]
+    fn a_draft_carries_only_its_own_meeting() {
+        let mut c = conn();
+        let a = meeting(&mut c, "Alpha", "alpha speech", "alpha note");
+        let b = meeting(&mut c, "Beta", "beta speech", "beta note");
+
+        let draft = meeting_draft(&c, a, true).unwrap();
+        assert_eq!(draft.kind, AgentSystemTranscriptKind::Meeting);
+        assert_eq!((draft.local_id, draft.title.as_str()), (a, "Alpha"));
+        let speech: Vec<_> = draft.segments.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(speech, ["alpha speech"]);
+        let expected = DraftNote {
+            offset_ms: 12_500,
+            text: "alpha note".to_string(),
+        };
+        assert_eq!(draft.notes, [expected]);
+
+        let other = meeting_draft(&c, b, true).unwrap();
+        assert_eq!(other.notes.len(), 1);
+        assert_eq!(other.notes[0].text, "beta note");
+    }
+
+    #[test]
+    fn notes_are_left_out_when_the_option_is_off() {
+        let mut c = conn();
+        let id = meeting(&mut c, "Alpha", "alpha speech", "alpha note");
+        let draft = meeting_draft(&c, id, false).unwrap();
+        assert!(draft.notes.is_empty());
+        assert!(draft.has_content(), "the transcript is always sent");
+
+        let request = build_transcript_request(&draft, "proj", "inst", &[]).unwrap();
+        assert!(request.markdown.contains("alpha speech"));
+        assert!(!request.markdown.contains("alpha note"));
+        assert!(request.images.is_none());
+    }
 }

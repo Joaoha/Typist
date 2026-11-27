@@ -4,16 +4,25 @@
 //! Layout: title, date and duration, the summary when present, then the
 //! transcript. Meeting transcripts keep segment time offsets, and attached
 //! images are placed in the timeline at their offset as
-//! `![caption](typist-image:<ref>)`.
+//! `![caption](typist-image:<ref>)`. The user's typed notes are placed there
+//! too, as blockquotes marked `User note`.
 
 use super::contract::TranscriptRequest;
 use super::images::ImageAttachment;
 use super::types::{AgentSystemError, AgentSystemTranscriptKind};
+use crate::managers::meeting::assets::note_markdown;
 use chrono::{DateTime, SecondsFormat, Utc};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftSegment {
     pub start_ms: u64,
+    pub text: String,
+}
+
+/// A note the user typed, placed in the timeline at its offset.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftNote {
+    pub offset_ms: u64,
     pub text: String,
 }
 
@@ -28,6 +37,8 @@ pub struct TranscriptDraft {
     pub duration_seconds: u64,
     pub summary: Option<String>,
     pub segments: Vec<DraftSegment>,
+    /// Meetings only: the user's typed notes (empty when they are left out).
+    pub notes: Vec<DraftNote>,
     /// Dictation only: the raw transcription when the cleaned text differs.
     pub original_text: Option<String>,
 }
@@ -154,6 +165,21 @@ fn nest_headings(markdown: &str) -> String {
         .join("\n")
 }
 
+/// Something placed in the transcript between segments.
+enum TimelineExtra<'a> {
+    Note(&'a DraftNote),
+    Image(&'a ImageAttachment),
+}
+
+fn extra_markdown(extra: &TimelineExtra<'_>) -> String {
+    match extra {
+        TimelineExtra::Note(note) => {
+            note_markdown(&format_offset(note.offset_ms), note.text.trim())
+        }
+        TimelineExtra::Image(image) => image_markdown(image),
+    }
+}
+
 /// The markdown body for a draft and its images.
 pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> String {
     let mut out = String::new();
@@ -187,19 +213,27 @@ pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> St
         .iter()
         .filter(|i| i.offset_seconds.is_none())
         .collect();
-    let mut next_image = 0;
+
+    // Notes and timed images share one timeline. The sort is stable, so at
+    // the same offset a note comes before an image.
+    let mut extras: Vec<(u64, TimelineExtra)> = Vec::new();
+    for note in draft.notes.iter().filter(|n| !n.text.trim().is_empty()) {
+        extras.push((note.offset_ms, TimelineExtra::Note(note)));
+    }
+    for image in timed {
+        let offset_ms = (image.offset_seconds.unwrap_or(0.0) * 1000.0) as u64;
+        extras.push((offset_ms, TimelineExtra::Image(image)));
+    }
+    extras.sort_by_key(|(offset_ms, _)| *offset_ms);
+    let mut next_extra = 0;
 
     out.push_str("\n## Transcript\n\n");
     let with_offsets = draft.kind == AgentSystemTranscriptKind::Meeting;
     for segment in draft.segments.iter().filter(|s| !s.text.trim().is_empty()) {
-        while next_image < timed.len() {
-            let offset_ms = (timed[next_image].offset_seconds.unwrap_or(0.0) * 1000.0) as u64;
-            if offset_ms > segment.start_ms {
-                break;
-            }
-            out.push_str(&image_markdown(timed[next_image]));
+        while next_extra < extras.len() && extras[next_extra].0 <= segment.start_ms {
+            out.push_str(&extra_markdown(&extras[next_extra].1));
             out.push_str("\n\n");
-            next_image += 1;
+            next_extra += 1;
         }
         if with_offsets {
             out.push_str(&format!(
@@ -212,7 +246,11 @@ pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> St
             out.push_str("\n\n");
         }
     }
-    for image in timed[next_image..].iter().chain(untimed.iter()) {
+    for (_, extra) in &extras[next_extra..] {
+        out.push_str(&extra_markdown(extra));
+        out.push_str("\n\n");
+    }
+    for image in untimed {
         out.push_str(&image_markdown(image));
         out.push_str("\n\n");
     }
@@ -289,6 +327,7 @@ mod tests {
                     text: "Next item.".into(),
                 },
             ],
+            notes: Vec::new(),
             original_text: None,
         }
     }
@@ -350,6 +389,78 @@ mod tests {
         assert_eq!(transcript, expected);
     }
 
+    fn note(offset_ms: u64, text: &str) -> DraftNote {
+        DraftNote {
+            offset_ms,
+            text: text.into(),
+        }
+    }
+
+    #[test]
+    fn notes_segments_and_images_share_one_timeline() {
+        let mut draft = meeting();
+        // Listed out of order on purpose; the blank note is left out.
+        draft.notes = vec![
+            note(725_000, "Wrap up"),
+            note(30_000, "Check the\nbudget"),
+            note(0, "Agenda agreed"),
+            note(90_500, "Same time as speech"),
+            note(45_000, "  "),
+        ];
+        let images = vec![
+            image("late", None, Some(120.0)),
+            image("mid", Some("Slide"), Some(30.0)),
+            image("loose", None, None),
+        ];
+        let md = build_markdown(&draft, &images);
+        let transcript = md.split("## Transcript\n\n").nth(1).unwrap();
+        let expected = "> **[00:00] User note:** Agenda agreed\n\n\
+**[00:00]** Hello all.\n\n\
+> **[00:30] User note:** Check the\n> budget\n\n\
+![Slide](typist-image:mid)\n\n\
+> **[01:30] User note:** Same time as speech\n\n\
+**[01:30]** Next item.\n\n\
+![Screenshot](typist-image:late)\n\n\
+> **[12:05] User note:** Wrap up\n\n\
+![Screenshot](typist-image:loose)\n";
+        assert_eq!(transcript, expected);
+    }
+
+    #[test]
+    fn send_options_leave_out_notes_or_screenshots() {
+        let mut with_notes = meeting();
+        with_notes.notes = vec![note(10_000, "Remember this")];
+        let images = vec![image("shot", None, Some(20.0))];
+
+        // Everything: the note and the image are both in the request.
+        let all = build_transcript_request(&with_notes, "p", "i", &images).unwrap();
+        assert!(all.markdown.contains("User note:** Remember this"));
+        assert!(all.markdown.contains("typist-image:shot"));
+        assert_eq!(all.images.as_ref().map(Vec::len), Some(1));
+
+        // Notes off: the draft is loaded without them.
+        let no_notes = build_transcript_request(&meeting(), "p", "i", &images).unwrap();
+        assert!(!no_notes.markdown.contains("User note"));
+        assert!(!no_notes.markdown.contains("Remember this"));
+        assert!(no_notes.markdown.contains("typist-image:shot"));
+        assert!(no_notes.markdown.contains("Hello all."));
+
+        // Screenshots off: no image data and no image reference is sent.
+        let no_shots = build_transcript_request(&with_notes, "p", "i", &[]).unwrap();
+        assert!(no_shots.images.is_none());
+        assert!(!no_shots.markdown.contains("typist-image:"));
+        assert!(no_shots.markdown.contains("User note:** Remember this"));
+        assert!(no_shots.markdown.contains("Hello all."));
+    }
+
+    #[test]
+    fn notes_alone_are_not_a_transcript() {
+        let mut draft = meeting();
+        draft.segments.clear();
+        draft.notes = vec![note(0, "typed")];
+        assert!(!draft.has_content());
+    }
+
     #[test]
     fn dictation_markdown_has_no_offsets_and_keeps_the_original() {
         let draft = TranscriptDraft {
@@ -363,6 +474,7 @@ mod tests {
                 start_ms: 0,
                 text: "Cleaned text.".into(),
             }],
+            notes: Vec::new(),
             original_text: Some("cleaned text um".into()),
         };
         let md = build_markdown(&draft, &[]);

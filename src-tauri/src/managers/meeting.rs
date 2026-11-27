@@ -24,6 +24,9 @@ pub mod types;
 pub mod assets;
 pub mod screenshot;
 
+// Notes the user types during or after a meeting.
+pub mod notes;
+
 pub use types::{MeetingDetail, MeetingSegment, MeetingState, MeetingStatus, MeetingSummary};
 
 use crate::audio_toolkit::audio::capture::{self, CaptureStream};
@@ -198,6 +201,20 @@ impl MeetingManager {
         }
         let elapsed_ms = s.started?.elapsed().as_millis();
         Some((s.meeting_id?, u64::try_from(elapsed_ms).unwrap_or(u64::MAX)))
+    }
+
+    /// Like [`Self::recording_position`], but also covers a meeting that is
+    /// being finalised (its clock then stands where recording stopped).
+    pub fn timeline_position(&self) -> Option<(i64, u64)> {
+        let s = self.lock_session();
+        let elapsed_ms = match s.state {
+            MeetingState::Idle => return None,
+            MeetingState::Recording => {
+                u64::try_from(s.started?.elapsed().as_millis()).unwrap_or(u64::MAX)
+            }
+            MeetingState::Finalising => s.stopped_elapsed?.saturating_mul(1000),
+        };
+        Some((s.meeting_id?, elapsed_ms))
     }
 
     pub fn start(&self, include_system_audio: bool) -> Result<(), String> {
@@ -388,6 +405,10 @@ impl MeetingManager {
         self.app
             .state::<Arc<TranscriptionManager>>()
             .maybe_unload_immediately("meeting");
+
+        // Every way of stopping (the button, the tray, the CLI, auto-record)
+        // ends here, so this is where the user is offered to send the meeting.
+        crate::agent_system::prompt::after_meeting_saved(&self.app, meeting_id);
         Ok(meeting_id)
     }
 }

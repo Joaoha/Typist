@@ -105,6 +105,52 @@ pub struct AgentSystemSentItem {
     pub sent_at: i64,
 }
 
+// What happens when a meeting recording stops while this device is connected
+// (the `agent_system_after_meeting` setting).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentSystemAfterMeeting {
+    // Offer to send the meeting to a project.
+    #[default]
+    Ask,
+    Never,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+// Which parts of a meeting a send includes. The transcript is always sent;
+// a part that is left out of the options is included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct AgentSystemSendOptions {
+    #[serde(default = "default_true")]
+    pub include_notes: bool,
+    #[serde(default = "default_true")]
+    pub include_screenshots: bool,
+}
+
+impl Default for AgentSystemSendOptions {
+    fn default() -> Self {
+        Self {
+            include_notes: true,
+            include_screenshots: true,
+        }
+    }
+}
+
+// A finished meeting the user is being asked about sending. Payload of the
+// `agent-system-send-prompt` event. It only prompts: nothing is sent until
+// the user chooses a project.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Type)]
+pub struct AgentSystemSendPrompt {
+    pub meeting_id: i64,
+    pub title: String,
+    pub duration_secs: u64,
+    pub note_count: u32,
+    pub screenshot_count: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Type)]
 pub struct AgentSystemCalendarEvent {
     pub id: String,
@@ -185,3 +231,33 @@ impl fmt::Display for AgentSystemError {
 }
 
 impl std::error::Error for AgentSystemError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn send_options_include_everything_unless_told_otherwise() {
+        let all = AgentSystemSendOptions::default();
+        assert!(all.include_notes && all.include_screenshots);
+
+        let parse = |json: &str| serde_json::from_str::<AgentSystemSendOptions>(json).unwrap();
+        assert_eq!(parse("{}"), all);
+        let no_notes = parse(r#"{"include_notes":false}"#);
+        assert!(!no_notes.include_notes && no_notes.include_screenshots);
+        let no_shots = parse(r#"{"include_screenshots":false}"#);
+        assert!(no_shots.include_notes && !no_shots.include_screenshots);
+    }
+
+    #[test]
+    fn after_meeting_setting_uses_snake_case_and_defaults_to_ask() {
+        assert_eq!(
+            AgentSystemAfterMeeting::default(),
+            AgentSystemAfterMeeting::Ask
+        );
+        let json = |mode: AgentSystemAfterMeeting| serde_json::to_string(&mode).unwrap();
+        assert_eq!(json(AgentSystemAfterMeeting::Ask), r#""ask""#);
+        assert_eq!(json(AgentSystemAfterMeeting::Never), r#""never""#);
+        assert!(serde_json::from_str::<AgentSystemAfterMeeting>(r#""always""#).is_err());
+    }
+}

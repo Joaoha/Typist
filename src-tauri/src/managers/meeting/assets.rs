@@ -5,7 +5,7 @@
 //! database stores only the file name, so moving the data directory (portable
 //! installs) keeps working; [`MeetingAsset::file_path`] is resolved on read.
 
-use super::types::{MeetingAsset, MeetingDetail};
+use super::types::{MeetingAsset, MeetingDetail, MeetingNote};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -239,14 +239,37 @@ fn escape_alt(text: &str) -> String {
         .replace(']', "\\]")
 }
 
+/// Label that marks a typed note in a meeting's markdown.
+pub const NOTE_LABEL: &str = "User note";
+
+/// A typed note as a markdown blockquote, marked as the user's note so it is
+/// never mistaken for speech: `> **[1:05] User note:** text`. Every line of
+/// the note stays inside the quote.
+pub fn note_markdown(offset_label: &str, text: &str) -> String {
+    let mut out = format!("> **[{offset_label}] {NOTE_LABEL}:**");
+    for (i, line) in text.trim().lines().enumerate() {
+        let line = line.trim_end();
+        if i == 0 {
+            out.push(' ');
+        } else if line.is_empty() {
+            out.push_str("\n>");
+        } else {
+            out.push_str("\n> ");
+        }
+        out.push_str(line);
+    }
+    out
+}
+
 /// Render a meeting as markdown: title, date and duration, the summary, then
-/// the transcript with each asset placed at its time offset.
+/// the transcript with each note and asset placed at its time offset.
 ///
 /// `image_link` returns the link target for an asset (a relative path for a
 /// folder export, `typist-image:<ref>` when sending to Agent System).
 pub fn build_meeting_markdown<F>(
     meeting: &MeetingDetail,
     date_label: &str,
+    notes: &[MeetingNote],
     assets: &[MeetingAsset],
     image_link: F,
 ) -> String
@@ -255,8 +278,10 @@ where
 {
     enum Item<'a> {
         Text(u64, &'a str),
+        Note(u64, &'a str),
         Image(u64, &'a MeetingAsset),
     }
+    let to_ms = |seconds: f64| (seconds.max(0.0) * 1000.0).round() as u64;
 
     let title = meeting.title.trim();
     let mut out = String::new();
@@ -278,20 +303,26 @@ where
         }
     }
 
-    let mut items: Vec<Item> = meeting
-        .segments
-        .iter()
-        .filter(|s| !s.text.trim().is_empty())
-        .map(|s| Item::Text(s.start_ms, s.text.trim()))
-        .chain(assets.iter().map(|a| {
-            let ms = (a.offset_seconds.max(0.0) * 1000.0).round() as u64;
-            Item::Image(ms, a)
-        }))
-        .collect();
-    // Stable sort: at equal offsets text comes before an image only if it was
-    // listed first, which keeps segment order intact.
+    let mut items: Vec<Item> = Vec::new();
+    for segment in &meeting.segments {
+        let text = segment.text.trim();
+        if !text.is_empty() {
+            items.push(Item::Text(segment.start_ms, text));
+        }
+    }
+    for note in notes {
+        let text = note.text.trim();
+        if !text.is_empty() {
+            items.push(Item::Note(to_ms(note.offset_seconds), text));
+        }
+    }
+    for asset in assets {
+        items.push(Item::Image(to_ms(asset.offset_seconds), asset));
+    }
+    // Stable sort: at equal offsets speech comes first, then notes, then
+    // images, and each kind keeps the order it was listed in.
     items.sort_by_key(|item| match item {
-        Item::Text(ms, _) | Item::Image(ms, _) => *ms,
+        Item::Text(ms, _) | Item::Note(ms, _) | Item::Image(ms, _) => *ms,
     });
 
     out.push_str("\n## Transcript\n\n");
@@ -303,6 +334,10 @@ where
         match item {
             Item::Text(ms, text) => {
                 out.push_str(&format!("**[{}]** {}\n\n", format_offset(ms), text));
+            }
+            Item::Note(ms, text) => {
+                out.push_str(&note_markdown(&format_offset(ms), text));
+                out.push_str("\n\n");
             }
             Item::Image(ms, asset) => {
                 let caption = asset.caption.as_deref().unwrap_or("").trim();
@@ -501,7 +536,7 @@ mod tests {
             summary: Some("  All good. ".to_string()),
         };
         let assets = [shot(2, 95.0, None), shot(1, 30.0, Some("The [roadmap]"))];
-        let md = build_meeting_markdown(&meeting, "27 Nov 2026", &assets, |a| {
+        let md = build_meeting_markdown(&meeting, "27 Nov 2026", &[], &assets, |a| {
             format!("images/{}.png", a.id)
         });
         let expected = "# Standup\n\n\
@@ -529,9 +564,85 @@ _[1:35] Screenshot_\n\n";
             segments: vec![],
             summary: None,
         };
-        let md = build_meeting_markdown(&meeting, "d", &[], |_| String::new());
+        let md = build_meeting_markdown(&meeting, "d", &[], &[], |_| String::new());
         assert!(md.starts_with("# Meeting\n"));
         assert!(!md.contains("## Summary"));
         assert!(md.ends_with("_No speech was transcribed in this meeting._\n"));
+    }
+
+    fn note(id: i64, offset_seconds: f64, text: &str) -> MeetingNote {
+        MeetingNote {
+            id,
+            meeting_id: 1,
+            text: text.to_string(),
+            offset_seconds,
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    #[test]
+    fn markdown_interleaves_notes_segments_and_images_by_time() {
+        let meeting = MeetingDetail {
+            id: 1,
+            title: "Standup".to_string(),
+            started_at: 0,
+            duration_secs: 125,
+            system_audio: false,
+            segments: vec![seg(0, "hello"), seg(30_000, "mid"), seg(90_000, "bye")],
+            summary: None,
+        };
+        // Listed out of order on purpose; a blank note is left out.
+        let notes = [
+            note(3, 125.0, "wrap up"),
+            note(1, 30.0, "same time as speech and a screenshot"),
+            note(2, 45.5, "first line\n\nthird line  "),
+            note(4, 50.0, "   "),
+        ];
+        let assets = [shot(2, 95.0, None), shot(1, 30.0, Some("Roadmap"))];
+        let md = build_meeting_markdown(&meeting, "27 Nov 2026", &notes, &assets, |a| {
+            format!("images/{}.png", a.id)
+        });
+        let expected = "# Standup\n\n\
+- Date: 27 Nov 2026\n\
+- Duration: 2:05\n\
+\n## Transcript\n\n\
+**[0:00]** hello\n\n\
+**[0:30]** mid\n\n\
+> **[0:30] User note:** same time as speech and a screenshot\n\n\
+![Roadmap](images/1.png)\n\
+_[0:30] Roadmap_\n\n\
+> **[0:45] User note:** first line\n>\n> third line\n\n\
+**[1:30]** bye\n\n\
+![Screenshot at 1:35](images/2.png)\n\
+_[1:35] Screenshot_\n\n\
+> **[2:05] User note:** wrap up\n\n";
+        assert_eq!(md, expected);
+    }
+
+    #[test]
+    fn markdown_with_only_notes_lists_them() {
+        let meeting = MeetingDetail {
+            id: 1,
+            title: "Quiet".to_string(),
+            started_at: 0,
+            duration_secs: 10,
+            system_audio: false,
+            segments: vec![],
+            summary: None,
+        };
+        let notes = [note(1, 4.0, "nobody spoke")];
+        let md = build_meeting_markdown(&meeting, "d", &notes, &[], |_| String::new());
+        assert!(md.ends_with("## Transcript\n\n> **[0:04] User note:** nobody spoke\n\n"));
+        assert!(!md.contains("No speech was transcribed"));
+    }
+
+    #[test]
+    fn note_markdown_keeps_every_line_in_the_quote() {
+        assert_eq!(note_markdown("1:05", " hi "), "> **[1:05] User note:** hi");
+        assert_eq!(
+            note_markdown("0:00", "a\n# not a heading\n\nb"),
+            "> **[0:00] User note:** a\n> # not a heading\n>\n> b"
+        );
     }
 }

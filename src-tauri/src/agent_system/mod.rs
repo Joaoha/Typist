@@ -11,6 +11,7 @@
 //!   assets.
 //! - [`state`]: install id, pairing metadata, sent records, and the device
 //!   secret in the OS credential store.
+//! - [`prompt`]: the after-meeting prompt that offers to send a meeting.
 //! - [`brand`]: the build-time brand profile (`TYPIST_BRAND`).
 //! - [`commands`]: Tauri commands used by the settings, history and meeting
 //!   views.
@@ -22,6 +23,7 @@ pub mod commands;
 pub mod contract;
 pub mod images;
 pub mod markdown;
+pub mod prompt;
 pub mod signature;
 pub mod state;
 pub mod types;
