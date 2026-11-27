@@ -8,7 +8,11 @@
     "stopMeeting": "Meeting-Aufnahme beenden",
     "model": "Modell",
     "quit": "Beenden",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "callDetectedTitle": "Call detected",
+    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
+    "callDetectedRecord": "Record",
+    "callDetectedDismiss": "Dismiss"
   },
   "sidebar": {
     "general": "Allgemein",
@@ -202,6 +206,14 @@
           "transcribe_with_post_process": {
             "name": "Nachbearbeitungs-Tastenkürzel",
             "description": "Optional: Ein dediziertes Tastenkürzel, das immer die KI-Nachbearbeitung auf deine Transkription anwendet."
+          },
+          "toggle_meeting": {
+            "name": "Meeting Recording Shortcut",
+            "description": "Starts or stops recording a meeting from anywhere."
+          },
+          "meeting_screenshot": {
+            "name": "Meeting Screenshot Shortcut",
+            "description": "Adds a screenshot to the meeting being recorded, at the current point in the transcript."
           }
         },
         "errors": {
@@ -539,7 +551,77 @@
       "errors": {
         "startFailed": "Couldn't start the meeting recording: {{detail}}",
         "stopFailed": "Couldn't stop the meeting recording cleanly: {{detail}}",
-        "transcriptionFailed": "Part of the meeting couldn't be transcribed. Check that a model is downloaded and selected. ({{detail}})"
+        "transcriptionFailed": "Part of the meeting couldn't be transcribed. Check that a model is downloaded and selected. ({{detail}})",
+        "screenshotFailed": "Couldn't take the meeting screenshot: {{detail}}"
+      },
+      "screenshots": {
+        "take": "Screenshot",
+        "takeScreen": "Capture screen",
+        "takeWindow": "Capture window",
+        "captionPlaceholder": "Caption (optional)",
+        "added": "Screenshot added to the meeting",
+        "error": "Couldn't take the screenshot: {{error}}",
+        "alt": "Screenshot at {{time}}",
+        "untitled": "Screenshot",
+        "loadError": "Couldn't load the screenshot.",
+        "editCaption": "Edit caption",
+        "saveCaption": "Save caption",
+        "cancelCaption": "Cancel",
+        "captionError": "Couldn't save the caption: {{error}}",
+        "delete": "Delete screenshot",
+        "deleteTitle": "Delete screenshot",
+        "deleteConfirm": "Delete the screenshot at {{time}}? This can't be undone.",
+        "deleteError": "Couldn't delete the screenshot: {{error}}",
+        "open": "Open screenshot",
+        "close": "Close",
+        "previous": "Previous screenshot",
+        "next": "Next screenshot",
+        "count": "Screenshots: {{count}}"
+      },
+      "search": {
+        "placeholder": "Search meetings by title or transcript",
+        "clear": "Clear search",
+        "noResults": "No meetings match \"{{query}}\".",
+        "error": "Couldn't search meetings: {{error}}"
+      },
+      "export": {
+        "button": "Export markdown",
+        "exporting": "Exporting...",
+        "chooseFolder": "Choose a folder for the export",
+        "done": "Exported to {{path}}",
+        "error": "Couldn't export the meeting: {{error}}"
+      },
+      "autoRecord": {
+        "title": "Auto-record calls",
+        "description": "Notice when a call starts in a meeting app and record it, then stop a few moments after the call ends.",
+        "mode": {
+          "label": "When a call starts",
+          "description": "Ask shows a prompt with Record and Dismiss. Always starts recording straight away.",
+          "off": "Do nothing",
+          "ask": "Ask",
+          "always": "Always record"
+        },
+        "apps": {
+          "label": "Apps to watch",
+          "description": "Only calls in the apps switched on here are detected.",
+          "teams": "Microsoft Teams",
+          "zoom": "Zoom",
+          "meet": "Google Meet (in a browser)",
+          "webex": "Webex",
+          "slack": "Slack huddles"
+        },
+        "grace": {
+          "label": "Stop after the call ends",
+          "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
+          "value": "{{seconds}} s"
+        },
+        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+      },
+      "screenshotTarget": {
+        "label": "Screenshot shortcut captures",
+        "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
+        "screen": "The whole screen",
+        "activeWindow": "The active window"
       }
     },
     "debug": {

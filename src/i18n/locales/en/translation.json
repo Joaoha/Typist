@@ -569,6 +569,8 @@
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
+        "deleteTitle": "Delete screenshot",
+        "deleteConfirm": "Delete the screenshot at {{time}}? This can't be undone.",
         "deleteError": "Couldn't delete the screenshot: {{error}}",
         "open": "Open screenshot",
         "close": "Close",
@@ -613,7 +615,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from window titles, which may need screen recording permission."
+        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
