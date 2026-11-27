@@ -26,6 +26,7 @@ import { formatDateTime } from "@/utils/dateFormat";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
+import { SendToProject } from "../../agent-system/SendToProject";
 
 const IconButton: React.FC<{
   onClick: () => void;
@@ -333,7 +334,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   // The cleaned (post-processed) text is what got pasted; show it alongside the
   // original so the original mistranscription stays visible and teachable.
   const cleaned = entry.post_processed_text?.trim() ?? "";
-  const hasCleaned = cleaned.length > 0 && cleaned !== entry.transcription_text.trim();
+  const hasCleaned =
+    cleaned.length > 0 && cleaned !== entry.transcription_text.trim();
 
   // Distinct word tokens from the original transcription, for quick "tap to grab".
   const tokens = Array.from(
@@ -601,6 +603,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       )}
 
       <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
+
+      <SendToProject
+        kind="dictation"
+        localId={entry.id}
+        disabled={!hasTranscription || retrying}
+      />
     </div>
   );
 };

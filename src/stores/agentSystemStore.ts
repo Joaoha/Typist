@@ -1,0 +1,142 @@
+import { create } from "zustand";
+import {
+  commands,
+  type AgentSystemError,
+  type AgentSystemProject,
+  type AgentSystemSentItem,
+  type AgentSystemStatus,
+  type AgentSystemTranscriptKind,
+} from "@/bindings";
+
+export const sentKey = (kind: AgentSystemTranscriptKind, localId: number) =>
+  `${kind}:${localId}`;
+
+export type SendState =
+  | { state: "sending"; projectId: string }
+  | { state: "failed"; projectId: string; error: AgentSystemError };
+
+/** Errors after which the local pairing is gone and the status must reload. */
+const PAIRING_LOST: AgentSystemError[] = ["device_revoked", "not_paired"];
+
+/** Rust errors arrive as codes; anything unexpected becomes `internal`. */
+export const toAgentSystemError = (error: unknown): AgentSystemError =>
+  typeof error === "string" ? (error as AgentSystemError) : "internal";
+
+interface AgentSystemStore {
+  status: AgentSystemStatus | null;
+  projects: AgentSystemProject[] | null;
+  projectsLoading: boolean;
+  projectsError: AgentSystemError | null;
+  sent: Record<string, AgentSystemSentItem>;
+  sentLoaded: boolean;
+  sending: Record<string, SendState>;
+
+  refreshStatus: () => Promise<void>;
+  setStatus: (status: AgentSystemStatus) => void;
+  loadProjects: (force?: boolean) => Promise<void>;
+  loadSent: () => Promise<void>;
+  send: (
+    kind: AgentSystemTranscriptKind,
+    localId: number,
+    projectId: string,
+  ) => Promise<boolean>;
+}
+
+export const useAgentSystemStore = create<AgentSystemStore>()((set, get) => ({
+  status: null,
+  projects: null,
+  projectsLoading: false,
+  projectsError: null,
+  sent: {},
+  sentLoaded: false,
+  sending: {},
+
+  refreshStatus: async () => {
+    try {
+      const status = await commands.agentSystemGetStatus();
+      get().setStatus(status);
+    } catch (error) {
+      console.error("Failed to load Agent System status:", error);
+    }
+  },
+
+  setStatus: (status) => {
+    const wasPaired = get().status?.paired ?? false;
+    set({ status });
+    if (wasPaired && !status.paired) {
+      set({ projects: null, projectsError: null });
+    }
+  },
+
+  loadProjects: async (force = false) => {
+    const { status, projects, projectsLoading } = get();
+    if (!status?.paired || projectsLoading) return;
+    if (projects !== null && !force) return;
+    set({ projectsLoading: true, projectsError: null });
+    try {
+      const result = await commands.agentSystemListProjects();
+      if (result.status === "ok") {
+        set({ projects: result.data });
+      } else {
+        const error = toAgentSystemError(result.error);
+        set({ projectsError: error });
+        if (PAIRING_LOST.includes(error)) await get().refreshStatus();
+      }
+    } catch (error) {
+      console.error("Failed to load Agent System projects:", error);
+      set({ projectsError: "internal" });
+    } finally {
+      set({ projectsLoading: false });
+    }
+  },
+
+  loadSent: async () => {
+    try {
+      const items = await commands.agentSystemGetSentItems();
+      const sent: Record<string, AgentSystemSentItem> = {};
+      for (const item of items) sent[sentKey(item.kind, item.local_id)] = item;
+      set({ sent, sentLoaded: true });
+    } catch (error) {
+      console.error("Failed to load sent Agent System items:", error);
+    }
+  },
+
+  send: async (kind, localId, projectId) => {
+    const key = sentKey(kind, localId);
+    if (get().sending[key]?.state === "sending") return false;
+    set((s) => ({
+      sending: { ...s.sending, [key]: { state: "sending", projectId } },
+    }));
+    let error: AgentSystemError | null = null;
+    try {
+      const result = await commands.agentSystemSend(kind, localId, projectId);
+      if (result.status === "ok") {
+        set((s) => {
+          const sending = { ...s.sending };
+          delete sending[key];
+          return {
+            sending,
+            sent: { ...s.sent, [key]: result.data },
+            status: s.status
+              ? { ...s.status, last_project_id: projectId }
+              : s.status,
+          };
+        });
+        return true;
+      }
+      error = toAgentSystemError(result.error);
+    } catch (e) {
+      console.error("Failed to send to Agent System:", e);
+      error = "internal";
+    }
+    const failed = error ?? "internal";
+    set((s) => ({
+      sending: {
+        ...s.sending,
+        [key]: { state: "failed", projectId, error: failed },
+      },
+    }));
+    if (PAIRING_LOST.includes(failed)) await get().refreshStatus();
+    return false;
+  },
+}));

@@ -8,6 +8,7 @@ import {
   Sparkles,
   Cpu,
   Users,
+  Send,
 } from "lucide-react";
 import TypistTextLogo from "./icons/TypistTextLogo";
 import TypistMark from "./icons/TypistMark";
@@ -22,6 +23,7 @@ import {
   PostProcessingSettings,
   ModelsSettings,
 } from "./settings";
+import { AgentSystemSettings } from "./agent-system/AgentSystemSettings";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -87,6 +89,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.about",
     icon: Info,
     component: AboutSettings,
+    enabled: () => true,
+  },
+  agentSystem: {
+    labelKey: "agentSystem.sidebar",
+    icon: Send,
+    component: AgentSystemSettings,
     enabled: () => true,
   },
 } as const satisfies Record<string, SectionConfig>;

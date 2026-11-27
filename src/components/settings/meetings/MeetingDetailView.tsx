@@ -22,6 +22,7 @@ import {
 } from "@/utils/meetingFormat";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
+import { SendToProject } from "../../agent-system/SendToProject";
 import { listenMeetingSegment, mergeSegment } from "./meetingEvents";
 
 interface MeetingDetailViewProps {
@@ -308,6 +309,11 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
                 : t("settings.meetings.recorder.micOnly")}
             </span>
           </div>
+          <SendToProject
+            kind="meeting"
+            localId={meeting.id}
+            disabled={!hasTranscript}
+          />
         </div>
 
         <div className="px-4 py-3 flex flex-col gap-2 border-b border-mid-gray/20">
