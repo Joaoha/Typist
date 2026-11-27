@@ -61,6 +61,8 @@ pub struct AgentSystemPairing {
     pub verification_url: String,
     // Unix milliseconds.
     pub expires_at: i64,
+    // How often to poll pair/complete, from the server (clamped).
+    pub poll_interval_ms: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Type)]
@@ -95,7 +97,8 @@ pub struct AgentSystemSentItem {
     pub project_id: String,
     pub transcript_id: String,
     pub url: String,
-    // Server status: "ingesting" or "stored".
+    // Server status: "ingesting", "stored", or "ingest_failed" (saved, but
+    // not added to Project Knowledge).
     pub status: String,
     pub project_knowledge: bool,
     // Unix milliseconds.
@@ -142,6 +145,9 @@ pub enum AgentSystemError {
     ItemNotFound,
     EmptyTranscript,
     Internal,
+    InvalidTranscript,
+    ProjectNotFound,
+    InvalidSignature,
 }
 
 impl fmt::Display for AgentSystemError {
@@ -166,6 +172,11 @@ impl fmt::Display for AgentSystemError {
             AgentSystemError::ItemNotFound => "item not found",
             AgentSystemError::EmptyTranscript => "nothing to send",
             AgentSystemError::Internal => "internal error",
+            AgentSystemError::InvalidTranscript => "the server rejected the transcript",
+            AgentSystemError::ProjectNotFound => "the project was not found",
+            AgentSystemError::InvalidSignature => {
+                "the server rejected the request signature (check the system clock)"
+            }
         };
         f.write_str(text)
     }

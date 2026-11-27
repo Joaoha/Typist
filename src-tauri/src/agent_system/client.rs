@@ -7,8 +7,8 @@
 //! bodies are parsed but never logged; errors are content-free codes.
 
 use super::contract::{
-    ErrorBody, PairCompleteRequest, PairCompleteResponse, PairStartRequest, PairStartResponse,
-    WireUser,
+    ErrorBody, IngestFailedResponse, PairCompleteRequest, PairCompleteResponse, PairStartRequest,
+    PairStartResponse, TranscriptResponse, WireUser,
 };
 use super::signature::{signed_headers, HEADER_DEVICE, HEADER_SIGNATURE, HEADER_TIMESTAMP};
 use super::state::DeviceCredential;
@@ -62,7 +62,13 @@ pub fn request_target(
 pub fn status_error(status: u16, error_code: Option<&str>) -> AgentSystemError {
     match status {
         401 if error_code == Some("device_revoked") => AgentSystemError::DeviceRevoked,
+        // Bad signature, clock skew or replay: the pairing is still valid.
+        401 if error_code == Some("invalid_signature") => AgentSystemError::InvalidSignature,
         401 | 403 => AgentSystemError::Unauthorized,
+        404 if error_code == Some("project_not_found") => AgentSystemError::ProjectNotFound,
+        400 | 422 if error_code == Some("invalid_transcript") => {
+            AgentSystemError::InvalidTranscript
+        }
         404 | 410 => AgentSystemError::Rejected,
         413 => AgentSystemError::PayloadTooLarge,
         429 => AgentSystemError::RateLimited,
@@ -281,6 +287,51 @@ pub async fn pair_complete(
 
 // ---- signed routes -------------------------------------------------------
 
+/// Server status recorded when the transcript was saved but could not be
+/// added to Project Knowledge.
+pub const STATUS_INGEST_FAILED: &str = "ingest_failed";
+
+/// Classify a `POST /transcripts` response. A `502 ingest_failed` still
+/// stored the record, so it counts as sent (with that status).
+fn transcript_outcome(raw: &RawResponse) -> Result<TranscriptResponse, AgentSystemError> {
+    if raw.is_success() {
+        return raw.parse();
+    }
+    if raw.status == 502 {
+        if let Ok(failed) = serde_json::from_slice::<IngestFailedResponse>(&raw.body) {
+            if failed.error == STATUS_INGEST_FAILED && !failed.transcript_id.is_empty() {
+                return Ok(TranscriptResponse {
+                    transcript_id: failed.transcript_id,
+                    status: STATUS_INGEST_FAILED.to_string(),
+                    project_knowledge: false,
+                    url: failed.url,
+                });
+            }
+        }
+    }
+    Err(status_error(raw.status, raw.error_code().as_deref()))
+}
+
+/// Signed `POST /transcripts` with an already serialised body.
+pub async fn post_transcript(
+    endpoint: &ProviderEndpoint,
+    credential: &DeviceCredential,
+    body: Vec<u8>,
+    timeout: Duration,
+) -> Result<TranscriptResponse, AgentSystemError> {
+    let raw = execute(
+        endpoint,
+        Method::POST,
+        "/transcripts",
+        None,
+        Some(body),
+        Some(credential),
+        timeout,
+    )
+    .await?;
+    transcript_outcome(&raw)
+}
+
 /// A signed request whose success body is parsed as `T`.
 pub async fn signed_json<T: DeserializeOwned>(
     endpoint: &ProviderEndpoint,
@@ -390,6 +441,52 @@ mod tests {
         assert_eq!(status_error(422, None), AgentSystemError::Rejected);
         assert_eq!(status_error(503, None), AgentSystemError::ServerError);
         assert_eq!(status_error(302, None), AgentSystemError::ServerError);
+    }
+
+    #[test]
+    fn server_error_codes_have_their_own_errors() {
+        assert_eq!(
+            status_error(404, Some("project_not_found")),
+            AgentSystemError::ProjectNotFound
+        );
+        assert_eq!(
+            status_error(400, Some("invalid_transcript")),
+            AgentSystemError::InvalidTranscript
+        );
+        assert_eq!(status_error(404, None), AgentSystemError::Rejected);
+        assert_eq!(
+            status_error(401, Some("invalid_signature")),
+            AgentSystemError::InvalidSignature
+        );
+        assert_eq!(status_error(401, None), AgentSystemError::Unauthorized);
+    }
+
+    #[test]
+    fn ingest_failed_counts_as_sent() {
+        let r = raw(
+            502,
+            r#"{"error":"ingest_failed","transcriptId":"t9","url":"https://a.example/t9"}"#,
+        );
+        let sent = transcript_outcome(&r).unwrap();
+        assert_eq!(sent.transcript_id, "t9");
+        assert_eq!(sent.status, STATUS_INGEST_FAILED);
+        assert_eq!(sent.url, "https://a.example/t9");
+        assert!(!sent.project_knowledge);
+
+        let ok = raw(
+            200,
+            r#"{"transcriptId":"t1","status":"stored","projectKnowledge":false,"url":"u"}"#,
+        );
+        assert_eq!(transcript_outcome(&ok).unwrap().status, "stored");
+
+        assert!(matches!(
+            transcript_outcome(&raw(502, "bad gateway")),
+            Err(AgentSystemError::ServerError)
+        ));
+        assert!(matches!(
+            transcript_outcome(&raw(404, r#"{"error":"project_not_found"}"#)),
+            Err(AgentSystemError::ProjectNotFound)
+        ));
     }
 
     #[test]

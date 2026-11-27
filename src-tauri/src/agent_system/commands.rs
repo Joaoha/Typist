@@ -7,8 +7,8 @@ use super::client::{
     self, parse_server_url, PairOutcome, MAX_TRANSCRIPT_BODY_BYTES, SHORT_TIMEOUT, UPLOAD_TIMEOUT,
 };
 use super::contract::{
-    parse_timestamp_ms, CalendarResponse, MeResponse, PairStartRequest, ProjectsResponse,
-    TranscriptResponse, WireUser,
+    parse_timestamp_ms, poll_interval_ms, CalendarResponse, MeResponse, PairStartRequest,
+    ProjectsResponse, WireUser,
 };
 use super::images::{meeting_images, ImageAttachment};
 use super::markdown::{build_transcript_request, DraftSegment, TranscriptDraft};
@@ -113,9 +113,10 @@ fn to_user(user: WireUser) -> AgentSystemUser {
     }
 }
 
-/// Drop the local pairing: device metadata and the keychain secret.
+/// Drop the local pairing: device metadata, the keychain secret, and the
+/// sent records and last project that belonged to that pairing.
 fn forget_device(app: &AppHandle) {
-    state::update(app, |s| s.device = None);
+    state::update(app, |s| s.forget_device());
     if let Err(e) = state::delete_credential(&KeyringBackend) {
         log::warn!("Could not remove the Agent System device credential: {}", e);
     }
@@ -133,7 +134,7 @@ fn signed_context(
         Ok(Some(cred)) if cred.device_id == device.device_id => Ok((endpoint, cred)),
         Ok(_) => {
             // Metadata without a matching secret cannot sign anything.
-            state::update(app, |s| s.device = None);
+            state::update(app, |s| s.forget_device());
             Err(AgentSystemError::NotPaired)
         }
         Err(_) => Err(AgentSystemError::CredentialStoreUnavailable),
@@ -233,6 +234,7 @@ pub async fn agent_system_start_pairing(
         user_code: response.user_code,
         verification_url: response.verification_url,
         expires_at,
+        poll_interval_ms: poll_interval_ms(response.poll_interval_ms),
     })
 }
 
@@ -278,8 +280,17 @@ pub async fn agent_system_poll_pairing(
             *pending() = None;
             let credential =
                 DeviceCredential::new(device_id.clone(), current.origin.clone(), device_secret);
-            state::save_credential(&KeyringBackend, &credential)
-                .map_err(|_| AgentSystemError::CredentialStoreUnavailable)?;
+            if state::save_credential(&KeyringBackend, &credential).is_err() {
+                // The secret exists only in memory now and would be lost, so
+                // release the device on the server rather than leave an
+                // orphaned pairing behind.
+                if let Err(e) =
+                    client::signed_empty(&endpoint, &credential, Method::DELETE, "/device").await
+                {
+                    log::warn!("Could not release the unsaved Agent System device: {}", e);
+                }
+                return Err(AgentSystemError::CredentialStoreUnavailable);
+            }
             let device = PairedDevice {
                 device_id,
                 origin: current.origin,
@@ -392,7 +403,11 @@ pub async fn agent_system_list_projects(
 #[tauri::command]
 #[specta::specta]
 pub fn agent_system_get_sent_items(app: AppHandle) -> Vec<AgentSystemSentItem> {
-    state::load(&app).sent_items()
+    let persisted = state::load(&app);
+    match current_endpoint(&persisted) {
+        Ok(endpoint) => persisted.sent_items(endpoint.origin()),
+        Err(_) => Vec::new(),
+    }
 }
 
 fn wav_duration_secs(path: &std::path::Path) -> u64 {
@@ -525,24 +540,27 @@ pub async fn send_draft(
     images: &[ImageAttachment],
 ) -> Result<AgentSystemSentItem, AgentSystemError> {
     let install_id = state::update(app, |s| s.ensure_install_id());
-    let request = build_transcript_request(draft, project_id, &install_id, images);
+    let request = build_transcript_request(draft, project_id, &install_id, images)?;
     let body = serde_json::to_vec(&request).map_err(|_| AgentSystemError::Internal)?;
     if body.len() > MAX_TRANSCRIPT_BODY_BYTES {
         return Err(AgentSystemError::PayloadTooLarge);
     }
-    let response: TranscriptResponse = client::signed_json(
-        endpoint,
-        credential,
-        Method::POST,
-        "/transcripts",
-        None,
-        Some(body),
-        UPLOAD_TIMEOUT,
-    )
-    .await
-    .map_err(|e| handle_error(app, e))?;
+    let response = client::post_transcript(endpoint, credential, body, UPLOAD_TIMEOUT)
+        .await
+        .map_err(|e| {
+            if e == AgentSystemError::ProjectNotFound {
+                // The project was deleted or archived: stop preselecting it.
+                state::update(app, |s| {
+                    if s.last_project_id.as_deref() == Some(project_id) {
+                        s.last_project_id = None;
+                    }
+                });
+            }
+            handle_error(app, e)
+        })?;
 
     let record = SentRecord {
+        origin: endpoint.origin().to_string(),
         project_id: project_id.to_string(),
         transcript_id: response.transcript_id,
         url: response.url,
@@ -581,7 +599,7 @@ pub async fn agent_system_calendar_upcoming(
     hours: u32,
 ) -> Result<AgentSystemCalendar, AgentSystemError> {
     let (endpoint, credential) = signed_context(&app)?;
-    let query = format!("hours={}", hours.clamp(1, 168));
+    let query = format!("hours={}", hours.clamp(1, 72));
     let response: CalendarResponse = client::signed_json(
         &endpoint,
         &credential,

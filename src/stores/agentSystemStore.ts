@@ -18,6 +18,10 @@ export type SendState =
 /** Errors after which the local pairing is gone and the status must reload. */
 const PAIRING_LOST: AgentSystemError[] = ["device_revoked", "not_paired"];
 
+/** Server status for a transcript that was saved but could not be added to
+ * Project Knowledge (`502 ingest_failed`). */
+export const STATUS_INGEST_FAILED = "ingest_failed";
+
 /** Rust errors arrive as codes; anything unexpected becomes `internal`. */
 export const toAgentSystemError = (error: unknown): AgentSystemError =>
   typeof error === "string" ? (error as AgentSystemError) : "internal";
@@ -61,10 +65,18 @@ export const useAgentSystemStore = create<AgentSystemStore>()((set, get) => ({
   },
 
   setStatus: (status) => {
-    const wasPaired = get().status?.paired ?? false;
+    const previous = get().status;
     set({ status });
-    if (wasPaired && !status.paired) {
+    if (!previous) return;
+    const pairingChanged =
+      previous.paired !== status.paired ||
+      previous.server_url !== status.server_url;
+    if (pairingChanged) {
+      // Projects and sent records belong to the old pairing or server; the
+      // backend drops or hides them, so reload rather than show stale links.
+      // Failed-send messages stay so a revoked device is still explained.
       set({ projects: null, projectsError: null });
+      void get().loadSent();
     }
   },
 
@@ -137,6 +149,17 @@ export const useAgentSystemStore = create<AgentSystemStore>()((set, get) => ({
       },
     }));
     if (PAIRING_LOST.includes(failed)) await get().refreshStatus();
+    if (failed === "project_not_found") {
+      // The project was deleted or archived since the list was loaded. The
+      // backend stops preselecting it; refresh the picker to match.
+      set((s) => ({
+        status:
+          s.status && s.status.last_project_id === projectId
+            ? { ...s.status, last_project_id: null }
+            : s.status,
+      }));
+      await get().loadProjects(true);
+    }
     return false;
   },
 }));

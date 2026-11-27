@@ -7,10 +7,11 @@
 
 use super::codec::base64_encode;
 use super::contract::WireImage;
+use super::markdown::{truncate_chars, MAX_CAPTION_CHARS};
 use tauri::AppHandle;
 
-/// Image types the server is expected to render.
-const ALLOWED_MIME_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+/// Image types the server accepts (it drops anything else, including gif).
+const ALLOWED_MIME_TYPES: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
 
 /// Longest `ref` kept (refs only need to be unique within one transcript).
 const MAX_REF_LEN: usize = 64;
@@ -66,7 +67,11 @@ impl ImageAttachment {
             return None;
         }
         let caption = caption
-            .map(|c| c.trim().to_string())
+            .map(|c| {
+                truncate_chars(c.trim(), MAX_CAPTION_CHARS)
+                    .trim_end()
+                    .to_string()
+            })
             .filter(|c| !c.is_empty());
         let offset_seconds = offset_seconds.filter(|o| o.is_finite() && *o >= 0.0);
         Some(Self {
@@ -131,6 +136,7 @@ mod tests {
     fn invalid_attachments_are_refused() {
         assert!(ImageAttachment::new("a", "image/png", vec![], None, None).is_none());
         assert!(ImageAttachment::new("a", "text/html", vec![1], None, None).is_none());
+        assert!(ImageAttachment::new("a", "image/gif", vec![1], None, None).is_none());
         assert!(ImageAttachment::new("()", "image/png", vec![1], None, None).is_none());
     }
 
@@ -150,5 +156,9 @@ mod tests {
         assert_eq!(wire.data_base64, "Zm9v");
         assert_eq!(wire.caption.as_deref(), Some("Slide 3"));
         assert_eq!(wire.offset_seconds, None);
+
+        let long = ImageAttachment::new("b", "image/webp", vec![1], Some("c".repeat(900)), None);
+        let caption = long.unwrap().caption.unwrap();
+        assert_eq!(caption.chars().count(), MAX_CAPTION_CHARS);
     }
 }

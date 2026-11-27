@@ -21,8 +21,8 @@ import {
   serverDisplayName,
 } from "./agentSystemUtils";
 
-/** How often the pairing is polled while waiting for approval. */
-const POLL_INTERVAL_MS = 3000;
+/** Poll interval used until the server suggests one (`pollIntervalMs`). */
+const DEFAULT_POLL_INTERVAL_MS = 3000;
 /** Back-off after a transient (network, rate limit) poll failure. */
 const RETRY_INTERVAL_MS = 8000;
 const TRANSIENT_ERRORS: AgentSystemError[] = [
@@ -47,6 +47,7 @@ const PairingPanel: React.FC<{ serverName: string }> = ({ serverName }) => {
   const [error, setError] = useState<AgentSystemError | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const timer = useRef<number | null>(null);
+  const pollInterval = useRef(DEFAULT_POLL_INTERVAL_MS);
   const active = useRef(true);
 
   const stopPolling = useCallback(() => {
@@ -69,7 +70,7 @@ const PairingPanel: React.FC<{ serverName: string }> = ({ serverName }) => {
     timer.current = null;
     if (!active.current) return;
     setNow(Date.now());
-    let next = POLL_INTERVAL_MS;
+    let next = pollInterval.current;
     try {
       const result = await commands.agentSystemPollPairing();
       if (!active.current) return;
@@ -97,11 +98,11 @@ const PairingPanel: React.FC<{ serverName: string }> = ({ serverName }) => {
           return;
         }
         setError(code);
-        next = RETRY_INTERVAL_MS;
+        next = Math.max(RETRY_INTERVAL_MS, pollInterval.current);
       }
     } catch (e) {
       console.error("Pairing poll failed:", e);
-      next = RETRY_INTERVAL_MS;
+      next = Math.max(RETRY_INTERVAL_MS, pollInterval.current);
     }
     if (active.current) {
       timer.current = window.setTimeout(poll, next);
@@ -120,10 +121,12 @@ const PairingPanel: React.FC<{ serverName: string }> = ({ serverName }) => {
         setPhase({ kind: "idle" });
         return;
       }
+      // The backend clamps the server's suggestion to 1-30 s.
+      pollInterval.current = result.data.poll_interval_ms;
       setPhase({ kind: "waiting", pairing: result.data });
       setNow(Date.now());
       openExternalUrl(result.data.verification_url);
-      timer.current = window.setTimeout(poll, POLL_INTERVAL_MS);
+      timer.current = window.setTimeout(poll, pollInterval.current);
     } catch (e) {
       console.error("Failed to start pairing:", e);
       setError("internal");

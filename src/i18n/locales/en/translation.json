@@ -798,6 +798,7 @@
       "open": "Open",
       "addedToKnowledge": "Added to Project Knowledge",
       "storedAsTranscript": "Stored as a transcript",
+      "ingestFailed": "Saved, but not added to Project Knowledge",
       "failed": "Send failed: {{error}}",
       "retry": "Retry",
       "close": "Close",
@@ -809,7 +810,7 @@
       "unpair_first": "Disconnect before changing the server.",
       "not_paired": "This device is not connected to Agent System.",
       "device_revoked": "This device was disconnected in Agent System. Connect again to continue.",
-      "unauthorized": "Agent System rejected the request. Check that this computer's clock is correct.",
+      "unauthorized": "Agent System refused this request.",
       "no_pairing_in_progress": "No connection is in progress. Start again.",
       "blocked_by_policy": "Your administrator has turned off sending data from this device.",
       "credential_store_unavailable": "The system credential store is unavailable.",
@@ -822,7 +823,10 @@
       "invalid_response": "Agent System sent an unexpected response.",
       "item_not_found": "This recording no longer exists.",
       "empty_transcript": "There is no transcript to send yet.",
-      "internal": "Something went wrong."
+      "internal": "Something went wrong.",
+      "invalid_transcript": "Agent System could not accept this transcript.",
+      "project_not_found": "That project no longer exists. Choose another project.",
+      "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again."
     }
   }
 }

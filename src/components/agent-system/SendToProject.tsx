@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  AlertTriangle,
   Check,
   ExternalLink,
   Loader2,
@@ -10,7 +11,11 @@ import {
   X,
 } from "lucide-react";
 import type { AgentSystemTranscriptKind } from "@/bindings";
-import { sentKey, useAgentSystemStore } from "@/stores/agentSystemStore";
+import {
+  STATUS_INGEST_FAILED,
+  sentKey,
+  useAgentSystemStore,
+} from "@/stores/agentSystemStore";
 import { Button } from "../ui/Button";
 import { Dropdown } from "../ui/Dropdown";
 import {
@@ -87,6 +92,7 @@ export const SendToProject: React.FC<SendToProjectProps> = ({
 
   const isSending = sending?.state === "sending";
   const failed = sending?.state === "failed" ? sending : null;
+  const ingestFailed = sent?.status === STATUS_INGEST_FAILED;
 
   const doSend = async (id: string) => {
     const ok = await send(kind, localId, id);
@@ -122,14 +128,24 @@ export const SendToProject: React.FC<SendToProjectProps> = ({
 
         {!isSending && !failed && sent && (
           <span className="flex flex-wrap items-center gap-1 text-text/70">
-            <Check width={12} height={12} className="text-logo-primary" />
+            {ingestFailed ? (
+              <AlertTriangle
+                width={12}
+                height={12}
+                className="text-amber-400"
+              />
+            ) : (
+              <Check width={12} height={12} className="text-logo-primary" />
+            )}
             <span>
               {t("agentSystem.send.sentTo", { project: projectName })}
             </span>
-            <span className="text-mid-gray">
-              {sent.project_knowledge
-                ? t("agentSystem.send.addedToKnowledge")
-                : t("agentSystem.send.storedAsTranscript")}
+            <span className={ingestFailed ? "text-amber-400" : "text-mid-gray"}>
+              {ingestFailed
+                ? t("agentSystem.send.ingestFailed")
+                : sent.project_knowledge
+                  ? t("agentSystem.send.addedToKnowledge")
+                  : t("agentSystem.send.storedAsTranscript")}
             </span>
             {isOpenableUrl(sent.url) && (
               <Button

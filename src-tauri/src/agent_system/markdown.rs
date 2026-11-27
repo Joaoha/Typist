@@ -8,7 +8,7 @@
 
 use super::contract::TranscriptRequest;
 use super::images::ImageAttachment;
-use super::types::AgentSystemTranscriptKind;
+use super::types::{AgentSystemError, AgentSystemTranscriptKind};
 use chrono::{DateTime, SecondsFormat, Utc};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +83,40 @@ fn single_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+// Server-side limits, mirrored so a send fails (or is trimmed) before upload.
+pub const MAX_TITLE_CHARS: usize = 500;
+pub const MAX_SUMMARY_CHARS: usize = 20_000;
+pub const MAX_CAPTION_CHARS: usize = 500;
+pub const MAX_MARKDOWN_CHARS: usize = 800_000;
+
+/// The first `max` characters of `text` (never splits a character).
+pub fn truncate_chars(text: &str, max: usize) -> String {
+    match text.char_indices().nth(max) {
+        Some((idx, _)) => text[..idx].to_string(),
+        None => text.to_string(),
+    }
+}
+
+/// The title on one line, within the server's 1-500 character range. A blank
+/// title falls back to the item kind so the server never sees an empty one.
+fn clean_title(title: &str, kind: AgentSystemTranscriptKind) -> String {
+    let title = truncate_chars(&single_line(title), MAX_TITLE_CHARS);
+    if !title.is_empty() {
+        return title;
+    }
+    match kind {
+        AgentSystemTranscriptKind::Meeting => "Meeting".to_string(),
+        AgentSystemTranscriptKind::Dictation => "Dictation".to_string(),
+    }
+}
+
+fn clean_summary(summary: Option<&str>) -> Option<String> {
+    summary
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| truncate_chars(s, MAX_SUMMARY_CHARS).trim_end().to_string())
+}
+
 /// Caption text safe inside `![...]`.
 fn image_alt(caption: Option<&str>) -> String {
     let alt: String = single_line(caption.unwrap_or(""))
@@ -123,7 +157,7 @@ fn nest_headings(markdown: &str) -> String {
 /// The markdown body for a draft and its images.
 pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> String {
     let mut out = String::new();
-    let title = single_line(&draft.title);
+    let title = clean_title(&draft.title, draft.kind);
     out.push_str(&format!("# {}\n\n", title));
     let date = to_utc(draft.recorded_at).format("%Y-%m-%d %H:%M UTC");
     out.push_str(&format!(
@@ -132,12 +166,10 @@ pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> St
         format_duration(draft.duration_seconds)
     ));
 
-    if let Some(summary) = draft.summary.as_deref().map(str::trim) {
-        if !summary.is_empty() {
-            out.push_str("\n## Summary\n\n");
-            out.push_str(&nest_headings(summary));
-            out.push('\n');
-        }
+    if let Some(summary) = clean_summary(draft.summary.as_deref()) {
+        out.push_str("\n## Summary\n\n");
+        out.push_str(&nest_headings(&summary));
+        out.push('\n');
     }
 
     // Images with an offset go into the timeline in order; the rest follow
@@ -199,36 +231,35 @@ pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> St
     out
 }
 
-/// The `POST /transcripts` body for a draft.
+/// The `POST /transcripts` body for a draft. Title and summary are trimmed
+/// to the server limits; a markdown body over the limit fails fast.
 pub fn build_transcript_request(
     draft: &TranscriptDraft,
     project_id: &str,
     install_id: &str,
     images: &[ImageAttachment],
-) -> TranscriptRequest {
-    let summary = draft
-        .summary
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string);
+) -> Result<TranscriptRequest, AgentSystemError> {
+    let markdown = build_markdown(draft, images);
+    if markdown.chars().count() > MAX_MARKDOWN_CHARS {
+        return Err(AgentSystemError::PayloadTooLarge);
+    }
     let wire_images: Vec<_> = images.iter().map(ImageAttachment::to_wire).collect();
-    TranscriptRequest {
+    Ok(TranscriptRequest {
         project_id: project_id.to_string(),
         kind: draft.kind,
-        title: single_line(&draft.title),
-        markdown: build_markdown(draft, images),
+        title: clean_title(&draft.title, draft.kind),
+        markdown,
         recorded_at: recorded_at_iso(draft.recorded_at),
         duration_seconds: draft.duration_seconds,
         external_key: external_key(install_id, draft.kind, draft.local_id),
-        summary,
+        summary: clean_summary(draft.summary.as_deref()),
         participants: None,
         images: if wire_images.is_empty() {
             None
         } else {
             Some(wire_images)
         },
-    }
+    })
 }
 
 #[cfg(test)]
@@ -349,7 +380,7 @@ cleaned text um\n";
     fn request_carries_key_summary_and_images() {
         let draft = meeting();
         let images = vec![image("a", None, Some(1.0))];
-        let req = build_transcript_request(&draft, "proj", "inst", &images);
+        let req = build_transcript_request(&draft, "proj", "inst", &images).unwrap();
         assert_eq!(req.project_id, "proj");
         assert_eq!(req.kind, AgentSystemTranscriptKind::Meeting);
         assert_eq!(req.title, "Weekly sync");
@@ -360,8 +391,36 @@ cleaned text um\n";
         assert_eq!(req.images.as_ref().map(Vec::len), Some(1));
         assert!(req.markdown.contains("typist-image:a"));
 
-        let no_images = build_transcript_request(&draft, "proj", "inst", &[]);
+        let no_images = build_transcript_request(&draft, "proj", "inst", &[]).unwrap();
         assert!(no_images.images.is_none());
+    }
+
+    #[test]
+    fn server_limits_are_enforced() {
+        assert_eq!(truncate_chars("héllo", 2), "hé");
+        assert_eq!(truncate_chars("abc", 10), "abc");
+
+        let mut draft = meeting();
+        draft.title = "t".repeat(MAX_TITLE_CHARS + 50);
+        draft.summary = Some("s".repeat(MAX_SUMMARY_CHARS + 50));
+        let req = build_transcript_request(&draft, "p", "i", &[]).unwrap();
+        assert_eq!(req.title.chars().count(), MAX_TITLE_CHARS);
+        assert_eq!(req.summary.unwrap().chars().count(), MAX_SUMMARY_CHARS);
+        assert!(!req.markdown.contains(&"t".repeat(MAX_TITLE_CHARS + 1)));
+
+        draft.title = " \n ".into();
+        let req = build_transcript_request(&draft, "p", "i", &[]).unwrap();
+        assert_eq!(req.title, "Meeting");
+        assert!(req.markdown.starts_with("# Meeting\n"));
+
+        draft.segments = vec![DraftSegment {
+            start_ms: 0,
+            text: "x".repeat(MAX_MARKDOWN_CHARS + 1),
+        }];
+        assert_eq!(
+            build_transcript_request(&draft, "p", "i", &[]).err(),
+            Some(AgentSystemError::PayloadTooLarge)
+        );
     }
 
     #[test]

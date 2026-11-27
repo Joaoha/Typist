@@ -50,6 +50,11 @@ pub struct PairedDevice {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SentRecord {
+    /// Canonical origin of the server the item was sent to. Records from
+    /// another server are kept but not shown (their links and ids belong to
+    /// that server). Empty for records written before this field existed.
+    #[serde(default)]
+    pub origin: String,
     pub project_id: String,
     pub transcript_id: String,
     pub url: String,
@@ -101,9 +106,23 @@ impl PersistedState {
         }
     }
 
-    pub fn sent_items(&self) -> Vec<AgentSystemSentItem> {
+    /// Forget the paired device and everything tied to its account: sent
+    /// records for its server (and legacy records with no origin) and the
+    /// last-used project. Their ids and links would be stale after pairing
+    /// again, possibly as a different user.
+    pub fn forget_device(&mut self) {
+        if let Some(device) = self.device.take() {
+            self.sent
+                .retain(|_, rec| !rec.origin.is_empty() && rec.origin != device.origin);
+            self.last_project_id = None;
+        }
+    }
+
+    /// Sent records for the server at `origin`.
+    pub fn sent_items(&self, origin: &str) -> Vec<AgentSystemSentItem> {
         self.sent
             .iter()
+            .filter(|(_, rec)| rec.origin == origin)
             .filter_map(|(key, rec)| {
                 let (kind, local_id) = parse_sent_key(key)?;
                 Some(AgentSystemSentItem {
@@ -327,6 +346,7 @@ mod tests {
     fn sent_items_round_trip_through_keys() {
         let mut state = PersistedState::default();
         let rec = SentRecord {
+            origin: "https://a.example".into(),
             project_id: "p1".into(),
             transcript_id: "t1".into(),
             url: "https://a.example/t/t1".into(),
@@ -337,9 +357,35 @@ mod tests {
         state
             .sent
             .insert(sent_key(AgentSystemTranscriptKind::Meeting, 4), rec.clone());
-        state.sent.insert("bogus".into(), rec);
-        let items = state.sent_items();
+        state.sent.insert("bogus".into(), rec.clone());
+        let other = SentRecord {
+            origin: "https://b.example".into(),
+            ..rec
+        };
+        state
+            .sent
+            .insert(sent_key(AgentSystemTranscriptKind::Dictation, 9), other);
+        assert!(state.sent_items("https://c.example").is_empty());
+        assert_eq!(state.sent_items("https://b.example").len(), 1);
+        let items = state.sent_items("https://a.example");
         assert_eq!(items.len(), 1);
+        assert_eq!(state.sent.len(), 3);
+
+        // Forgetting a device on a.example drops its records only.
+        let mut forgotten = state.clone();
+        forgotten.last_project_id = Some("p1".into());
+        forgotten.device = Some(PairedDevice {
+            device_id: "d".into(),
+            origin: "https://a.example".into(),
+            user: None,
+            device_name: None,
+            paired_at: 0,
+        });
+        forgotten.forget_device();
+        assert!(forgotten.device.is_none());
+        assert!(forgotten.last_project_id.is_none());
+        assert!(forgotten.sent_items("https://a.example").is_empty());
+        assert_eq!(forgotten.sent_items("https://b.example").len(), 1);
         assert_eq!(items[0].kind, AgentSystemTranscriptKind::Meeting);
         assert_eq!(items[0].local_id, 4);
         assert_eq!(items[0].transcript_id, "t1");

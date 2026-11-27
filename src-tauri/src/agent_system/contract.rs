@@ -57,6 +57,21 @@ pub struct PairStartResponse {
     #[serde(default)]
     pub expires_at: Value,
     pub verification_url: String,
+    #[serde(default)]
+    pub poll_interval_ms: Option<u64>,
+}
+
+/// Default and bounds for the pairing poll interval.
+pub const DEFAULT_POLL_INTERVAL_MS: u64 = 3000;
+const MIN_POLL_INTERVAL_MS: u64 = 1000;
+const MAX_POLL_INTERVAL_MS: u64 = 30_000;
+
+/// The server's suggested poll interval, kept within sane bounds.
+pub fn poll_interval_ms(suggested: Option<u64>) -> u32 {
+    let ms = suggested
+        .unwrap_or(DEFAULT_POLL_INTERVAL_MS)
+        .clamp(MIN_POLL_INTERVAL_MS, MAX_POLL_INTERVAL_MS);
+    u32::try_from(ms).unwrap_or(3000)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -167,6 +182,19 @@ pub struct TranscriptResponse {
     pub status: String,
     #[serde(default)]
     pub project_knowledge: bool,
+    #[serde(default)]
+    pub url: String,
+}
+
+/// `502 {error:"ingest_failed", transcriptId, url}`: the transcript record
+/// was kept but could not be embedded into Project Knowledge.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IngestFailedResponse {
+    #[serde(default)]
+    pub error: String,
+    #[serde(deserialize_with = "string_or_number")]
+    pub transcript_id: String,
     #[serde(default)]
     pub url: String,
 }
@@ -348,6 +376,23 @@ mod tests {
         let cal: CalendarResponse =
             serde_json::from_value(json!({"connected": false, "events": []})).unwrap();
         assert!(!cal.connected);
+    }
+
+    #[test]
+    fn poll_interval_is_parsed_and_clamped() {
+        let start: PairStartResponse = serde_json::from_value(json!({
+            "pairingId": "p",
+            "userCode": "C",
+            "pollSecret": "s",
+            "verificationUrl": "https://a.example",
+            "pollIntervalMs": 5000
+        }))
+        .unwrap();
+        assert_eq!(start.poll_interval_ms, Some(5000));
+        assert_eq!(poll_interval_ms(start.poll_interval_ms), 5000);
+        assert_eq!(poll_interval_ms(None), 3000);
+        assert_eq!(poll_interval_ms(Some(10)), 1000);
+        assert_eq!(poll_interval_ms(Some(600_000)), 30_000);
     }
 
     #[test]
