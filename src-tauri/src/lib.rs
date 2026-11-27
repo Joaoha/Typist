@@ -22,6 +22,9 @@ mod transcription_coordinator;
 mod tray;
 mod tray_i18n;
 mod utils;
+// Wispr-parity dictation tools (snippets, dictionary, backtrack, style).
+mod frontmost_app;
+mod text_pipeline;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -676,6 +679,14 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::is_system_audio_capture_supported,
             commands::history::search_history_entries,
             commands::history::get_insights,
+            commands::dictation_tools::update_snippets,
+            commands::dictation_tools::update_starred_words,
+            commands::dictation_tools::change_dictionary_auto_add_setting,
+            commands::dictation_tools::change_backtrack_enabled_setting,
+            commands::dictation_tools::change_cleanup_level_setting,
+            commands::dictation_tools::update_style_tones,
+            commands::dictation_tools::update_app_category_rules,
+            commands::dictation_tools::edit_history_entry_text,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 

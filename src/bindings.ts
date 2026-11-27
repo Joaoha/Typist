@@ -955,6 +955,70 @@ async getInsights(utcOffsetMinutes: number) : Promise<Result<InsightsSummary, st
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async updateSnippets(snippets: Snippet[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_snippets", { snippets }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateStarredWords(words: string[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_starred_words", { words }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeDictionaryAutoAddSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_dictionary_auto_add_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeBacktrackEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_backtrack_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeCleanupLevelSetting(level: CleanupLevel) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_cleanup_level_setting", { level }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateStyleTones(tones: StyleTones) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_style_tones", { tones }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateAppCategoryRules(rules: AppCategoryRule[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_app_category_rules", { rules }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async editHistoryEntryText(id: number, text: string) : Promise<Result<HistoryEditResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("edit_history_entry_text", { id, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -990,6 +1054,8 @@ migration_pending: boolean;
  * The credential store could not be reached.
  */
 storage_unavailable: boolean }
+export type AppCategory = "personal" | "work_chat" | "email" | "other"
+export type AppCategoryRule = { pattern: string; category: AppCategory }
 export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; 
 /**
  * Exact transcription corrections captured via the "record a correction"
@@ -1000,12 +1066,13 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[] }
 export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { whisper: string[]; ort: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+export type CleanupLevel = "none" | "light" | "medium" | "high"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
 export type DayActivity = { 
@@ -1015,6 +1082,7 @@ export type DayActivity = {
 date: string; dictations: number; words: number }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type GpuDeviceOption = { id: number; name: string; total_vram_mb: number }
+export type HistoryEditResult = { entry: HistoryEntry; suggested_words: string[]; added_words: string[] }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**
  * Length of the recording in milliseconds, if known.
@@ -1093,7 +1161,10 @@ export type PostProcessProvider = { id: string; label: string; base_url: string;
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type SecretMap = Partial<{ [key in string]: string }>
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
+export type Snippet = { id: string; cue: string; expansion: string; embedded?: boolean }
 export type SoundTheme = "marimba" | "pop" | "custom"
+export type StyleTone = "neutral" | "formal" | "casual" | "very_casual"
+export type StyleTones = { personal: StyleTone; work_chat: StyleTone; email: StyleTone; other: StyleTone }
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type WhisperAcceleratorSetting = "auto" | "cpu" | "gpu"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }

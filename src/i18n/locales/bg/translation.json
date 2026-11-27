@@ -19,9 +19,11 @@
     "meetings": "Срещи",
     "debug": "Отстраняване",
     "about": "За приложението",
+    "snippets": "Snippets",
     "home": "Home",
     "insights": "Insights",
     "dictionary": "Dictionary",
+    "style": "Style",
     "settings": "Settings",
     "navigation": "Main navigation"
   },
@@ -740,6 +742,106 @@
   "overlay": {
     "transcribing": "Транскрибиране...",
     "processing": "Обработка..."
+  },
+  "dictation": {
+    "snippets": {
+      "title": "Snippets",
+      "description": "Say a cue and Typist pastes the saved text instead. A cue said on its own always expands; cues of two or more words also expand inside a longer dictation.",
+      "cueLabel": "Spoken cue",
+      "cuePlaceholder": "e.g. my calendar link",
+      "expansionLabel": "Expands to",
+      "expansionPlaceholder": "The text to paste",
+      "formattingHint": "Formatting: **bold**, [link text](https://example.com), and lines starting with - or 1. for lists. Pasted as rich text where the app supports it.",
+      "add": "Add snippet",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete",
+      "empty": "No snippets yet.",
+      "duplicate": "A snippet with the cue \"{{cue}}\" already exists",
+      "embeddedHint": "Only cues of two or more words can expand inside a longer dictation.",
+      "embeddedLabel": "Also expand inside a longer dictation",
+      "embeddedDescription": "Off by default, so the cue only expands when it is all you say."
+    },
+    "dictionary": {
+      "title": "Dictionary",
+      "description": "Names, jargon and acronyms Typist should spell exactly. Starred terms get priority with the speech model and post-processing.",
+      "addPlaceholder": "Add a word or name",
+      "add": "Add",
+      "duplicate": "\"{{word}}\" is already in your dictionary",
+      "remove": "Remove {{word}}",
+      "star": "Star {{word}}",
+      "unstar": "Unstar {{word}}",
+      "uses": "{{count}} uses",
+      "sortLabel": "Sort by",
+      "sort": {
+        "starred": "Starred first",
+        "uses": "Most used",
+        "alphabetical": "A to Z"
+      },
+      "empty": "Your dictionary is empty.",
+      "autoAdd": {
+        "label": "Auto-add corrected words",
+        "description": "When you edit a transcript in History, add new names and terms to the dictionary automatically instead of asking."
+      }
+    },
+    "style": {
+      "groups": {
+        "cleanup": "Cleanup",
+        "tones": "Tone by app",
+        "apps": "App categories"
+      },
+      "backtrack": {
+        "label": "Backtrack",
+        "description": "Remove wording you correct out loud: \"scratch that\" drops the previous sentence or clause, and \"actually …\" or \"I mean …\" replaces the phrase just before it."
+      },
+      "cleanupLevel": {
+        "title": "Cleanup level",
+        "description": "Light removes fillers and tidies punctuation on your device. Medium and High also rewrite with your post-processing provider, and behave like Light when none is set up.",
+        "options": {
+          "none": "None",
+          "light": "Light",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "needsPostProcessing": "Post-processing is off, so this level currently runs as Light. Turn on post-processing in Advanced settings, then choose a provider under Post Process."
+      },
+      "tones": {
+        "description": "The tone post-processing uses, chosen by the app you are dictating into.",
+        "categories": {
+          "personal": "Personal messages",
+          "workChat": "Work chat",
+          "email": "Email",
+          "other": "Other apps"
+        },
+        "options": {
+          "neutral": "Neutral",
+          "formal": "Formal",
+          "casual": "Casual",
+          "veryCasual": "Very casual"
+        }
+      },
+      "apps": {
+        "description": "Apps are matched by name, bundle ID or window title, top to bottom. The first match decides the category.",
+        "patternPlaceholder": "App name or window title word",
+        "add": "Add rule",
+        "remove": "Remove rule {{pattern}}",
+        "reset": "Restore defaults",
+        "empty": "No rules: every app uses the Other tone.",
+        "moveUp": "Move rule up",
+        "moveDown": "Move rule down"
+      }
+    },
+    "historyEdit": {
+      "edit": "Edit transcript",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saveError": "The transcript could not be saved",
+      "suggestions": "Add these to your dictionary?",
+      "addWord": "Add {{word}}",
+      "dismiss": "Dismiss",
+      "added": "Added to dictionary: {{words}}"
+    }
   },
   "home": {
     "greeting": {

@@ -1,8 +1,9 @@
-use crate::actions::process_transcription_output;
+use crate::actions::{process_transcription_output_with, AppContext, OutputOptions};
 use crate::managers::{
     history::{HistoryManager, PaginatedHistory},
     transcription::TranscriptionManager,
 };
+use crate::text_pipeline::style::AppCategory;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 
@@ -106,8 +107,24 @@ pub async fn retry_history_entry_transcription(
     // Re-running post-processing goes through the same external-request gate
     // as live dictation (`process_transcription_output`), so a retry cannot
     // reach a provider while post-processing is off or blocked by policy.
-    let processed =
-        process_transcription_output(&app, &transcription, entry.post_process_requested).await;
+    // A retry reuses the original dictation's app category (Typist itself is
+    // in front now) and does not count dictionary uses a second time.
+    let app_category = history_manager
+        .get_app_category(id)
+        .ok()
+        .flatten()
+        .unwrap_or(AppCategory::Other);
+    let options = OutputOptions {
+        count_dictionary_uses: false,
+        app: AppContext::Known(app_category),
+    };
+    let processed = process_transcription_output_with(
+        &app,
+        &transcription,
+        entry.post_process_requested,
+        options,
+    )
+    .await;
     history_manager
         .update_transcription_with_stats(
             id,

@@ -1,10 +1,13 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { CustomWords } from "../settings/CustomWords";
+import { DictionarySettings } from "../settings/dictionary/DictionarySettings";
 import { TranscriptionCorrections } from "../settings/TranscriptionCorrections";
 import { SettingsGroup } from "../ui/SettingsGroup";
 
-/** Custom words and exact corrections, promoted to a top-level page. */
+/**
+ * The Dictionary page: custom words (with stars, use counts and auto-add)
+ * and exact corrections.
+ */
 export const DictionaryView: React.FC = () => {
   const { t } = useTranslation();
   return (
@@ -17,8 +20,8 @@ export const DictionaryView: React.FC = () => {
           {t("dictionaryPage.description")}
         </p>
       </header>
+      <DictionarySettings />
       <SettingsGroup>
-        <CustomWords descriptionMode="inline" grouped />
         <TranscriptionCorrections descriptionMode="inline" grouped />
       </SettingsGroup>
     </div>

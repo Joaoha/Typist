@@ -1,6 +1,7 @@
 use crate::insights::{StatsEntry, TextStats};
 use crate::security::recording_paths::{is_app_generated_recording_name, recording_path};
 use crate::settings::RecordingRetentionPeriod;
+use crate::text_pipeline::style::AppCategory;
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Local, Utc};
 use log::{debug, error, info, warn};
@@ -51,6 +52,20 @@ static MIGRATIONS: &[M] = &[
     M::up("ALTER TABLE transcription_history ADD COLUMN app_name TEXT;"),
     // Insights: per-dictation counts that outlive history retention.
     M::up(DICTATION_STATS_MIGRATION),
+    // Dictation tools: the app category each dictation was made in, so a
+    // retry reuses its style instead of Typist's own window. Only the
+    // category is kept, never the app name or window title.
+    M::up(
+        "CREATE TABLE IF NOT EXISTS dictation_app_context (
+            history_id INTEGER PRIMARY KEY,
+            app_category TEXT NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS dictation_app_context_cleanup
+        AFTER DELETE ON transcription_history
+        BEGIN
+            DELETE FROM dictation_app_context WHERE history_id = OLD.id;
+        END;",
+    ),
 ];
 
 /// Per-dictation statistics (counts only, never text), keyed by the history
@@ -1187,6 +1202,73 @@ impl HistoryManager {
         } else {
             format!("Recording {}", timestamp)
         }
+    }
+}
+
+// Editing a transcript from history (dictionary auto-learn).
+impl HistoryManager {
+    /// Replace the text a history entry shows (its edited/cleaned text) with
+    /// the user's correction. The original transcription is kept as heard.
+    pub fn update_edited_text(&self, id: i64, text: String) -> Result<HistoryEntry> {
+        let mut conn = self.get_connection()?;
+        let tx = conn.transaction()?;
+        let updated = tx.execute(
+            "UPDATE transcription_history SET post_processed_text = ?1 WHERE id = ?2",
+            params![text, id],
+        )?;
+        if updated == 0 {
+            return Err(anyhow!("History entry {} not found", id));
+        }
+
+        let entry = tx.query_row(
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
+             FROM transcription_history WHERE id = ?1",
+            params![id],
+            Self::map_history_entry,
+        )?;
+        // Keep Insights word counts in step with the corrected text.
+        let stats = TextStats::from_texts(
+            &entry.transcription_text,
+            entry.post_processed_text.as_deref(),
+        );
+        Self::update_stats(&tx, id, stats, None)?;
+        tx.commit()?;
+
+        debug!("Updated edited text for history entry {}", id);
+
+        if let Err(e) = (HistoryUpdatePayload::Updated {
+            entry: entry.clone(),
+        })
+        .emit(&self.app_handle)
+        {
+            error!("Failed to emit history-updated event: {}", e);
+        }
+
+        Ok(entry)
+    }
+
+    /// Remember the app category a dictation was made in (for retries).
+    pub fn set_app_category(&self, id: i64, category: AppCategory) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute(
+            "INSERT OR REPLACE INTO dictation_app_context (history_id, app_category)
+             VALUES (?1, ?2)",
+            params![id, category.as_str()],
+        )?;
+        Ok(())
+    }
+
+    /// The app category recorded for a dictation, if any.
+    pub fn get_app_category(&self, id: i64) -> Result<Option<AppCategory>> {
+        let conn = self.get_connection()?;
+        let value: Option<String> = conn
+            .query_row(
+                "SELECT app_category FROM dictation_app_context WHERE history_id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref().and_then(AppCategory::from_name))
     }
 }
 

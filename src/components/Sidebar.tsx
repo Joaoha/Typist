@@ -12,6 +12,8 @@ import {
   Sparkles,
   Cpu,
   Users,
+  TextQuote,
+  Palette,
 } from "lucide-react";
 import TypistTextLogo from "./icons/TypistTextLogo";
 import TypistMark from "./icons/TypistMark";
@@ -25,6 +27,8 @@ import {
   AboutSettings,
   PostProcessingSettings,
   ModelsSettings,
+  SnippetsSettings,
+  StyleSettings,
 } from "./settings";
 import { HomeView } from "./home/HomeView";
 import { InsightsView } from "./insights/InsightsView";
@@ -148,6 +152,20 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.dictionary",
     icon: BookA,
     component: DictionaryView,
+    enabled: () => true,
+    placement: "main",
+  },
+  snippets: {
+    labelKey: "sidebar.snippets",
+    icon: TextQuote,
+    component: SnippetsSettings,
+    enabled: () => true,
+    placement: "main",
+  },
+  style: {
+    labelKey: "sidebar.style",
+    icon: Palette,
+    component: StyleSettings,
     enabled: () => true,
     placement: "main",
   },

@@ -99,6 +99,7 @@ windows = { version = "0.61.3", features = [
   "Win32_System_Variant",
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
+  # Frontmost app process image (per-app style, insights).
   "Win32_System_Threading",
 ] }
 winreg = "0.55"
