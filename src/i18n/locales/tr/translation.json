@@ -102,7 +102,8 @@
     },
     "errors": {
       "loadModels": "Mevcut modeller yüklenemedi",
-      "downloadModel": "Model indirilemedi: {{error}}"
+      "downloadModel": "Model indirilemedi: {{error}}",
+      "selectModel": "Failed to select model. Please try again."
     },
     "permissions": {
       "title": "İzinler Gerekli",
@@ -118,10 +119,14 @@
       "grant": "İzin Ver",
       "granted": "Verildi",
       "waiting": "Bekleniyor...",
+      "waitingHint": "Already granted it? macOS sometimes needs a restart to detect the change.",
+      "restart": "Restart Typist",
+      "recheck": "Recheck now",
       "allGranted": "Her şey hazır!",
       "errors": {
         "checkFailed": "İzinler kontrol edilemedi. Lütfen tekrar deneyin.",
-        "requestFailed": "İzin isteği başarısız oldu. Lütfen tekrar deneyin."
+        "requestFailed": "İzin isteği başarısız oldu. Lütfen tekrar deneyin.",
+        "restartFailed": "Couldn't restart automatically. Please quit and reopen Typist."
       }
     }
   },
@@ -282,7 +287,8 @@
       },
       "autostart": {
         "label": "Başlangıçta Çalıştır",
-        "description": "Bilgisayara giriş yaptığınızda Typist otomatik olarak başlatılır."
+        "description": "Bilgisayara giriş yaptığınızda Typist otomatik olarak başlatılır.",
+        "managed": "Your administrator requires Typist to start in the system tray when you log in."
       },
       "showTrayIcon": {
         "label": "Tepsi simgesini göster",
@@ -362,6 +368,20 @@
         "add": "Ekle",
         "remove": "{{word}} Kaldır",
         "duplicate": "\"{{word}}\" zaten mevcut"
+      },
+      "corrections": {
+        "title": "Recorded Corrections",
+        "description": "Teach Typist a fix by example: record yourself saying a word, see exactly what was transcribed, then type what you meant. That exact phrase will be corrected automatically from then on.",
+        "record": "Record a word",
+        "stop": "Stop",
+        "listening": "Listening — say the word, then Stop",
+        "transcribing": "Transcribing…",
+        "heardLabel": "Heard:",
+        "intendedPlaceholder": "What you meant",
+        "save": "Save correction",
+        "cancel": "Cancel",
+        "nothingHeard": "Didn't catch anything — try recording again.",
+        "remove": "Remove correction for {{word}}"
       }
     },
     "postProcessing": {
@@ -446,7 +466,21 @@
       "retranscribe": "Yeniden yazıya dök",
       "retranscribeError": "Yeniden yazıya dökme başarısız oldu. Lütfen tekrar deneyin.",
       "transcribing": "Yazıya döküyor...",
-      "transcriptionFailed": "Transkripsiyon başarısız oldu. Yeniden deneme simgesini kullanarak tekrar yazıya dökebilirsiniz."
+      "transcriptionFailed": "Transkripsiyon başarısız oldu. Yeniden deneme simgesini kullanarak tekrar yazıya dökebilirsiniz.",
+      "originalLabel": "Original",
+      "cleanedLabel": "Cleaned",
+      "dictionary": {
+        "title": "Fix words / add corrections",
+        "hint": "Tap words from the original to fill \"Heard\", type what you meant, then save an exact correction — or add the correct word to your Custom Words list.",
+        "heardPlaceholder": "Heard (as transcribed)",
+        "correctPlaceholder": "What you meant",
+        "saveCorrection": "Save correction",
+        "addWord": "Add to Custom Words",
+        "added": "Added \"{{word}}\" to Custom Words",
+        "duplicate": "\"{{word}}\" is already in Custom Words",
+        "correctionAdded": "Saved correction: \"{{from}}\" → \"{{to}}\"",
+        "correctionDuplicate": "A correction for \"{{from}}\" already exists"
+      }
     },
     "meetings": {
       "title": "Toplantılar",
@@ -691,6 +725,10 @@
     "modelLoadFailedUnknown": "bilinmeyen model",
     "pasteFailedTitle": "Metin yapıştırılamadı",
     "pasteFailed": "Metin etkin uygulamaya yapıştırılamadı.",
+    "appCrashed": "Something went wrong",
+    "anErrorOccurred": "An unexpected error occurred.",
+    "reloadApp": "Reload App",
+    "selectModel": "Failed to select model. Please try again.",
     "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {

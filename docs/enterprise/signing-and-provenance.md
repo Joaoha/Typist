@@ -11,14 +11,14 @@ itself rather than through a public certificate authority. Managed devices
 trust the certificate through Intune; unmanaged Windows PCs still show an
 "unknown publisher" warning, which is intended.
 
-| Item | Value |
-| --- | --- |
-| Certificate | `typist-codesign` in Key Vault `kv-typist-sign-aue` (rg-typist-signing-prod, Sponsorship subscription) |
-| Subject | `CN=Xenon Systems Internal Code Signing, O=XENON SYSTEMS PTY LTD, L=Springvale, S=Victoria, C=AU` |
-| Thumbprint (SHA-1) | `3104971B1E9B548B630905BBDF78499B68290BC0` |
-| Key | RSA 3072, HSM-protected, **non-exportable**: signing happens inside Key Vault |
-| Usage | Code Signing EKU only, `CA:FALSE` (cannot issue other certificates) |
-| Validity | 11 Nov 2026 to 11 Nov 2029; Key Vault emails the contacts 90 days before expiry |
+| Item               | Value                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| Certificate        | `typist-codesign` in Key Vault `kv-typist-sign-aue` (rg-typist-signing-prod, Sponsorship subscription) |
+| Subject            | `CN=Xenon Systems Internal Code Signing, O=XENON SYSTEMS PTY LTD, L=Springvale, S=Victoria, C=AU`      |
+| Thumbprint (SHA-1) | `3104971B1E9B548B630905BBDF78499B68290BC0`                                                             |
+| Key                | RSA 3072, HSM-protected, **non-exportable**: signing happens inside Key Vault                          |
+| Usage              | Code Signing EKU only, `CA:FALSE` (cannot issue other certificates)                                    |
+| Validity           | 11 Nov 2026 to 11 Nov 2029; Key Vault emails the contacts 90 days before expiry                        |
 
 Who can sign:
 
