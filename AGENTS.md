@@ -176,6 +176,10 @@ The older names (`text`, `background`, `mid-gray`, `logo-primary`, `background-u
 
 **Rows, not cards.** Lists are hairline rows: `SettingsGroup` + `SettingContainer` for settings, `ty-rows` for a custom list whose rows carry `px-4`, `ty-row-hover -mx-3 px-3` for clickable rows. No nested cards, no pills or badges for decoration, no coloured notice boxes (`Alert` is a neutral box with a coloured icon), hairline borders only. The accent is for the single primary action on a page (`<Button variant="primary">`) and for meaningful state; everything else is `secondary` or `ghost`.
 
+**Title bar.** The main window draws its own title bar, `src/components/shell/TitleBar.tsx`, mounted in `src/main.tsx` above the app. On Windows the window has no native decorations and the bar is the drag region and carries minimise, maximise/restore and close; on macOS the native bar is an overlay and the bar is the strip behind the traffic lights; on Linux the native decorations stay and the bar renders nothing. Anything that fills the main window uses `h-full`, not `h-screen`, so it fits under the bar.
+
+**Icons.** Every app, edition and tray icon is generated from `src-tauri/icons/source/typist-mark.svg` by `bun run icons` (`scripts/generate-icons.mjs`). Change the drawing or the script and regenerate; do not edit the PNG, ICO or ICNS files by hand.
+
 **Theme.** The `accent_theme` setting (`garnet` default, `lagoon`, `periwinkle`, `mulberry`) is applied by `src/lib/theme.ts` in every window, and before first paint by `public/theme-init.js`.
 
 ## Code Style

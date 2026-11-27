@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "per {{name}}"
   },
+  "titleBar": {
+    "controls": "Controlli della finestra",
+    "minimise": "Riduci a icona",
+    "maximise": "Ingrandisci",
+    "restore": "Ripristina",
+    "close": "Chiudi"
+  },
   "onboarding": {
     "subtitle": "Per cominciare, scegli un modello di riconoscimento vocale",
     "recommended": "Raccomandato",

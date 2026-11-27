@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "dla {{name}}"
   },
+  "titleBar": {
+    "controls": "Sterowanie oknem",
+    "minimise": "Minimalizuj",
+    "maximise": "Maksymalizuj",
+    "restore": "Przywróć",
+    "close": "Zamknij"
+  },
   "onboarding": {
     "subtitle": "Aby rozpocząć, wybierz model transkrypcji",
     "recommended": "Polecane",

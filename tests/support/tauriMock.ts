@@ -178,6 +178,11 @@ export const installTauriMock = async (
       get_transforms: [],
       "plugin:app|version": "0.0.0",
       "plugin:os|locale": "en-AU",
+      // The title bar's window controls.
+      "plugin:window|is_maximized": false,
+      "plugin:window|minimize": null,
+      "plugin:window|toggle_maximize": null,
+      "plugin:window|close": null,
       // Confirmation dialogs are answered "yes" (`ask` goes through the
       // message command and compares the button label).
       "plugin:dialog|ask": true,

@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "لـ {{name}}"
   },
+  "titleBar": {
+    "controls": "عناصر التحكم في النافذة",
+    "minimise": "تصغير",
+    "maximise": "تكبير",
+    "restore": "استعادة",
+    "close": "إغلاق"
+  },
   "onboarding": {
     "subtitle": "للبدء، اختر نموذج التفريغ الصوتي",
     "recommended": "موصى به",

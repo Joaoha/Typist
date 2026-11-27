@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "för {{name}}"
   },
+  "titleBar": {
+    "controls": "Fönsterkontroller",
+    "minimise": "Minimera",
+    "maximise": "Maximera",
+    "restore": "Återställ",
+    "close": "Stäng"
+  },
   "onboarding": {
     "subtitle": "För att komma igång, välj en transkriptionsmodell",
     "recommended": "Rekommenderat",

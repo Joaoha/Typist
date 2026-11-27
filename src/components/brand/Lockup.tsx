@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Mark } from "./Mark";
 
 /** The product name is a brand, not a translatable string. */
-const PRODUCT_NAME = "Typist";
+export const PRODUCT_NAME = "Typist";
 
 interface LockupProps {
   /**

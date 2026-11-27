@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "cho {{name}}"
   },
+  "titleBar": {
+    "controls": "Điều khiển cửa sổ",
+    "minimise": "Thu nhỏ",
+    "maximise": "Phóng to",
+    "restore": "Khôi phục",
+    "close": "Đóng"
+  },
   "onboarding": {
     "subtitle": "Để bắt đầu, hãy chọn một mô hình chuyển đổi giọng nói",
     "recommended": "Đề xuất",

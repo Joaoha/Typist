@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "для {{name}}"
   },
+  "titleBar": {
+    "controls": "Управление окном",
+    "minimise": "Свернуть",
+    "maximise": "Развернуть",
+    "restore": "Восстановить",
+    "close": "Закрыть"
+  },
   "onboarding": {
     "subtitle": "Для начала выберите модель транскрипции",
     "recommended": "Рекомендуется",

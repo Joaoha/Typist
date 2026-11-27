@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "pour {{name}}"
   },
+  "titleBar": {
+    "controls": "Contrôles de la fenêtre",
+    "minimise": "Réduire",
+    "maximise": "Agrandir",
+    "restore": "Restaurer",
+    "close": "Fermer"
+  },
   "onboarding": {
     "subtitle": "Pour commencer, choisissez un modèle de transcription",
     "recommended": "Recommandé",

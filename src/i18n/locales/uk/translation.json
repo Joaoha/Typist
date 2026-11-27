@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "для {{name}}"
   },
+  "titleBar": {
+    "controls": "Керування вікном",
+    "minimise": "Згорнути",
+    "maximise": "Розгорнути",
+    "restore": "Відновити",
+    "close": "Закрити"
+  },
   "onboarding": {
     "subtitle": "Для початку оберіть модель транскрипції",
     "recommended": "Рекомендовано",

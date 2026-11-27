@@ -52,7 +52,7 @@ const ErrorFallback: React.FC<{
   const { t } = useTranslation();
 
   return (
-    <div className="h-screen flex items-center justify-center bg-background px-4">
+    <div className="h-full flex items-center justify-center bg-background px-4">
       <div className="max-w-md w-full text-center">
         <h2 className="ty-display text-[21px] mb-2">
           {t("errors.appCrashed", { defaultValue: "Something went wrong" })}

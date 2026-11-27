@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "{{name}} 向け"
   },
+  "titleBar": {
+    "controls": "ウィンドウ操作",
+    "minimise": "最小化",
+    "maximise": "最大化",
+    "restore": "元に戻す",
+    "close": "閉じる"
+  },
   "onboarding": {
     "subtitle": "開始するには、文字起こしモデルを選択してください",
     "recommended": "おすすめ",
