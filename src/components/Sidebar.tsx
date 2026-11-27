@@ -8,6 +8,9 @@ import {
   Sparkles,
   Cpu,
   Users,
+  TextQuote,
+  BookOpen,
+  Palette,
 } from "lucide-react";
 import TypistTextLogo from "./icons/TypistTextLogo";
 import TypistMark from "./icons/TypistMark";
@@ -21,6 +24,9 @@ import {
   AboutSettings,
   PostProcessingSettings,
   ModelsSettings,
+  SnippetsSettings,
+  DictionarySettings,
+  StyleSettings,
 } from "./settings";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
@@ -87,6 +93,24 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.about",
     icon: Info,
     component: AboutSettings,
+    enabled: () => true,
+  },
+  snippets: {
+    labelKey: "sidebar.snippets",
+    icon: TextQuote,
+    component: SnippetsSettings,
+    enabled: () => true,
+  },
+  dictionary: {
+    labelKey: "sidebar.dictionary",
+    icon: BookOpen,
+    component: DictionarySettings,
+    enabled: () => true,
+  },
+  style: {
+    labelKey: "sidebar.style",
+    icon: Palette,
+    component: StyleSettings,
     enabled: () => true,
   },
 } as const satisfies Record<string, SectionConfig>;

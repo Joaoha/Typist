@@ -7,6 +7,10 @@ import type {
   WhisperAcceleratorSetting,
   OrtAcceleratorSetting,
   PhraseCorrection,
+  Snippet,
+  CleanupLevel,
+  StyleTones,
+  AppCategoryRule,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { toast } from "sonner";
@@ -160,6 +164,17 @@ const settingUpdaters: {
     commands.changeWhisperGpuDevice(value as number),
   extra_recording_buffer_ms: (value) =>
     commands.changeExtraRecordingBufferSetting(value as number),
+  snippets: (value) => commands.updateSnippets(value as Snippet[]),
+  starred_words: (value) => commands.updateStarredWords(value as string[]),
+  dictionary_auto_add: (value) =>
+    commands.changeDictionaryAutoAddSetting(value as boolean),
+  backtrack_enabled: (value) =>
+    commands.changeBacktrackEnabledSetting(value as boolean),
+  cleanup_level: (value) =>
+    commands.changeCleanupLevelSetting(value as CleanupLevel),
+  style_tones: (value) => commands.updateStyleTones(value as StyleTones),
+  app_category_rules: (value) =>
+    commands.updateAppCategoryRules(value as AppCategoryRule[]),
 };
 
 export const useSettingsStore = create<SettingsStore>()(
