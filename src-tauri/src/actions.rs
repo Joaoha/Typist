@@ -850,6 +850,7 @@ impl ShortcutAction for TranscribeAction {
                             let processed =
                                 process_transcription_output(&ah, &transcription, post_process)
                                     .await;
+                            let processed = crate::transforms::on_dictation(&ah, processed).await;
 
                             // Save to history if WAV was saved
                             if wav_saved {
@@ -961,6 +962,49 @@ impl ShortcutAction for TestAction {
     }
 }
 
+// Command Mode Action: records like a dictation, but the transcript is an
+// instruction applied to the selected text (or used to write new text).
+struct CommandModeAction;
+
+impl ShortcutAction for CommandModeAction {
+    fn start(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
+        let recorder = TranscribeAction { post_process: true };
+        recorder.start(app, binding_id, shortcut_str);
+    }
+
+    fn stop(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+        shortcut::unregister_cancel_shortcut(app);
+
+        let ah = app.clone();
+        let rm = Arc::clone(&app.state::<Arc<AudioRecordingManager>>());
+        let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
+
+        change_tray_icon(app, TrayIconState::Transcribing);
+        show_transcribing_overlay(app, true);
+        rm.remove_mute();
+        play_feedback_sound(app, SoundType::Stop);
+
+        let binding_id = binding_id.to_string();
+        tauri::async_runtime::spawn(async move {
+            let _guard = FinishGuard(ah.clone());
+            let samples = rm.stop_recording(&binding_id).unwrap_or_default();
+            // The instruction is not a dictation: it is not saved to history.
+            let spoken = if samples.is_empty() {
+                String::new()
+            } else {
+                match tm.transcribe(samples) {
+                    Ok(text) => text,
+                    Err(err) => {
+                        debug!("Command Mode transcription error: {}", err);
+                        String::new()
+                    }
+                }
+            };
+            crate::transforms::run_command_mode(&ah, spoken).await;
+        });
+    }
+}
+
 // Static Action Map
 pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::new(|| {
     let mut map = HashMap::new();
@@ -981,6 +1025,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "test".to_string(),
         Arc::new(TestAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "command_mode".to_string(),
+        Arc::new(CommandModeAction) as Arc<dyn ShortcutAction>,
     );
     map
 });

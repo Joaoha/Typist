@@ -446,6 +446,15 @@ pub struct AppSettings {
     /// Bumped by one-time default migrations (see `migrate_defaults`).
     #[serde(default)]
     pub defaults_version: u32,
+    // Transforms (S6): user-defined transforms; built-ins live in code.
+    #[serde(default)]
+    pub custom_transforms: Vec<crate::transforms::Transform>,
+    // Transform applied to every dictation before it is pasted.
+    #[serde(default)]
+    pub transform_after_dictation_id: Option<String>,
+    // Command Mode is off by default; its shortcut is only registered when on.
+    #[serde(default)]
+    pub command_mode_enabled: bool,
 }
 
 fn default_model() -> String {
@@ -855,6 +864,44 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
 
+    // Transforms, Command Mode and Scratchpad (S6).
+    #[cfg(target_os = "macos")]
+    let (transform_picker_shortcut, command_mode_shortcut, scratchpad_shortcut) =
+        ("ctrl+option+t", "ctrl+option+space", "ctrl+option+s");
+    #[cfg(not(target_os = "macos"))]
+    let (transform_picker_shortcut, command_mode_shortcut, scratchpad_shortcut) =
+        ("ctrl+alt+shift+t", "ctrl+alt+space", "ctrl+alt+shift+s");
+    bindings.insert(
+        "transform_picker".to_string(),
+        ShortcutBinding {
+            id: "transform_picker".to_string(),
+            name: "Transform Selection".to_string(),
+            description: "Choose a transform to rewrite the selected text.".to_string(),
+            default_binding: transform_picker_shortcut.to_string(),
+            current_binding: transform_picker_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "command_mode".to_string(),
+        ShortcutBinding {
+            id: "command_mode".to_string(),
+            name: "Command Mode".to_string(),
+            description: "Hold to speak an instruction for the selected text.".to_string(),
+            default_binding: command_mode_shortcut.to_string(),
+            current_binding: command_mode_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "scratchpad_toggle".to_string(),
+        ShortcutBinding {
+            id: "scratchpad_toggle".to_string(),
+            name: "Scratchpad".to_string(),
+            description: "Shows or hides the floating scratchpad.".to_string(),
+            default_binding: scratchpad_shortcut.to_string(),
+            current_binding: scratchpad_shortcut.to_string(),
+        },
+    );
+
     AppSettings {
         bindings,
         push_to_talk: true,
@@ -907,6 +954,9 @@ pub fn get_default_settings() -> AppSettings {
         whisper_gpu_device: default_whisper_gpu_device(),
         extra_recording_buffer_ms: 0,
         defaults_version: CURRENT_DEFAULTS_VERSION,
+        custom_transforms: Vec::new(),
+        transform_after_dictation_id: None,
+        command_mode_enabled: false,
     }
 }
 

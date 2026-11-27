@@ -600,6 +600,11 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
         text
     };
 
+    // Dictating into the focused Scratchpad inserts there directly (S6).
+    if crate::scratchpad::insert_if_focused(&app_handle, &text) {
+        return Ok(());
+    }
+
     info!(
         "Using paste method: {:?}, delay: {}ms",
         paste_method, paste_delay_ms
@@ -657,6 +662,63 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
         clipboard
             .write_text(&text)
             .map_err(|e| format!("Failed to copy to clipboard: {}", e))?;
+    }
+
+    Ok(())
+}
+
+/// Paste a transform or Command Mode result over the current selection (or
+/// at the cursor) with the configured paste method. Unlike [`paste`], no
+/// trailing space, auto-submit or copy-to-clipboard is applied: the text
+/// replaces a selection rather than ending a dictation.
+pub fn paste_replacement(text: String, app_handle: AppHandle) -> Result<(), String> {
+    if crate::scratchpad::insert_if_focused(&app_handle, &text) {
+        return Ok(());
+    }
+
+    let settings = get_settings(&app_handle);
+    let enigo_state = app_handle
+        .try_state::<EnigoState>()
+        .ok_or("Enigo state not initialized")?;
+    let mut enigo = enigo_state
+        .0
+        .lock()
+        .map_err(|e| format!("Failed to lock Enigo: {}", e))?;
+
+    match settings.paste_method {
+        PasteMethod::None => {
+            // Nothing is typed with this method, so leave the result on the
+            // clipboard for the user to paste.
+            app_handle
+                .clipboard()
+                .write_text(text.as_str())
+                .map_err(|e| format!("Failed to copy to clipboard: {}", e))?;
+        }
+        PasteMethod::Direct => {
+            paste_direct(
+                &mut enigo,
+                &text,
+                #[cfg(target_os = "linux")]
+                settings.typing_tool,
+            )?;
+        }
+        PasteMethod::CtrlV | PasteMethod::CtrlShiftV | PasteMethod::ShiftInsert => {
+            paste_via_clipboard(
+                &mut enigo,
+                &text,
+                &app_handle,
+                &settings.paste_method,
+                settings.paste_delay_ms,
+            )?;
+        }
+        PasteMethod::ExternalScript => {
+            let script_path = settings
+                .external_script_path
+                .as_ref()
+                .filter(|p| !p.is_empty())
+                .ok_or("External script path is not configured")?;
+            paste_via_external_script(&text, script_path)?;
+        }
     }
 
     Ok(())

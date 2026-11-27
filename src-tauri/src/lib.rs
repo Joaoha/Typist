@@ -12,11 +12,13 @@ mod llm_client;
 mod managers;
 mod overlay;
 pub mod portable;
+mod scratchpad;
 mod security;
 mod settings;
 mod shortcut;
 mod signal_handle;
 mod transcription_coordinator;
+mod transforms;
 mod tray;
 mod tray_i18n;
 mod utils;
@@ -672,6 +674,24 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::rename_meeting,
             commands::meeting::summarise_meeting,
             commands::meeting::is_system_audio_capture_supported,
+            transforms::commands::get_transforms,
+            transforms::commands::add_custom_transform,
+            transforms::commands::update_custom_transform,
+            transforms::commands::delete_custom_transform,
+            transforms::commands::set_transform_shortcut,
+            transforms::commands::set_transform_after_dictation,
+            transforms::commands::change_command_mode_enabled_setting,
+            transforms::pick_transform,
+            transforms::cancel_transform_picker,
+            scratchpad::toggle_scratchpad_window,
+            scratchpad::get_scratchpad,
+            scratchpad::create_scratchpad_note,
+            scratchpad::update_scratchpad_note,
+            scratchpad::rename_scratchpad_note,
+            scratchpad::delete_scratchpad_note,
+            scratchpad::set_active_scratchpad_note,
+            scratchpad::snapshot_scratchpad_note,
+            scratchpad::restore_scratchpad_version,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 
