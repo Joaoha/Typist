@@ -77,15 +77,28 @@ impl Drop for ClipboardRestoreGuard<'_> {
     }
 }
 
+/// Write `text` to the clipboard, together with `html` as rich text when
+/// given. If the platform rejects HTML, plain text is written instead.
+fn write_clipboard(app_handle: &AppHandle, text: &str, html: Option<&str>) -> Result<(), String> {
+    let clipboard = app_handle.clipboard();
+    let result = match html {
+        Some(html) => clipboard
+            .write_html(html.to_string(), Some(text.to_string()))
+            .or_else(|_| clipboard.write_text(text)),
+        None => clipboard.write_text(text),
+    };
+    result.map_err(|e| format!("Failed to write to clipboard: {}", e))
+}
+
 /// Pastes text using the clipboard: saves current content, writes text, sends paste keystroke, restores clipboard.
 fn paste_via_clipboard(
     enigo: &mut Enigo,
     text: &str,
+    html: Option<&str>,
     app_handle: &AppHandle,
     paste_method: &PasteMethod,
     paste_delay_ms: u64,
 ) -> Result<(), String> {
-    let clipboard = app_handle.clipboard();
     // Restores the original clipboard content on every return path.
     let _restore = ClipboardRestoreGuard::save(app_handle);
 
@@ -96,15 +109,11 @@ fn paste_via_clipboard(
         info!("Using wl-copy for clipboard write on Wayland");
         write_clipboard_via_wl_copy(text)
     } else {
-        clipboard
-            .write_text(text)
-            .map_err(|e| format!("Failed to write to clipboard: {}", e))
+        write_clipboard(app_handle, text, html)
     };
 
     #[cfg(not(target_os = "linux"))]
-    let write_result = clipboard
-        .write_text(text)
-        .map_err(|e| format!("Failed to write to clipboard: {}", e));
+    let write_result = write_clipboard(app_handle, text, html);
 
     write_result?;
 
@@ -701,7 +710,20 @@ fn should_send_auto_submit(auto_submit: bool, paste_method: PasteMethod) -> bool
     auto_submit && paste_method != PasteMethod::None
 }
 
+// Plain-text paste, kept as the simple entry point for other callers.
+#[allow(dead_code)]
 pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
+    paste_with_html(text, None, app_handle)
+}
+
+/// Like [`paste`], but clipboard-based paste methods also put `html` on the
+/// clipboard as rich text (snippets with formatting). Typing-based methods
+/// and Wayland's wl-copy path use the plain text.
+pub fn paste_with_html(
+    text: String,
+    html: Option<String>,
+    app_handle: AppHandle,
+) -> Result<(), String> {
     let settings = get_settings(&app_handle);
     let paste_method = settings.paste_method;
     let paste_delay_ms = settings.paste_delay_ms;
@@ -749,6 +771,7 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
             paste_via_clipboard(
                 &mut enigo,
                 &text,
+                html.as_deref(),
                 &app_handle,
                 &paste_method,
                 paste_delay_ms,
@@ -771,9 +794,7 @@ pub fn paste(text: String, app_handle: AppHandle) -> Result<(), String> {
 
     // After pasting, optionally copy to clipboard based on settings
     if settings.clipboard_handling == ClipboardHandling::CopyToClipboard {
-        let clipboard = app_handle.clipboard();
-        clipboard
-            .write_text(&text)
+        write_clipboard(&app_handle, &text, html.as_deref())
             .map_err(|e| format!("Failed to copy to clipboard: {}", e))?;
     }
 
@@ -819,6 +840,7 @@ pub fn paste_replacement(text: String, app_handle: AppHandle) -> Result<(), Stri
             paste_via_clipboard(
                 &mut enigo,
                 &text,
+                None,
                 &app_handle,
                 &settings.paste_method,
                 settings.paste_delay_ms,

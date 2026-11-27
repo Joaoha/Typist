@@ -13,7 +13,7 @@ mod selection;
 
 pub use registry::Transform;
 
-use crate::actions::{process_transcription_output, ProcessedTranscription};
+use crate::actions::{prepare_spoken_instruction, ProcessedTranscription};
 use crate::settings::get_settings;
 use crate::tray::{change_tray_icon, TrayIconState};
 use crate::utils::{hide_recording_overlay, show_overlay_error, show_processing_overlay};
@@ -375,7 +375,10 @@ pub(crate) async fn on_dictation(
     let Some(transform_id) = settings.transform_after_dictation_id.clone() else {
         return processed;
     };
-    if processed.final_text.trim().is_empty() {
+    // Snippet expansions are user-authored and never rewritten by an LLM
+    // (the same rule cleanup follows), and a formatted snippet's HTML would
+    // no longer match a rewritten plain text.
+    if processed.final_text.trim().is_empty() || processed.snippet_expanded {
         return processed;
     }
     let found = registry::find_transform(&settings.custom_transforms, &transform_id);
@@ -391,6 +394,7 @@ pub(crate) async fn on_dictation(
                 processed.post_processed_text = Some(output.clone());
                 processed.post_process_prompt = Some(transform.prompt.clone());
                 processed.final_text = output;
+                processed.rich_html = None;
             }
         }
         // Dictation continues with the unchanged text, and its paste hides
@@ -422,10 +426,9 @@ async fn command_mode_outcome(app: &AppHandle, transcript: String) -> Result<(),
     if transcript.trim().is_empty() {
         return Err(("no_instruction", None));
     }
-    // Same output stage as dictation without post-processing (custom words
-    // and corrections are already applied by the transcription manager).
-    let processed = process_transcription_output(app, &transcript, false).await;
-    let instruction = processed.final_text;
+    // Custom words and corrections are already applied by the transcription
+    // manager; dictation cleanup, tone and snippets are not (see the helper).
+    let instruction = prepare_spoken_instruction(app, &transcript).await;
     show_processing_overlay(app);
     let handle = app.clone();
     let task = tauri::async_runtime::spawn_blocking(move || capture_quietly(handle));

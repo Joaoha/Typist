@@ -628,10 +628,19 @@ impl TranscriptionManager {
                             let params = WhisperInferenceParams {
                                 language: whisper_language,
                                 translate: settings.translate_to_english,
+                                // Starred terms go last: Whisper keeps the end
+                                // of an over-long prompt and weights it most.
                                 initial_prompt: if settings.custom_words.is_empty() {
                                     None
                                 } else {
-                                    Some(settings.custom_words.join(", "))
+                                    Some(
+                                        crate::text_pipeline::dictionary::whisper_prompt_terms(
+                                            &settings.custom_words,
+                                            &settings.starred_words,
+                                            &settings.word_use_counts,
+                                        )
+                                        .join(", "),
+                                    )
                                 },
                                 ..Default::default()
                             };
@@ -804,11 +813,12 @@ impl TranscriptionManager {
         };
 
         let corrected_result = if !settings.custom_words.is_empty() && !is_whisper {
-            apply_custom_words(
-                &result_text,
+            // Starred terms first, so they win ties in the fuzzy match.
+            let terms = crate::text_pipeline::dictionary::priority_ordered_terms(
                 &settings.custom_words,
-                settings.word_correction_threshold,
-            )
+                &settings.starred_words,
+            );
+            apply_custom_words(&result_text, &terms, settings.word_correction_threshold)
         } else {
             result_text
         };

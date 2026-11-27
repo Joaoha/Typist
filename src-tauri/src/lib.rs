@@ -1,4 +1,5 @@
 mod actions;
+mod active_app;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
 mod audio_feedback;
@@ -8,6 +9,7 @@ mod clipboard;
 mod commands;
 mod helpers;
 mod input;
+mod insights;
 mod llm_client;
 mod managers;
 mod overlay;
@@ -22,6 +24,9 @@ mod transforms;
 mod tray;
 mod tray_i18n;
 mod utils;
+// Wispr-parity dictation tools (snippets, dictionary, backtrack, style).
+mod frontmost_app;
+mod text_pipeline;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -674,6 +679,16 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::rename_meeting,
             commands::meeting::summarise_meeting,
             commands::meeting::is_system_audio_capture_supported,
+            commands::history::search_history_entries,
+            commands::history::get_insights,
+            commands::dictation_tools::update_snippets,
+            commands::dictation_tools::update_starred_words,
+            commands::dictation_tools::change_dictionary_auto_add_setting,
+            commands::dictation_tools::change_backtrack_enabled_setting,
+            commands::dictation_tools::change_cleanup_level_setting,
+            commands::dictation_tools::update_style_tones,
+            commands::dictation_tools::update_app_category_rules,
+            commands::dictation_tools::edit_history_entry_text,
             transforms::commands::get_transforms,
             transforms::commands::add_custom_transform,
             transforms::commands::update_custom_transform,
