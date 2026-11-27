@@ -6,9 +6,11 @@ use crate::managers::call_detect::{
     clamp_auto_stop_grace_secs, MeetingAutoRecordApps, MeetingAutoRecordMode,
 };
 use crate::managers::history::HistoryManager;
-use crate::managers::meeting::types::{MeetingAsset, MeetingAssetData, MeetingScreenshotTarget};
+use crate::managers::meeting::types::{
+    MeetingAsset, MeetingAssetData, MeetingNote, MeetingScreenshotTarget,
+};
 use crate::managers::meeting::{
-    assets, screenshot, store, MeetingDetail, MeetingManager, MeetingStatus, MeetingSummary,
+    assets, notes, screenshot, store, MeetingDetail, MeetingManager, MeetingStatus, MeetingSummary,
 };
 use crate::security::external_gate::{
     authorize_external_request, check_processing_allowed, Purpose,
@@ -17,7 +19,7 @@ use crate::security::managed_policy;
 use crate::security::secret_store::KeyringBackend;
 use crate::settings::{get_settings, write_settings, APPLE_INTELLIGENCE_PROVIDER_ID};
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 /// Run blocking manager work off the async runtime's worker threads.
 async fn blocking<T, F>(f: F) -> Result<T, String>
@@ -97,6 +99,8 @@ pub async fn delete_meeting(
         let mut conn = hm.open_connection().map_err(|e| e.to_string())?;
         store::delete_meeting(&mut conn, id).map_err(|e| e.to_string())?;
         screenshot::remove_meeting_dir(&app, id);
+        // A deleted meeting can no longer be offered for sending.
+        crate::agent_system::prompt::clear_for_meeting(id);
         Ok(())
     })
     .await
@@ -367,9 +371,88 @@ pub async fn delete_meeting_asset(
     .await
 }
 
+// ---- Notes --------------------------------------------------------------
+
+/// Add a typed note to a meeting's timeline. While the meeting is being
+/// recorded the note's offset is the elapsed time measured by the backend
+/// (`offset_seconds` is ignored). Afterwards `offset_seconds` places it, or
+/// the note goes at the end when it is omitted.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_meeting_note(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    meeting_manager: State<'_, Arc<MeetingManager>>,
+    meeting_id: i64,
+    text: String,
+    offset_seconds: Option<f64>,
+) -> Result<MeetingNote, String> {
+    let live = meeting_manager.timeline_position();
+    let offset = notes::NoteOffset::resolve(live, meeting_id, offset_seconds);
+    let hm = history_manager.inner().clone();
+    let note = blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp();
+        notes::add_note(&conn, meeting_id, &text, offset, now).map_err(|e| e.to_string())
+    })
+    .await?;
+    if let Err(e) = app.emit(notes::NOTE_EVENT, &note) {
+        log::warn!("Failed to emit {}: {}", notes::NOTE_EVENT, e);
+    }
+    Ok(note)
+}
+
+/// Notes of a meeting, in time order.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_meeting_notes(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    meeting_id: i64,
+) -> Result<Vec<MeetingNote>, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        notes::list_notes(&conn, meeting_id).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Replace a note's text. Its place in the timeline does not change.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_meeting_note(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    note_id: i64,
+    text: String,
+) -> Result<MeetingNote, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        let now = chrono::Utc::now().timestamp();
+        notes::update_note_text(&conn, note_id, &text, now).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_meeting_note(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    note_id: i64,
+) -> Result<(), String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        notes::delete_note(&conn, note_id).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+}
+
 // ---- Search and export --------------------------------------------------
 
-/// Meetings whose title, transcript or screenshot captions contain `query`.
+/// Meetings whose title, transcript, screenshot captions or notes contain
+/// `query`.
 #[tauri::command]
 #[specta::specta]
 pub async fn search_meetings(
@@ -386,7 +469,8 @@ pub async fn search_meetings(
 
 /// Export a meeting as a folder inside `dest_dir` holding `meeting.md` and an
 /// `images/` folder with its screenshots, linked relatively from the
-/// markdown. Returns the new folder's path.
+/// markdown. The user's notes are placed in the transcript at their time.
+/// Returns the new folder's path.
 #[tauri::command]
 #[specta::specta]
 pub async fn export_meeting_markdown(
@@ -402,8 +486,10 @@ pub async fn export_meeting_markdown(
             .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Meeting {id} not found"))?;
         let rows = assets::list_assets(&conn, id).map_err(|e| e.to_string())?;
+        let notes = notes::list_notes(&conn, id).map_err(|e| e.to_string())?;
         drop(conn);
-        export_to_folder(&app, &meeting, rows, std::path::Path::new(&dest_dir))
+        let dest_dir = std::path::Path::new(&dest_dir);
+        export_to_folder(&app, &meeting, &notes, rows, dest_dir)
     })
     .await
 }
@@ -411,6 +497,7 @@ pub async fn export_meeting_markdown(
 fn export_to_folder(
     app: &AppHandle,
     meeting: &MeetingDetail,
+    notes: &[MeetingNote],
     rows: Vec<assets::AssetRow>,
     dest_dir: &std::path::Path,
 ) -> Result<String, String> {
@@ -470,7 +557,7 @@ fn export_to_folder(
         exported.push(asset);
     }
 
-    let markdown = assets::build_meeting_markdown(meeting, &date_label, &exported, |a| {
+    let markdown = assets::build_meeting_markdown(meeting, &date_label, notes, &exported, |a| {
         links.get(&a.id).cloned().unwrap_or_default()
     });
     std::fs::write(folder.join("meeting.md"), markdown)

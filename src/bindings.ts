@@ -985,7 +985,8 @@ async deleteMeetingAsset(assetId: number) : Promise<Result<null, string>> {
 }
 },
 /**
- * Meetings whose title, transcript or screenshot captions contain `query`.
+ * Meetings whose title, transcript, screenshot captions or notes contain
+ * `query`.
  */
 async searchMeetings(query: string) : Promise<Result<MeetingSummary[], string>> {
     try {
@@ -998,7 +999,8 @@ async searchMeetings(query: string) : Promise<Result<MeetingSummary[], string>> 
 /**
  * Export a meeting as a folder inside `dest_dir` holding `meeting.md` and an
  * `images/` folder with its screenshots, linked relatively from the
- * markdown. Returns the new folder's path.
+ * markdown. The user's notes are placed in the transcript at their time.
+ * Returns the new folder's path.
  */
 async exportMeetingMarkdown(id: number, destDir: string) : Promise<Result<string, string>> {
     try {
@@ -1335,9 +1337,9 @@ async agentSystemListProjects() : Promise<Result<AgentSystemProject[], AgentSyst
 async agentSystemGetSentItems() : Promise<AgentSystemSentItem[]> {
     return await TAURI_INVOKE("agent_system_get_sent_items");
 },
-async agentSystemSend(kind: AgentSystemTranscriptKind, localId: number, projectId: string) : Promise<Result<AgentSystemSentItem, AgentSystemError>> {
+async agentSystemSend(kind: AgentSystemTranscriptKind, localId: number, projectId: string, options: AgentSystemSendOptions | null) : Promise<Result<AgentSystemSentItem, AgentSystemError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("agent_system_send", { kind, localId, projectId }) };
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_send", { kind, localId, projectId, options }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1346,6 +1348,64 @@ async agentSystemSend(kind: AgentSystemTranscriptKind, localId: number, projectI
 async agentSystemCalendarUpcoming(hours: number) : Promise<Result<AgentSystemCalendar, AgentSystemError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("agent_system_calendar_upcoming", { hours }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Add a typed note to a meeting's timeline. While the meeting is being
+ * recorded the note's offset is the elapsed time measured by the backend
+ * (`offset_seconds` is ignored). Afterwards `offset_seconds` places it, or
+ * the note goes at the end when it is omitted.
+ */
+async addMeetingNote(meetingId: number, text: string, offsetSeconds: number | null) : Promise<Result<MeetingNote, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_meeting_note", { meetingId, text, offsetSeconds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Notes of a meeting, in time order.
+ */
+async listMeetingNotes(meetingId: number) : Promise<Result<MeetingNote[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_meeting_notes", { meetingId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Replace a note's text. Its place in the timeline does not change.
+ */
+async updateMeetingNote(noteId: number, text: string) : Promise<Result<MeetingNote, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_meeting_note", { noteId, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteMeetingNote(noteId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_meeting_note", { noteId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemGetSendPrompt() : Promise<AgentSystemSendPrompt | null> {
+    return await TAURI_INVOKE("agent_system_get_send_prompt");
+},
+async agentSystemDismissSendPrompt(meetingId: number) : Promise<void> {
+    await TAURI_INVOKE("agent_system_dismiss_send_prompt", { meetingId });
+},
+async changeAgentSystemAfterMeetingSetting(mode: AgentSystemAfterMeeting) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_agent_system_after_meeting_setting", { mode }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1368,6 +1428,7 @@ historyUpdatePayload: "history-update-payload"
 
 /** user-defined types **/
 
+export type AgentSystemAfterMeeting = "ask" | "never"
 export type AgentSystemCalendar = { connected: boolean; events: AgentSystemCalendarEvent[] }
 export type AgentSystemCalendarEvent = { id: string; title: string; start: string; end: string; join_url: string | null; provider: string }
 export type AgentSystemError = "not_configured" | "invalid_server_url" | "unpair_first" | "not_paired" | "device_revoked" | "unauthorized" | "no_pairing_in_progress" | "blocked_by_policy" | "credential_store_unavailable" | "network" | "timeout" | "rate_limited" | "payload_too_large" | "rejected" | "server_error" | "invalid_response" | "item_not_found" | "empty_transcript" | "internal" | "invalid_transcript" | "project_not_found" | "invalid_signature" | "image_store_failed"
@@ -1375,6 +1436,8 @@ export type AgentSystemPairing = { user_code: string; verification_url: string; 
 export type AgentSystemPairingPoll = { state: AgentSystemPairingState; status: AgentSystemStatus | null }
 export type AgentSystemPairingState = "pending" | "approved" | "expired" | "denied"
 export type AgentSystemProject = { id: string; name: string; project_knowledge_enabled: boolean }
+export type AgentSystemSendOptions = { include_notes?: boolean; include_screenshots?: boolean }
+export type AgentSystemSendPrompt = { meeting_id: number; title: string; duration_secs: number; note_count: number; screenshot_count: number }
 export type AgentSystemSentItem = { kind: AgentSystemTranscriptKind; local_id: number; project_id: string; transcript_id: string; url: string; status: string; project_knowledge: boolean; sent_at: number }
 export type AgentSystemStatus = { brand_name: string | null; default_server_url: string | null; server_url: string | null; server_url_overridden: boolean; paired: boolean; user: AgentSystemUser | null; device_name: string | null; paired_at: number | null; last_project_id: string | null; blocked_by_policy: boolean }
 export type AgentSystemTranscriptKind = "meeting" | "dictation"
@@ -1408,7 +1471,7 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget; agent_system_after_meeting?: AgentSystemAfterMeeting }
 export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
@@ -1523,6 +1586,23 @@ export type MeetingAutoRecordApps = { teams: boolean; zoom: boolean; meet: boole
  */
 export type MeetingAutoRecordMode = "off" | "ask" | "always"
 export type MeetingDetail = { id: number; title: string; started_at: number; duration_secs: number; system_audio: boolean; segments: MeetingSegment[]; summary: string | null }
+/**
+ * A note the user typed during or after a meeting. It sits in the meeting's
+ * timeline at its offset, between transcript segments and screenshots.
+ */
+export type MeetingNote = { id: number; meeting_id: number; text: string;
+/**
+ * Time from the start of the meeting to the note, in seconds.
+ */
+offset_seconds: number;
+/**
+ * Unix seconds.
+ */
+created_at: number;
+/**
+ * Unix seconds.
+ */
+updated_at: number }
 export type MeetingScreenshotTarget = "screen" | "active_window"
 export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string }
 export type MeetingState = "idle" | "recording" | "finalising"

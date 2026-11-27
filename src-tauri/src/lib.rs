@@ -734,6 +734,13 @@ pub fn run(cli_args: CliArgs) {
             agent_system::commands::agent_system_get_sent_items,
             agent_system::commands::agent_system_send,
             agent_system::commands::agent_system_calendar_upcoming,
+            commands::meeting::add_meeting_note,
+            commands::meeting::list_meeting_notes,
+            commands::meeting::update_meeting_note,
+            commands::meeting::delete_meeting_note,
+            agent_system::commands::agent_system_get_send_prompt,
+            agent_system::commands::agent_system_dismiss_send_prompt,
+            agent_system::commands::change_agent_system_after_meeting_setting,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 
