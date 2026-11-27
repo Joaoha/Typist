@@ -230,11 +230,82 @@ fn is_blank_transcription(transcription: &str) -> bool {
     transcription.trim().is_empty()
 }
 
+/// The user's selected post-processing prompt, if one is selected and exists.
+fn selected_post_process_prompt(settings: &AppSettings) -> Option<String> {
+    let selected_prompt_id = match &settings.post_process_selected_prompt_id {
+        Some(id) => id.clone(),
+        None => {
+            debug!("Post-processing skipped because no prompt is selected");
+            return None;
+        }
+    };
+
+    match settings
+        .post_process_prompts
+        .iter()
+        .find(|prompt| prompt.id == selected_prompt_id)
+    {
+        Some(prompt) => Some(prompt.prompt.clone()),
+        None => {
+            debug!(
+                "Post-processing skipped because prompt '{}' was not found",
+                selected_prompt_id
+            );
+            None
+        }
+    }
+}
+
+/// Instructions placed ahead of the prompt: the custom vocabulary, the
+/// starred priority terms, and any caller-supplied extra (the style tone).
+fn build_prompt_preamble(
+    settings: &AppSettings,
+    extra_instruction: Option<&str>,
+) -> Option<String> {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(vocab) = build_vocabulary_instruction(&settings.custom_words) {
+        parts.push(vocab);
+    }
+    if let Some(priority) = crate::text_pipeline::dictionary::priority_instruction(
+        &settings.custom_words,
+        &settings.starred_words,
+    ) {
+        parts.push(priority);
+    }
+    if let Some(extra) = extra_instruction.map(str::trim).filter(|e| !e.is_empty()) {
+        parts.push(extra.to_string());
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("\n\n"))
+    }
+}
+
 pub(crate) async fn post_process_transcription(
     settings: &AppSettings,
     policy: &ManagedPolicy,
     secrets: &dyn SecretBackend,
     transcription: &str,
+) -> Option<String> {
+    if is_blank_transcription(transcription) {
+        debug!("Post-processing skipped because the transcription is empty");
+        return None;
+    }
+    let prompt = selected_post_process_prompt(settings)?;
+    post_process_with_prompt(settings, policy, secrets, transcription, &prompt, None).await
+}
+
+/// Run `transcription` through the configured post-processing provider with
+/// `prompt` (a template that may contain `${output}`). `extra_instruction` is
+/// placed ahead of the prompt with the vocabulary (used for the style tone).
+pub(crate) async fn post_process_with_prompt(
+    settings: &AppSettings,
+    policy: &ManagedPolicy,
+    secrets: &dyn SecretBackend,
+    transcription: &str,
+    prompt: &str,
+    extra_instruction: Option<&str>,
 ) -> Option<String> {
     if is_blank_transcription(transcription) {
         debug!("Post-processing skipped because the transcription is empty");
@@ -271,29 +342,6 @@ pub(crate) async fn post_process_transcription(
         return None;
     }
 
-    let selected_prompt_id = match &settings.post_process_selected_prompt_id {
-        Some(id) => id.clone(),
-        None => {
-            debug!("Post-processing skipped because no prompt is selected");
-            return None;
-        }
-    };
-
-    let prompt = match settings
-        .post_process_prompts
-        .iter()
-        .find(|prompt| prompt.id == selected_prompt_id)
-    {
-        Some(prompt) => prompt.prompt.clone(),
-        None => {
-            debug!(
-                "Post-processing skipped because prompt '{}' was not found",
-                selected_prompt_id
-            );
-            return None;
-        }
-    };
-
     if prompt.trim().is_empty() {
         debug!("Post-processing skipped because the selected prompt is empty");
         return None;
@@ -301,7 +349,7 @@ pub(crate) async fn post_process_transcription(
 
     // Make the LLM aware of the user's custom vocabulary so it preserves the
     // exact spelling of names/jargon/acronyms instead of "correcting" them.
-    let vocabulary_instruction = build_vocabulary_instruction(&settings.custom_words);
+    let vocabulary_instruction = build_prompt_preamble(settings, extra_instruction);
     if vocabulary_instruction.is_some() {
         debug!(
             "Injecting {} custom-vocabulary term(s) into the post-processing prompt",
@@ -342,7 +390,7 @@ pub(crate) async fn post_process_transcription(
         // text unsafe is stripped by build_system_prompt).
         let system_prompt = format!(
             "{}\n\n{}",
-            with_vocabulary(build_system_prompt(&prompt), &vocabulary_instruction),
+            with_vocabulary(build_system_prompt(prompt), &vocabulary_instruction),
             TRANSCRIPT_GUARD
         );
         let user_content = transcription.to_string();
@@ -605,48 +653,142 @@ pub(crate) struct ProcessedTranscription {
     pub final_text: String,
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
+    /// HTML version of `final_text` when a formatted snippet was expanded,
+    /// for pasting rich text alongside the plain text.
+    pub rich_html: Option<String>,
 }
 
+/// The style-tone instruction for the frontmost app, when an LLM step is
+/// about to run. Only the category is logged: app names and window titles
+/// are user content.
+fn style_instruction(settings: &AppSettings) -> Option<&'static str> {
+    use crate::text_pipeline::style::{app_identifier, categorize_app, tone_instruction};
+    let identifier = crate::frontmost_app::frontmost_app()
+        .map(|app| app_identifier(&app.process, app.title.as_deref()))
+        .unwrap_or_default();
+    let category = categorize_app(&identifier, &settings.app_category_rules);
+    let tone = settings.style_tones.for_category(category);
+    debug!("Style: app category {:?}, tone {:?}", category, tone);
+    tone_instruction(tone)
+}
+
+/// Count each dictionary term that appears in a finished dictation.
+/// Re-reads settings so a long LLM call cannot overwrite newer changes.
+fn record_dictionary_uses(app: &AppHandle, text: &str) {
+    let mut settings = get_settings(app);
+    let used = crate::text_pipeline::dictionary::words_used(text, &settings.custom_words);
+    if used.is_empty() {
+        return;
+    }
+    for word in used {
+        let count = settings.word_use_counts.entry(word).or_insert(0);
+        *count = count.saturating_add(1);
+    }
+    crate::settings::write_settings(app, settings);
+}
+
+/// Turn a raw transcription into the text to paste. Order:
+/// 1. Chinese variant conversion
+/// 2. Backtrack (spoken self-corrections), when enabled
+/// 3. A snippet whose cue is the whole utterance replaces it, skipping 4-6
+/// 4. Light cleanup (fillers, punctuation) for every level but None
+/// 5. LLM post-processing: the selected prompt when post-processing was
+///    requested, else the Medium/High cleanup prompt; with the per-app tone.
+///    Falls back to the step-4 text when no provider is configured or it fails
+/// 6. Embedded snippet cues expand (matched on the LLM output, else on the
+///    step-4 text if the LLM reworded the cue)
+/// 7. Snippet markdown renders to plain text (+ HTML for rich paste), and
+///    dictionary use counts are updated
 pub(crate) async fn process_transcription_output(
     app: &AppHandle,
     transcription: &str,
     post_process: bool,
 ) -> ProcessedTranscription {
+    use crate::text_pipeline::{backtrack, cleanup, markdown, snippets};
+
     let settings = get_settings(app);
     let mut final_text = transcription.to_string();
-    let mut post_processed_text: Option<String> = None;
     let mut post_process_prompt: Option<String> = None;
 
     if let Some(converted_text) = maybe_convert_chinese_variant(&settings, transcription).await {
         final_text = converted_text;
     }
 
-    if post_process {
-        let policy = crate::security::managed_policy::current();
-        if let Some(processed_text) =
-            post_process_transcription(&settings, policy, &KeyringBackend, &final_text).await
-        {
-            post_processed_text = Some(processed_text.clone());
-            final_text = processed_text;
+    if settings.backtrack_enabled {
+        final_text = backtrack::apply_backtrack(&final_text);
+    }
 
-            if let Some(prompt_id) = &settings.post_process_selected_prompt_id {
-                if let Some(prompt) = settings
-                    .post_process_prompts
-                    .iter()
-                    .find(|prompt| &prompt.id == prompt_id)
+    let snippet_markdown = match snippets::match_whole_utterance(&final_text, &settings.snippets) {
+        Some(expansion) => {
+            debug!("Snippet matched the whole dictation");
+            Some(expansion.to_string())
+        }
+        None => {
+            if settings.cleanup_level != cleanup::CleanupLevel::None {
+                final_text = cleanup::light_cleanup(&final_text, &settings.selected_language);
+            }
+            let pre_llm_text = final_text.clone();
+
+            let prompt = if post_process {
+                selected_post_process_prompt(&settings)
+                    .or_else(|| cleanup::llm_prompt(settings.cleanup_level).map(str::to_string))
+            } else {
+                cleanup::llm_prompt(settings.cleanup_level).map(str::to_string)
+            };
+            // Cheap pre-check so the frontmost app is only looked up when a
+            // provider could actually run.
+            let llm_possible =
+                settings.post_process_enabled && settings.active_post_process_provider().is_some();
+            if let Some(prompt) = prompt.filter(|_| llm_possible) {
+                let tone = style_instruction(&settings);
+                let policy = crate::security::managed_policy::current();
+                if let Some(processed_text) = post_process_with_prompt(
+                    &settings,
+                    policy,
+                    &KeyringBackend,
+                    &final_text,
+                    &prompt,
+                    tone,
+                )
+                .await
                 {
-                    post_process_prompt = Some(prompt.prompt.clone());
+                    final_text = processed_text;
+                    post_process_prompt = Some(prompt);
                 }
             }
+
+            snippets::expand_embedded(&final_text, &settings.snippets).or_else(|| {
+                if final_text == pre_llm_text {
+                    return None;
+                }
+                let expanded = snippets::expand_embedded(&pre_llm_text, &settings.snippets)?;
+                debug!("Snippet cue was reworded by post-processing; expanding the pre-LLM text");
+                Some(expanded)
+            })
         }
-    } else if final_text != transcription {
-        post_processed_text = Some(final_text.clone());
+    };
+
+    let mut rich_html: Option<String> = None;
+    if let Some(md) = snippet_markdown {
+        if markdown::has_formatting(&md) {
+            rich_html = Some(markdown::to_html(&md));
+        }
+        final_text = markdown::to_plain(&md);
     }
+
+    record_dictionary_uses(app, &final_text);
+
+    let post_processed_text = if final_text != transcription {
+        Some(final_text.clone())
+    } else {
+        None
+    };
 
     ProcessedTranscription {
         final_text,
         post_processed_text,
         post_process_prompt,
+        rich_html,
     }
 }
 
@@ -871,8 +1013,13 @@ impl ShortcutAction for TranscribeAction {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
                                 let final_text = processed.final_text;
+                                let rich_html = processed.rich_html;
                                 ah.run_on_main_thread(move || {
-                                    match utils::paste(final_text, ah_clone.clone()) {
+                                    match utils::paste_with_html(
+                                        final_text,
+                                        rich_html,
+                                        ah_clone.clone(),
+                                    ) {
                                         Ok(()) => debug!(
                                             "Text pasted successfully in {:?}",
                                             paste_time.elapsed()
@@ -987,6 +1134,7 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
 
 #[cfg(test)]
 mod tests {
+    use super::{build_prompt_preamble, selected_post_process_prompt};
     use super::{
         build_system_prompt, build_vocabulary_instruction, is_blank_transcription,
         output_echoes_prompt, output_is_not_a_cleanup, with_vocabulary,
@@ -1110,5 +1258,31 @@ mod tests {
         assert_eq!(with_vocabulary(String::new(), &vocab), "VOCAB");
         // No vocabulary leaves the prompt untouched.
         assert_eq!(with_vocabulary("BASE".to_string(), &None), "BASE");
+    }
+
+    #[test]
+    fn preamble_orders_vocabulary_priority_then_tone() {
+        let mut settings = crate::settings::get_default_settings();
+        assert!(build_prompt_preamble(&settings, None).is_none());
+        assert!(build_prompt_preamble(&settings, Some("  ")).is_none());
+
+        settings.custom_words = vec!["Kubernetes".into(), "ChargeBee".into()];
+        settings.starred_words = vec!["chargebee".into()];
+        let preamble = build_prompt_preamble(&settings, Some("Tone: formal."))
+            .expect("vocabulary, priority and tone");
+        let vocab = preamble.find("Spelling reference").expect("vocabulary");
+        let priority = preamble.find("Priority terms").expect("priority");
+        let tone = preamble.find("Tone: formal.").expect("tone");
+        assert!(vocab < priority && priority < tone);
+    }
+
+    #[test]
+    fn selected_prompt_is_resolved_by_id() {
+        let mut settings = crate::settings::get_default_settings();
+        assert!(selected_post_process_prompt(&settings).is_none());
+        settings.post_process_selected_prompt_id = Some("default_improve_transcriptions".into());
+        assert!(selected_post_process_prompt(&settings).is_some());
+        settings.post_process_selected_prompt_id = Some("missing".into());
+        assert!(selected_post_process_prompt(&settings).is_none());
     }
 }

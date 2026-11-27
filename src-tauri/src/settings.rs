@@ -7,6 +7,10 @@ use std::fmt;
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
+use crate::text_pipeline::cleanup::CleanupLevel;
+use crate::text_pipeline::snippets::Snippet;
+use crate::text_pipeline::style::{default_app_category_rules, AppCategoryRule, StyleTones};
+
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
 pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
 
@@ -446,6 +450,31 @@ pub struct AppSettings {
     /// Bumped by one-time default migrations (see `migrate_defaults`).
     #[serde(default)]
     pub defaults_version: u32,
+    // Snippets, dictionary learning, backtrack, cleanup and style (Wispr
+    // parity). Plain comments, not doc comments, keep bindings.ts stable.
+    #[serde(default)]
+    pub snippets: Vec<Snippet>,
+    // Dictionary terms (from `custom_words`) the user starred as priority.
+    #[serde(default)]
+    pub starred_words: Vec<String>,
+    // How many dictations each dictionary term appeared in.
+    #[serde(default)]
+    pub word_use_counts: HashMap<String, u32>,
+    // Add proper nouns learned from history edits without asking.
+    #[serde(default)]
+    pub dictionary_auto_add: bool,
+    #[serde(default = "default_backtrack_enabled")]
+    pub backtrack_enabled: bool,
+    #[serde(default)]
+    pub cleanup_level: CleanupLevel,
+    #[serde(default)]
+    pub style_tones: StyleTones,
+    #[serde(default = "default_app_category_rules")]
+    pub app_category_rules: Vec<AppCategoryRule>,
+}
+
+fn default_backtrack_enabled() -> bool {
+    true
 }
 
 fn default_model() -> String {
@@ -907,6 +936,14 @@ pub fn get_default_settings() -> AppSettings {
         whisper_gpu_device: default_whisper_gpu_device(),
         extra_recording_buffer_ms: 0,
         defaults_version: CURRENT_DEFAULTS_VERSION,
+        snippets: Vec::new(),
+        starred_words: Vec::new(),
+        word_use_counts: HashMap::new(),
+        dictionary_auto_add: false,
+        backtrack_enabled: default_backtrack_enabled(),
+        cleanup_level: CleanupLevel::default(),
+        style_tones: StyleTones::default(),
+        app_category_rules: default_app_category_rules(),
     }
 }
 
@@ -1198,6 +1235,33 @@ mod tests {
         rescue_legacy_keys(&raw, &mut defaults);
         assert_eq!(defaults.post_process_api_keys["openai"], "sk-legacy-rescue");
         assert_eq!(defaults.post_process_api_keys["groq"], "");
+    }
+
+    #[test]
+    fn dictation_tool_settings_default_for_old_stores() {
+        // A store written before these fields existed still parses, with
+        // backtrack on and the editable app-category defaults filled in.
+        let mut value = serde_json::to_value(get_default_settings()).unwrap();
+        let object = value.as_object_mut().unwrap();
+        for key in [
+            "snippets",
+            "starred_words",
+            "word_use_counts",
+            "dictionary_auto_add",
+            "backtrack_enabled",
+            "cleanup_level",
+            "style_tones",
+            "app_category_rules",
+        ] {
+            object.remove(key);
+        }
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert!(settings.backtrack_enabled);
+        assert!(!settings.dictionary_auto_add);
+        assert!(settings.snippets.is_empty());
+        assert_eq!(settings.cleanup_level, CleanupLevel::Light);
+        assert_eq!(settings.style_tones, StyleTones::default());
+        assert_eq!(settings.app_category_rules, default_app_category_rules());
     }
 
     #[test]
