@@ -439,10 +439,7 @@ mod tests {
     #[test]
     fn phrase_correction_empty_inputs_are_noops() {
         assert_eq!(apply_phrase_corrections("hello", &[]), "hello");
-        assert_eq!(
-            apply_phrase_corrections("hello", &[pc("  ", "x")]),
-            "hello"
-        );
+        assert_eq!(apply_phrase_corrections("hello", &[pc("  ", "x")]), "hello");
     }
 
     #[test]
