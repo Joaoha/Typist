@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "כתיבה",
+    "connection": {
+      "notConnected": "לא מחובר",
+      "open": "פתיחת ההגדרות של {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "עבור {{name}}"
   },
   "onboarding": {
     "subtitle": "כדי להתחיל, בחר מודל תמלול",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "לחץ כדי לדבר",
         "description": "החזק כדי להקליט, שחרר כדי לעצור"
+      },
+      "appearance": {
+        "title": "מראה"
+      },
+      "accentTheme": {
+        "title": "ערכת צבעים",
+        "description": "צבע ההדגשה בחלונות של Typist.",
+        "options": {
+          "garnet": "גרנט",
+          "lagoon": "לגונה",
+          "periwinkle": "וינקה",
+          "mulberry": "תות עץ"
+        }
       }
     },
     "models": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "הקלטת פגישה",
+    "upNext": "הבא בתור"
+  },
+  "meetingsPage": {
+    "subtitle": "הוקלט במכשיר הזה. שום דבר לא יוצא ממנו עד שתשלחו אותו.",
+    "inProject": "ב-{{project}}",
+    "sent": "נשלח"
   },
   "insights": {
     "title": "Insights",

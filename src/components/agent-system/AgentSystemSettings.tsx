@@ -396,16 +396,13 @@ export const AgentSystemSettings: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <div className="px-4 flex flex-col gap-1">
-        <h2 className="text-base font-semibold">
-          {t("agentSystem.settings.title")}
-        </h2>
-        <p className="text-sm text-mid-gray">
+    <div className="flex flex-col gap-9">
+      <div className="flex flex-col gap-1">
+        <p className="max-w-[70ch] text-muted">
           {t("agentSystem.settings.description", { name: serverName })}
         </p>
         {status?.server_url && (
-          <p className="text-xs text-mid-gray break-all">
+          <p className="text-[13px] text-muted break-all">
             {t("agentSystem.settings.server", { url: status.server_url })}
           </p>
         )}

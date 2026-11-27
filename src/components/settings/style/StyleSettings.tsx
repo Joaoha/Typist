@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Page } from "../../shell/Page";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import type {
   AppCategory,
@@ -113,162 +114,164 @@ export const StyleSettings: React.FC = () => {
   if (!settings) return null;
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <SettingsGroup title={t("dictation.style.groups.cleanup")}>
-        <ToggleSwitch
-          checked={backtrack}
-          onChange={(enabled) => updateSetting("backtrack_enabled", enabled)}
-          isUpdating={isUpdating("backtrack_enabled")}
-          label={t("dictation.style.backtrack.label")}
-          description={t("dictation.style.backtrack.description")}
-          descriptionMode="tooltip"
-          grouped
-        />
-        <SettingContainer
-          title={t("dictation.style.cleanupLevel.title")}
-          description={t("dictation.style.cleanupLevel.description")}
-          descriptionMode="tooltip"
-          grouped
-        >
-          <Dropdown
-            options={cleanupOptions}
-            selectedValue={cleanupLevel}
-            onSelect={(value) =>
-              updateSetting("cleanup_level", value as CleanupLevel)
-            }
-            disabled={isUpdating("cleanup_level")}
+    <Page title={t("sidebar.style")}>
+      <div className="flex flex-col gap-9">
+        <SettingsGroup title={t("dictation.style.groups.cleanup")}>
+          <ToggleSwitch
+            checked={backtrack}
+            onChange={(enabled) => updateSetting("backtrack_enabled", enabled)}
+            isUpdating={isUpdating("backtrack_enabled")}
+            label={t("dictation.style.backtrack.label")}
+            description={t("dictation.style.backtrack.description")}
+            descriptionMode="tooltip"
+            grouped
           />
-        </SettingContainer>
-        {llmLevelWithoutProvider && (
-          <Alert variant="warning" contained>
-            {t("dictation.style.cleanupLevel.needsPostProcessing")}
-          </Alert>
-        )}
-      </SettingsGroup>
-
-      <SettingsGroup
-        title={t("dictation.style.groups.tones")}
-        description={t("dictation.style.tones.description")}
-      >
-        {CATEGORIES.map(({ key, category }) => (
           <SettingContainer
-            key={key}
-            title={t(CATEGORY_LABEL_KEYS[category])}
-            description={t("dictation.style.tones.description")}
+            title={t("dictation.style.cleanupLevel.title")}
+            description={t("dictation.style.cleanupLevel.description")}
             descriptionMode="tooltip"
             grouped
           >
             <Dropdown
-              options={toneOptions}
-              selectedValue={tones[key]}
-              onSelect={(value) => setTone(key, value as StyleTone)}
-              disabled={isUpdating("style_tones")}
+              options={cleanupOptions}
+              selectedValue={cleanupLevel}
+              onSelect={(value) =>
+                updateSetting("cleanup_level", value as CleanupLevel)
+              }
+              disabled={isUpdating("cleanup_level")}
             />
           </SettingContainer>
-        ))}
-      </SettingsGroup>
+          {llmLevelWithoutProvider && (
+            <Alert variant="warning" contained>
+              {t("dictation.style.cleanupLevel.needsPostProcessing")}
+            </Alert>
+          )}
+        </SettingsGroup>
 
-      <SettingsGroup
-        title={t("dictation.style.groups.apps")}
-        description={t("dictation.style.apps.description")}
-      >
-        <div className="p-4 flex flex-wrap items-center gap-2">
-          <Input
-            type="text"
-            className="flex-1 min-w-40"
-            value={pattern}
-            onChange={(e) => setPattern(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addRule();
-              }
-            }}
-            placeholder={t("dictation.style.apps.patternPlaceholder")}
-            variant="compact"
-            maxLength={100}
-            disabled={rulesBusy}
-          />
-          <Dropdown
-            options={categoryOptions}
-            selectedValue={patternCategory}
-            onSelect={(value) => setPatternCategory(value as AppCategory)}
-          />
-          <Button
-            onClick={addRule}
-            disabled={rulesBusy || !pattern.trim()}
-            variant="primary"
-            size="md"
-          >
-            {t("dictation.style.apps.add")}
-          </Button>
-        </div>
-        {rules.length === 0 ? (
-          <div className="px-4 py-3 text-sm text-text/60">
-            {t("dictation.style.apps.empty")}
-          </div>
-        ) : (
-          rules.map((rule, index) => (
-            <div
-              key={`${rule.pattern}-${index}`}
-              className="px-4 py-2 flex items-center justify-between gap-3"
+        <SettingsGroup
+          title={t("dictation.style.groups.tones")}
+          description={t("dictation.style.tones.description")}
+        >
+          {CATEGORIES.map(({ key, category }) => (
+            <SettingContainer
+              key={key}
+              title={t(CATEGORY_LABEL_KEYS[category])}
+              description={t("dictation.style.tones.description")}
+              descriptionMode="tooltip"
+              grouped
             >
-              <span className="text-sm font-medium truncate">
-                {rule.pattern}
-              </span>
-              <div className="flex items-center gap-1 shrink-0">
-                <Dropdown
-                  options={categoryOptions}
-                  selectedValue={rule.category}
-                  onSelect={(value) =>
-                    setRuleCategory(index, value as AppCategory)
-                  }
-                  disabled={rulesBusy}
-                />
-                <Button
-                  onClick={() => moveRule(index, -1)}
-                  disabled={rulesBusy || index === 0}
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("dictation.style.apps.moveUp")}
-                >
-                  <ArrowUp className="w-4 h-4" />
-                </Button>
-                <Button
-                  onClick={() => moveRule(index, 1)}
-                  disabled={rulesBusy || index === rules.length - 1}
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("dictation.style.apps.moveDown")}
-                >
-                  <ArrowDown className="w-4 h-4" />
-                </Button>
-                <Button
-                  onClick={() => removeRule(index)}
-                  disabled={rulesBusy}
-                  variant="danger-ghost"
-                  size="sm"
-                  aria-label={t("dictation.style.apps.remove", {
-                    pattern: rule.pattern,
-                  })}
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
+              <Dropdown
+                options={toneOptions}
+                selectedValue={tones[key]}
+                onSelect={(value) => setTone(key, value as StyleTone)}
+                disabled={isUpdating("style_tones")}
+              />
+            </SettingContainer>
+          ))}
+        </SettingsGroup>
+
+        <SettingsGroup
+          title={t("dictation.style.groups.apps")}
+          description={t("dictation.style.apps.description")}
+        >
+          <div className="p-4 flex flex-wrap items-center gap-2">
+            <Input
+              type="text"
+              className="flex-1 min-w-40"
+              value={pattern}
+              onChange={(e) => setPattern(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addRule();
+                }
+              }}
+              placeholder={t("dictation.style.apps.patternPlaceholder")}
+              variant="compact"
+              maxLength={100}
+              disabled={rulesBusy}
+            />
+            <Dropdown
+              options={categoryOptions}
+              selectedValue={patternCategory}
+              onSelect={(value) => setPatternCategory(value as AppCategory)}
+            />
+            <Button
+              onClick={addRule}
+              disabled={rulesBusy || !pattern.trim()}
+              variant="secondary"
+              size="md"
+            >
+              {t("dictation.style.apps.add")}
+            </Button>
+          </div>
+          {rules.length === 0 ? (
+            <div className="px-4 py-3 text-sm text-text/60">
+              {t("dictation.style.apps.empty")}
             </div>
-          ))
-        )}
-        <div className="px-4 py-3">
-          <Button
-            onClick={() => resetSetting("app_category_rules")}
-            disabled={rulesBusy}
-            variant="secondary"
-            size="sm"
-          >
-            {t("dictation.style.apps.reset")}
-          </Button>
-        </div>
-      </SettingsGroup>
-    </div>
+          ) : (
+            rules.map((rule, index) => (
+              <div
+                key={`${rule.pattern}-${index}`}
+                className="px-4 py-2 flex items-center justify-between gap-3"
+              >
+                <span className="text-sm font-medium truncate">
+                  {rule.pattern}
+                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Dropdown
+                    options={categoryOptions}
+                    selectedValue={rule.category}
+                    onSelect={(value) =>
+                      setRuleCategory(index, value as AppCategory)
+                    }
+                    disabled={rulesBusy}
+                  />
+                  <Button
+                    onClick={() => moveRule(index, -1)}
+                    disabled={rulesBusy || index === 0}
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("dictation.style.apps.moveUp")}
+                  >
+                    <ArrowUp className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    onClick={() => moveRule(index, 1)}
+                    disabled={rulesBusy || index === rules.length - 1}
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("dictation.style.apps.moveDown")}
+                  >
+                    <ArrowDown className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    onClick={() => removeRule(index)}
+                    disabled={rulesBusy}
+                    variant="danger-ghost"
+                    size="sm"
+                    aria-label={t("dictation.style.apps.remove", {
+                      pattern: rule.pattern,
+                    })}
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+          <div className="px-4 py-3">
+            <Button
+              onClick={() => resetSetting("app_category_rules")}
+              disabled={rulesBusy}
+              variant="secondary"
+              size="sm"
+            >
+              {t("dictation.style.apps.reset")}
+            </Button>
+          </div>
+        </SettingsGroup>
+      </div>
+    </Page>
   );
 };

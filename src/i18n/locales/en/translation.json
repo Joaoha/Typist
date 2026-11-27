@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "Writing",
+    "connection": {
+      "notConnected": "Not connected",
+      "open": "Open {{name}} settings"
+    }
+  },
+  "brand": {
+    "forHost": "for {{name}}"
   },
   "onboarding": {
     "subtitle": "To get started, choose a transcription model",
@@ -236,6 +244,19 @@
       "pushToTalk": {
         "label": "Push To Talk",
         "description": "Hold to record, release to stop"
+      },
+      "appearance": {
+        "title": "Appearance"
+      },
+      "accentTheme": {
+        "title": "Colour theme",
+        "description": "The accent colour used across Typist's windows.",
+        "options": {
+          "garnet": "Garnet",
+          "lagoon": "Lagoon",
+          "periwinkle": "Periwinkle",
+          "mulberry": "Mulberry"
+        }
       }
     },
     "models": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "Record meeting",
+    "upNext": "Up next"
+  },
+  "meetingsPage": {
+    "subtitle": "Recorded on this device. Nothing leaves it until you send it.",
+    "inProject": "In {{project}}",
+    "sent": "Sent"
   },
   "insights": {
     "title": "Insights",

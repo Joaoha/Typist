@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "الكتابة",
+    "connection": {
+      "notConnected": "غير متصل",
+      "open": "فتح إعدادات {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "لـ {{name}}"
   },
   "onboarding": {
     "subtitle": "للبدء، اختر نموذج التفريغ الصوتي",
@@ -232,6 +240,19 @@
       "pushToTalk": {
         "label": "اضغط للتحدث",
         "description": "استمر في الضغط للتسجيل، واترك للتوقف"
+      },
+      "appearance": {
+        "title": "المظهر"
+      },
+      "accentTheme": {
+        "title": "سمة الألوان",
+        "description": "اللون المميز المستخدم في نوافذ Typist.",
+        "options": {
+          "garnet": "عقيقي",
+          "lagoon": "أزرق البحيرة",
+          "periwinkle": "بنفسجي فاتح",
+          "mulberry": "توتي"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "تسجيل اجتماع",
+    "upNext": "التالي"
+  },
+  "meetingsPage": {
+    "subtitle": "مسجَّل على هذا الجهاز. لا شيء يغادره حتى ترسله.",
+    "inProject": "في {{project}}",
+    "sent": "تم الإرسال"
   },
   "insights": {
     "title": "Insights",

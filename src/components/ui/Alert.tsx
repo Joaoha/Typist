@@ -5,36 +5,18 @@ type AlertVariant = "error" | "warning" | "info" | "success";
 
 interface AlertProps {
   variant?: AlertVariant;
-  /** When true, removes rounded corners for use inside containers */
+  /** When true, drops the outline for use as a row inside a group */
   contained?: boolean;
   children: React.ReactNode;
   className?: string;
 }
 
-const variantStyles: Record<
-  AlertVariant,
-  { container: string; icon: string; text: string }
-> = {
-  error: {
-    container: "bg-red-500/10",
-    icon: "text-red-500",
-    text: "text-red-400",
-  },
-  warning: {
-    container: "bg-yellow-500/10",
-    icon: "text-yellow-500",
-    text: "text-yellow-400",
-  },
-  info: {
-    container: "bg-blue-500/10",
-    icon: "text-blue-500",
-    text: "text-blue-400",
-  },
-  success: {
-    container: "bg-green-500/10",
-    icon: "text-green-500",
-    text: "text-green-400",
-  },
+/* The notice itself stays neutral: only the icon carries the colour. */
+const iconColours: Record<AlertVariant, string> = {
+  error: "text-red-600 dark:text-red-400",
+  warning: "text-amber-600 dark:text-amber-400",
+  info: "text-accent-ink",
+  success: "text-emerald-600 dark:text-emerald-400",
 };
 
 const variantIcons: Record<AlertVariant, React.ElementType> = {
@@ -50,15 +32,16 @@ export const Alert: React.FC<AlertProps> = ({
   children,
   className = "",
 }) => {
-  const styles = variantStyles[variant];
   const Icon = variantIcons[variant];
 
   return (
     <div
-      className={`flex items-start gap-3 p-4 ${styles.container} ${contained ? "" : "rounded-lg"} ${className}`}
+      className={`flex items-start gap-3 ${
+        contained ? "px-4 py-3" : "rounded-lg border border-line bg-surface p-4"
+      } ${className}`}
     >
-      <Icon className={`w-5 h-5 shrink-0 mt-0.5 ${styles.icon}`} />
-      <p className={`text-sm ${styles.text}`}>{children}</p>
+      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${iconColours[variant]}`} />
+      <p className="text-sm text-ink">{children}</p>
     </div>
   );
 };

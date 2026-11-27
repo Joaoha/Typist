@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ChevronRight, Search, Sparkles, X } from "lucide-react";
+import { Check, Search, Sparkles, X } from "lucide-react";
 import {
   commands,
   type MeetingAsset,
@@ -16,6 +16,8 @@ import { MeetingDetailView } from "./MeetingDetailView";
 import { MeetingRecorder } from "./MeetingRecorder";
 import { MeetingAutoRecordSettings } from "./MeetingAutoRecordSettings";
 import { Input } from "../../ui/Input";
+import { Page } from "../../shell/Page";
+import { sentKey, useAgentSystemStore } from "@/stores/agentSystemStore";
 import {
   listenMeetingAsset,
   listenMeetingSegment,
@@ -274,16 +276,37 @@ export const MeetingsSettings: React.FC = () => {
 
   const shownMeetings = searchResults ?? meetings;
 
+  // "In <project>" on meetings already sent to Agent System. Sent records
+  // only hold the project id, so the names come from the project list.
+  const paired = useAgentSystemStore((s) => s.status?.paired ?? false);
+  const sent = useAgentSystemStore((s) => s.sent);
+  const projects = useAgentSystemStore((s) => s.projects);
+  useEffect(() => {
+    if (!paired) return;
+    const store = useAgentSystemStore.getState();
+    if (!store.sentLoaded) store.loadSent();
+    store.loadProjects();
+  }, [paired]);
+  const sentMarker = (meetingId: number): string | null => {
+    if (!paired) return null;
+    const item = sent[sentKey("meeting", meetingId)];
+    if (!item) return null;
+    const project = projects?.find((p) => p.id === item.project_id);
+    return project
+      ? t("meetingsPage.inProject", { project: project.name })
+      : t("meetingsPage.sent");
+  };
+
   let listContent: React.ReactNode;
   if (loadingList) {
     listContent = (
-      <div className="px-4 py-3 text-center text-text/60">
+      <div className="py-6 text-muted">
         {t("settings.meetings.list.loading")}
       </div>
     );
   } else if (searchResults !== null && searchResults.length === 0) {
     listContent = (
-      <div className="px-4 py-3 text-center text-text/60">
+      <div className="py-6 text-muted">
         {t("settings.meetings.search.noResults", {
           query: searchQuery.trim(),
         })}
@@ -291,93 +314,72 @@ export const MeetingsSettings: React.FC = () => {
     );
   } else if (meetings.length === 0) {
     listContent = (
-      <div className="px-4 py-3 text-center text-text/60">
-        {t("settings.meetings.list.empty")}
-      </div>
+      <div className="py-6 text-muted">{t("settings.meetings.list.empty")}</div>
     );
   } else {
     listContent = (
-      <div className="divide-y divide-mid-gray/20">
-        {shownMeetings.map((m) => (
-          <button
-            key={m.id}
-            onClick={() => setSelectedId(m.id)}
-            className="w-full px-4 py-3 flex items-center gap-3 text-start hover:bg-mid-gray/10 transition-colors cursor-pointer"
-          >
-            <div className="flex-1 min-w-0 flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-medium truncate">
-                  {m.title.trim() || t("settings.meetings.untitled")}
-                </p>
-                {m.has_summary && (
-                  <Sparkles
-                    width={12}
-                    height={12}
-                    className="shrink-0 text-logo-primary"
-                    aria-label={t("settings.meetings.list.hasSummary")}
-                  />
+      <div>
+        {shownMeetings.map((m) => {
+          const marker = sentMarker(m.id);
+          return (
+            <button
+              key={m.id}
+              type="button"
+              data-testid="meeting-row"
+              onClick={() => setSelectedId(m.id)}
+              className="ty-row-hover -mx-3 flex w-[calc(100%+1.5rem)] cursor-pointer items-center justify-between gap-6 px-3 py-4 text-start"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-semibold">
+                    {m.title.trim() || t("settings.meetings.untitled")}
+                  </span>
+                  {m.has_summary && (
+                    <Sparkles
+                      width={12}
+                      height={12}
+                      className="shrink-0 text-accent-ink"
+                      aria-label={t("settings.meetings.list.hasSummary")}
+                    />
+                  )}
+                </div>
+                <div className="mt-0.5 text-[13px] text-muted">
+                  {formatDateTime(String(m.started_at), i18n.language)}
+                  {" · "}
+                  <span className="tabular-nums">
+                    {formatDuration(m.duration_secs)}
+                  </span>
+                </div>
+                {m.preview.trim() && (
+                  <div className="mt-0.5 truncate text-[13px] text-muted">
+                    {m.preview}
+                  </div>
                 )}
               </div>
-              <p className="text-xs text-mid-gray flex gap-3">
-                <span>
-                  {formatDateTime(String(m.started_at), i18n.language)}
+              {marker && (
+                <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted">
+                  <Check size={14} className="text-accent-ink" />
+                  {marker}
                 </span>
-                <span className="tabular-nums">
-                  {formatDuration(m.duration_secs)}
-                </span>
-              </p>
-              {m.preview.trim() && (
-                <p className="text-xs text-text/70 truncate">{m.preview}</p>
               )}
-            </div>
-            <ChevronRight
-              width={16}
-              height={16}
-              className="shrink-0 text-mid-gray"
-            />
-          </button>
-        ))}
+            </button>
+          );
+        })}
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <MeetingRecorder
-        status={status}
-        statusReceivedAt={statusReceivedAt}
-        systemAudioSupported={systemAudioSupported}
-        includeSystemAudio={includeSystemAudio}
-        onIncludeSystemAudioChange={setIncludeSystemAudio}
-        liveSegments={liveSegments}
-        busy={busy}
-        onStart={handleStart}
-        onStop={handleStop}
-        liveAssets={liveAssets}
-        onAssetChanged={handleLiveAssetChanged}
-        capturing={capturing}
-        onScreenshot={handleScreenshot}
-      />
-
-      {selectedId !== null ? (
-        <MeetingDetailView
-          key={selectedId}
-          meetingId={selectedId}
-          onBack={() => setSelectedId(null)}
-          onChanged={loadMeetings}
-        />
-      ) : (
-        <div className="space-y-2">
-          <div className="px-4">
-            <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-              {t("settings.meetings.list.title")}
-            </h2>
-          </div>
-          <div className="relative">
+    <Page
+      title={t("sidebar.meetings")}
+      sub={t("meetingsPage.subtitle")}
+      actions={
+        selectedId === null ? (
+          <div className="relative w-56">
             <Search
               width={14}
               height={14}
-              className="absolute start-3 top-1/2 -translate-y-1/2 text-mid-gray pointer-events-none"
+              className="absolute start-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
             />
             <Input
               type="search"
@@ -388,26 +390,59 @@ export const MeetingsSettings: React.FC = () => {
               }}
               placeholder={t("settings.meetings.search.placeholder")}
               aria-label={t("settings.meetings.search.placeholder")}
-              className="w-full ps-8 pe-8"
+              title={t("settings.meetings.search.placeholder")}
+              className="w-full ps-8 pe-8 [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 title={t("settings.meetings.search.clear")}
-                className="absolute end-2 top-1/2 -translate-y-1/2 text-mid-gray hover:text-text cursor-pointer"
+                aria-label={t("settings.meetings.search.clear")}
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
               >
                 <X width={14} height={14} />
               </button>
             )}
           </div>
-          <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
-            {listContent}
-          </div>
-        </div>
-      )}
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-9">
+        <MeetingRecorder
+          status={status}
+          statusReceivedAt={statusReceivedAt}
+          systemAudioSupported={systemAudioSupported}
+          includeSystemAudio={includeSystemAudio}
+          onIncludeSystemAudioChange={setIncludeSystemAudio}
+          liveSegments={liveSegments}
+          busy={busy}
+          onStart={handleStart}
+          onStop={handleStop}
+          liveAssets={liveAssets}
+          onAssetChanged={handleLiveAssetChanged}
+          capturing={capturing}
+          onScreenshot={handleScreenshot}
+        />
 
-      <MeetingAutoRecordSettings />
-    </div>
+        {selectedId !== null ? (
+          <MeetingDetailView
+            key={selectedId}
+            meetingId={selectedId}
+            onBack={() => setSelectedId(null)}
+            onChanged={loadMeetings}
+          />
+        ) : (
+          <section>
+            <h2 className="ty-eyebrow mb-2">
+              {t("settings.meetings.list.title")}
+            </h2>
+            {listContent}
+          </section>
+        )}
+
+        <MeetingAutoRecordSettings />
+      </div>
+    </Page>
   );
 };

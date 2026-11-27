@@ -349,6 +349,14 @@ async changeAppLanguageSetting(language: string) : Promise<Result<null, string>>
     else return { status: "error", error: e  as any };
 }
 },
+async changeAccentThemeSetting(theme: AccentTheme) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_accent_theme_setting", { theme }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeUpdateChecksSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_update_checks_setting", { enabled }) };
@@ -1368,6 +1376,7 @@ historyUpdatePayload: "history-update-payload"
 
 /** user-defined types **/
 
+export type AccentTheme = "garnet" | "lagoon" | "periwinkle" | "mulberry"
 export type AgentSystemCalendar = { connected: boolean; events: AgentSystemCalendarEvent[] }
 export type AgentSystemCalendarEvent = { id: string; title: string; start: string; end: string; join_url: string | null; provider: string }
 export type AgentSystemError = "not_configured" | "invalid_server_url" | "unpair_first" | "not_paired" | "device_revoked" | "unauthorized" | "no_pairing_in_progress" | "blocked_by_policy" | "credential_store_unavailable" | "network" | "timeout" | "rate_limited" | "payload_too_large" | "rejected" | "server_error" | "invalid_response" | "item_not_found" | "empty_transcript" | "internal" | "invalid_transcript" | "project_not_found" | "invalid_signature" | "image_store_failed"
@@ -1408,7 +1417,7 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; accent_theme?: AccentTheme; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget }
 export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"

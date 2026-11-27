@@ -108,7 +108,7 @@ export const TranscriptionCorrections: React.FC<
           {phase === "idle" && (
             <Button
               onClick={startRecording}
-              variant="primary"
+              variant="secondary"
               size="md"
               className="inline-flex items-center gap-2 self-start"
             >
@@ -180,7 +180,7 @@ export const TranscriptionCorrections: React.FC<
 
       {corrections.length > 0 && (
         <div
-          className={`px-4 p-2 ${grouped ? "" : "rounded-lg border border-mid-gray/20"} flex flex-col gap-1`}
+          className={`px-4 p-2 ${grouped ? "" : "rounded-lg border border-line"} flex flex-col gap-1`}
         >
           {corrections.map((c) => (
             <div key={c.from} className="flex items-center gap-2 text-sm">

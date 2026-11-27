@@ -69,7 +69,7 @@ export const HistoryEntryEditor: React.FC<HistoryEntryEditorProps> = ({
 
   if (suggestions.length > 0) {
     return (
-      <div className="flex flex-col gap-2 rounded-lg border border-mid-gray/20 p-3">
+      <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
         <p className="text-xs text-mid-gray">
           {t("dictation.historyEdit.suggestions")}
         </p>
@@ -93,7 +93,7 @@ export const HistoryEntryEditor: React.FC<HistoryEntryEditorProps> = ({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-mid-gray/20 p-3">
+    <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
       <Textarea
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

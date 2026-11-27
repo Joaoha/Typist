@@ -31,7 +31,15 @@
     "settings": "Settings",
     "navigation": "Main navigation",
     "transforms": "Transforms",
-    "scratchpad": "Scratchpad"
+    "scratchpad": "Scratchpad",
+    "writing": "写作",
+    "connection": {
+      "notConnected": "未连接",
+      "open": "打开 {{name}} 设置"
+    }
+  },
+  "brand": {
+    "forHost": "适用于 {{name}}"
   },
   "onboarding": {
     "subtitle": "请选择一个转录模型以开始使用",
@@ -254,6 +262,19 @@
       "pushToTalk": {
         "label": "按住说话",
         "description": "按住录制，松开停止"
+      },
+      "appearance": {
+        "title": "外观"
+      },
+      "accentTheme": {
+        "title": "颜色主题",
+        "description": "Typist 各窗口使用的强调色。",
+        "options": {
+          "garnet": "石榴红",
+          "lagoon": "泻湖青",
+          "periwinkle": "长春花蓝",
+          "mulberry": "桑葚紫"
+        }
       }
     },
     "sound": {
@@ -997,7 +1018,14 @@
       "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
       "retentionInsights": "Insights still counts every dictation.",
       "retentionAction": "Change retention"
-    }
+    },
+    "recordMeeting": "录制会议",
+    "upNext": "接下来"
+  },
+  "meetingsPage": {
+    "subtitle": "在此设备上录制。在你发送之前，任何内容都不会离开此设备。",
+    "inProject": "已在 {{project}} 中",
+    "sent": "已发送"
   },
   "insights": {
     "title": "Insights",

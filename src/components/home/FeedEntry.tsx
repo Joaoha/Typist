@@ -28,9 +28,7 @@ const ActionButton: React.FC<{
     title={label}
     aria-label={label}
     className={`p-1.5 rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-      active
-        ? "text-logo-primary"
-        : "text-text/50 hover:text-text hover:bg-mid-gray/15"
+      active ? "text-accent-ink" : "text-muted hover:text-ink hover:bg-wash"
     }`}
   >
     {children}
@@ -111,34 +109,25 @@ export const FeedEntry: React.FC<FeedEntryProps> = ({
   };
 
   return (
-    <div className="group relative flex gap-4 px-5 py-4 hover:bg-mid-gray/5 transition-colors">
-      <div className="w-20 shrink-0 pt-0.5 flex flex-col gap-1">
-        <span className="text-xs text-mid-gray tabular-nums">
-          {formatTime(entry.timestamp, i18n.language)}
-        </span>
-        {entry.app_name && (
-          <span
-            className="text-[11px] text-mid-gray/80 truncate"
-            title={t("home.feed.inApp", { app: entry.app_name })}
-          >
-            {entry.app_name}
-          </span>
-        )}
-      </div>
+    <div
+      data-testid="feed-entry"
+      className="group ty-row-hover -mx-3 grid grid-cols-[84px_minmax(0,1fr)_auto] items-start gap-2 px-3 py-3.5"
+    >
+      <span className="ty-mono pt-0.5 text-muted">
+        {formatTime(entry.timestamp, i18n.language)}
+      </span>
 
-      <div className="flex-1 min-w-0 flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
         {hasEdited && showOriginal && !retrying && (
-          <span className="self-start text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-mid-gray/15 text-mid-gray">
-            {t("home.feed.originalBadge")}
-          </span>
+          <span className="ty-eyebrow">{t("home.feed.originalBadge")}</span>
         )}
         <p
-          className={`text-sm leading-relaxed whitespace-pre-wrap break-words ${
+          className={`max-w-[66ch] whitespace-pre-wrap break-words ${
             retrying
-              ? "text-mid-gray animate-pulse"
+              ? "text-muted animate-pulse"
               : hasText
-                ? "text-text/90 select-text cursor-text"
-                : "text-mid-gray italic"
+                ? "select-text cursor-text"
+                : "text-muted italic"
           }`}
         >
           {retrying
@@ -152,7 +141,15 @@ export const FeedEntry: React.FC<FeedEntryProps> = ({
         )}
       </div>
 
-      <div className="shrink-0 flex items-start gap-0.5 opacity-60 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+      <div className="flex shrink-0 items-center gap-0.5">
+        {entry.app_name && (
+          <span
+            className="me-2 max-w-28 truncate text-[12.5px] text-muted"
+            title={t("home.feed.inApp", { app: entry.app_name })}
+          >
+            {entry.app_name}
+          </span>
+        )}
         <ActionButton
           onClick={handleCopy}
           disabled={!hasText || retrying}
