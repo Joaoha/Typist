@@ -826,7 +826,8 @@
       "internal": "Something went wrong.",
       "invalid_transcript": "Agent System could not accept this transcript.",
       "project_not_found": "That project no longer exists. Choose another project.",
-      "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again."
+      "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
+      "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
     }
   }
 }

@@ -1027,7 +1027,7 @@ historyUpdatePayload: "history-update-payload"
 
 export type AgentSystemCalendar = { connected: boolean; events: AgentSystemCalendarEvent[] }
 export type AgentSystemCalendarEvent = { id: string; title: string; start: string; end: string; join_url: string | null; provider: string }
-export type AgentSystemError = "not_configured" | "invalid_server_url" | "unpair_first" | "not_paired" | "device_revoked" | "unauthorized" | "no_pairing_in_progress" | "blocked_by_policy" | "credential_store_unavailable" | "network" | "timeout" | "rate_limited" | "payload_too_large" | "rejected" | "server_error" | "invalid_response" | "item_not_found" | "empty_transcript" | "internal" | "invalid_transcript" | "project_not_found" | "invalid_signature"
+export type AgentSystemError = "not_configured" | "invalid_server_url" | "unpair_first" | "not_paired" | "device_revoked" | "unauthorized" | "no_pairing_in_progress" | "blocked_by_policy" | "credential_store_unavailable" | "network" | "timeout" | "rate_limited" | "payload_too_large" | "rejected" | "server_error" | "invalid_response" | "item_not_found" | "empty_transcript" | "internal" | "invalid_transcript" | "project_not_found" | "invalid_signature" | "image_store_failed"
 export type AgentSystemPairing = { user_code: string; verification_url: string; expires_at: number; poll_interval_ms: number }
 export type AgentSystemPairingPoll = { state: AgentSystemPairingState; status: AgentSystemStatus | null }
 export type AgentSystemPairingState = "pending" | "approved" | "expired" | "denied"

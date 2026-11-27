@@ -26,6 +26,19 @@ pub const API_PREFIX: &str = "/typist/v1";
 
 /// Server-side JSON limit for `POST /transcripts`.
 pub const MAX_TRANSCRIPT_BODY_BYTES: usize = 30 * 1024 * 1024;
+/// Every other `/typist` route caps request bodies at 64 KB.
+pub const MAX_SMALL_BODY_BYTES: usize = 64 * 1024;
+/// The only route allowed the large body limit.
+const TRANSCRIPTS_ROUTE: &str = "/transcripts";
+
+/// Body size limit the server applies to `route`.
+pub fn max_body_bytes(route: &str) -> usize {
+    if route == TRANSCRIPTS_ROUTE {
+        MAX_TRANSCRIPT_BODY_BYTES
+    } else {
+        MAX_SMALL_BODY_BYTES
+    }
+}
 
 pub const SHORT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const UPLOAD_TIMEOUT: Duration = Duration::from_secs(300);
@@ -65,6 +78,8 @@ pub fn status_error(status: u16, error_code: Option<&str>) -> AgentSystemError {
         // Bad signature, clock skew or replay: the pairing is still valid.
         401 if error_code == Some("invalid_signature") => AgentSystemError::InvalidSignature,
         401 | 403 => AgentSystemError::Unauthorized,
+        // Screenshot storage failed and nothing was stored: safe to retry.
+        502 if error_code == Some("image_store_failed") => AgentSystemError::ImageStoreFailed,
         404 if error_code == Some("project_not_found") => AgentSystemError::ProjectNotFound,
         400 | 422 if error_code == Some("invalid_transcript") => {
             AgentSystemError::InvalidTranscript
@@ -137,9 +152,12 @@ async fn execute(
     credential: Option<&DeviceCredential>,
     timeout: Duration,
 ) -> Result<RawResponse, AgentSystemError> {
+    let body = body.unwrap_or_default();
+    if body.len() > max_body_bytes(route) {
+        return Err(AgentSystemError::PayloadTooLarge);
+    }
     let (url, signed_path) = request_target(endpoint, route, query)?;
     let client = http_client(endpoint, timeout)?;
-    let body = body.unwrap_or_default();
 
     let mut request = client
         .request(method.clone(), url)
@@ -322,7 +340,7 @@ pub async fn post_transcript(
     let raw = execute(
         endpoint,
         Method::POST,
-        "/transcripts",
+        TRANSCRIPTS_ROUTE,
         None,
         Some(body),
         Some(credential),
@@ -444,6 +462,13 @@ mod tests {
     }
 
     #[test]
+    fn only_transcripts_get_the_large_body_limit() {
+        assert_eq!(max_body_bytes("/transcripts"), MAX_TRANSCRIPT_BODY_BYTES);
+        assert_eq!(max_body_bytes("/pair/start"), MAX_SMALL_BODY_BYTES);
+        assert_eq!(max_body_bytes("/device"), MAX_SMALL_BODY_BYTES);
+    }
+
+    #[test]
     fn server_error_codes_have_their_own_errors() {
         assert_eq!(
             status_error(404, Some("project_not_found")),
@@ -482,6 +507,15 @@ mod tests {
         assert!(matches!(
             transcript_outcome(&raw(502, "bad gateway")),
             Err(AgentSystemError::ServerError)
+        ));
+        // Nothing was stored, so it is a retryable failure, not a send.
+        assert!(matches!(
+            transcript_outcome(&raw(502, r#"{"error":"image_store_failed"}"#)),
+            Err(AgentSystemError::ImageStoreFailed)
+        ));
+        assert!(matches!(
+            transcript_outcome(&raw(401, r#"{"error":"device_revoked"}"#)),
+            Err(AgentSystemError::DeviceRevoked)
         ));
         assert!(matches!(
             transcript_outcome(&raw(404, r#"{"error":"project_not_found"}"#)),

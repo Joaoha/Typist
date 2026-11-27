@@ -148,6 +148,7 @@ pub enum AgentSystemError {
     InvalidTranscript,
     ProjectNotFound,
     InvalidSignature,
+    ImageStoreFailed,
 }
 
 impl fmt::Display for AgentSystemError {
@@ -177,6 +178,7 @@ impl fmt::Display for AgentSystemError {
             AgentSystemError::InvalidSignature => {
                 "the server rejected the request signature (check the system clock)"
             }
+            AgentSystemError::ImageStoreFailed => "the server could not store the images",
         };
         f.write_str(text)
     }
