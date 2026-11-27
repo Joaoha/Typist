@@ -1,3 +1,4 @@
+use crate::insights::{StatsEntry, TextStats};
 use crate::security::recording_paths::{is_app_generated_recording_name, recording_path};
 use crate::settings::RecordingRetentionPeriod;
 use crate::text_pipeline::style::AppCategory;
@@ -45,6 +46,12 @@ static MIGRATIONS: &[M] = &[
     ),
     // Meeting mode: meetings and their transcribed segments.
     M::up(crate::managers::meeting::store::MEETINGS_MIGRATION),
+    // Insights: recording length (for words per minute) and the app the
+    // user was dictating into (for "top apps"). Both NULL on older rows.
+    M::up("ALTER TABLE transcription_history ADD COLUMN duration_ms INTEGER;"),
+    M::up("ALTER TABLE transcription_history ADD COLUMN app_name TEXT;"),
+    // Insights: per-dictation counts that outlive history retention.
+    M::up(DICTATION_STATS_MIGRATION),
     // Dictation tools: the app category each dictation was made in, so a
     // retry reuses its style instead of Typist's own window. Only the
     // category is kept, never the app name or window title.
@@ -60,6 +67,26 @@ static MIGRATIONS: &[M] = &[
         END;",
     ),
 ];
+
+/// Per-dictation statistics (counts only, never text), keyed by the history
+/// row they came from. Retention deletes transcripts and audio but leaves
+/// these rows, so Insights covers every dictation ever made. Existing history
+/// is seeded here; word counts need Rust tokenization, so seeded rows are
+/// marked `pending` and completed by [`HistoryManager::complete_pending_stats`]
+/// at startup, before retention can run.
+const DICTATION_STATS_MIGRATION: &str = "CREATE TABLE IF NOT EXISTS dictation_stats (
+        history_id INTEGER PRIMARY KEY,
+        timestamp INTEGER NOT NULL,
+        raw_words INTEGER NOT NULL DEFAULT 0,
+        final_words INTEGER NOT NULL DEFAULT 0,
+        cleaned_words INTEGER NOT NULL DEFAULT 0,
+        duration_ms INTEGER,
+        app_name TEXT,
+        correction_hits INTEGER NOT NULL DEFAULT 0,
+        pending BOOLEAN NOT NULL DEFAULT 0
+    );
+    INSERT OR IGNORE INTO dictation_stats (history_id, timestamp, duration_ms, app_name, pending)
+        SELECT id, timestamp, duration_ms, app_name, 1 FROM transcription_history;";
 
 /// How often the background worker re-applies retention.
 const RETENTION_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60 * 60);
@@ -129,6 +156,19 @@ pub struct HistoryEntry {
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
     pub post_process_requested: bool,
+    /// Length of the recording in milliseconds, if known.
+    pub duration_ms: Option<i64>,
+    /// Frontmost application when the dictation finished, if known.
+    pub app_name: Option<String>,
+}
+
+/// Optional facts about a dictation captured alongside its text.
+#[derive(Clone, Debug, Default)]
+pub struct EntryMetadata {
+    pub duration_ms: Option<i64>,
+    pub app_name: Option<String>,
+    /// User-taught phrase corrections applied to the transcription.
+    pub correction_hits: u32,
 }
 
 pub struct HistoryManager {
@@ -158,6 +198,9 @@ impl HistoryManager {
 
         // Initialize database and run migrations synchronously
         manager.init_database()?;
+        if let Err(e) = manager.complete_pending_stats() {
+            warn!("Could not complete dictation statistics: {}", e);
+        }
 
         Ok(manager)
     }
@@ -279,6 +322,8 @@ impl HistoryManager {
             post_processed_text: row.get("post_processed_text")?,
             post_process_prompt: row.get("post_process_prompt")?,
             post_process_requested: row.get("post_process_requested")?,
+            duration_ms: row.get("duration_ms")?,
+            app_name: row.get("app_name")?,
         })
     }
 
@@ -288,6 +333,7 @@ impl HistoryManager {
 
     /// Save a new history entry to the database.
     /// The WAV file should already have been written to the recordings directory.
+    #[allow(dead_code)]
     pub fn save_entry(
         &self,
         file_name: String,
@@ -296,11 +342,32 @@ impl HistoryManager {
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
     ) -> Result<HistoryEntry> {
+        self.save_entry_with_metadata(
+            file_name,
+            transcription_text,
+            post_process_requested,
+            post_processed_text,
+            post_process_prompt,
+            EntryMetadata::default(),
+        )
+    }
+
+    /// [`Self::save_entry`] plus the recording length and frontmost app.
+    pub fn save_entry_with_metadata(
+        &self,
+        file_name: String,
+        transcription_text: String,
+        post_process_requested: bool,
+        post_processed_text: Option<String>,
+        post_process_prompt: Option<String>,
+        metadata: EntryMetadata,
+    ) -> Result<HistoryEntry> {
         let timestamp = Utc::now().timestamp();
         let title = self.format_timestamp_title(timestamp);
 
-        let conn = self.get_connection()?;
-        conn.execute(
+        let mut conn = self.get_connection()?;
+        let tx = conn.transaction()?;
+        tx.execute(
             "INSERT INTO transcription_history (
                 file_name,
                 timestamp,
@@ -309,8 +376,10 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                post_process_requested,
+                duration_ms,
+                app_name
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 &file_name,
                 timestamp,
@@ -320,11 +389,18 @@ impl HistoryManager {
                 &post_processed_text,
                 &post_process_prompt,
                 post_process_requested,
+                metadata.duration_ms,
+                &metadata.app_name,
             ],
         )?;
 
+        let id = tx.last_insert_rowid();
+        let text = TextStats::from_texts(&transcription_text, post_processed_text.as_deref());
+        Self::record_stats(&tx, id, timestamp, text, &metadata)?;
+        tx.commit()?;
+
         let entry = HistoryEntry {
-            id: conn.last_insert_rowid(),
+            id,
             file_name,
             timestamp,
             saved: false,
@@ -333,6 +409,8 @@ impl HistoryManager {
             post_processed_text,
             post_process_prompt,
             post_process_requested,
+            duration_ms: metadata.duration_ms,
+            app_name: metadata.app_name,
         };
 
         debug!("Saved history entry with id {}", entry.id);
@@ -352,6 +430,7 @@ impl HistoryManager {
     }
 
     /// Update an existing history entry with new transcription results (used by retry).
+    #[allow(dead_code)]
     pub fn update_transcription(
         &self,
         id: i64,
@@ -359,8 +438,29 @@ impl HistoryManager {
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
     ) -> Result<HistoryEntry> {
-        let conn = self.get_connection()?;
-        let updated = conn.execute(
+        self.update_transcription_with_stats(
+            id,
+            transcription_text,
+            post_processed_text,
+            post_process_prompt,
+            None,
+        )
+    }
+
+    /// [`Self::update_transcription`], also refreshing the dictation's
+    /// statistics. `correction_hits` of `None` keeps the stored count.
+    pub fn update_transcription_with_stats(
+        &self,
+        id: i64,
+        transcription_text: String,
+        post_processed_text: Option<String>,
+        post_process_prompt: Option<String>,
+        correction_hits: Option<u32>,
+    ) -> Result<HistoryEntry> {
+        let text = TextStats::from_texts(&transcription_text, post_processed_text.as_deref());
+        let mut conn = self.get_connection()?;
+        let tx = conn.transaction()?;
+        let updated = tx.execute(
             "UPDATE transcription_history
              SET transcription_text = ?1,
                  post_processed_text = ?2,
@@ -377,10 +477,12 @@ impl HistoryManager {
         if updated == 0 {
             return Err(anyhow!("History entry {} not found", id));
         }
+        Self::update_stats(&tx, id, text, correction_hits)?;
+        tx.commit()?;
 
         let entry = conn
             .query_row(
-                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                  FROM transcription_history WHERE id = ?1",
                 params![id],
                 Self::map_history_entry,
@@ -704,7 +806,7 @@ impl HistoryManager {
             (Some(cursor_id), Some(lim)) => {
                 let fetch_count = (lim + 1) as i64;
                 let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                      FROM transcription_history
                      WHERE id < ?1
                      ORDER BY id DESC
@@ -718,7 +820,7 @@ impl HistoryManager {
             (None, Some(lim)) => {
                 let fetch_count = (lim + 1) as i64;
                 let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                      FROM transcription_history
                      ORDER BY id DESC
                      LIMIT ?1",
@@ -730,7 +832,7 @@ impl HistoryManager {
             }
             (_, None) => {
                 let mut stmt = conn.prepare(
-                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+                    "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
                      FROM transcription_history
                      ORDER BY id DESC",
                 )?;
@@ -749,6 +851,211 @@ impl HistoryManager {
         Ok(PaginatedHistory { entries, has_more })
     }
 
+    /// Entries whose raw or cleaned text (or app name) contains `query`,
+    /// newest first, paginated like [`Self::get_history_entries`]. An empty
+    /// query returns the unfiltered history.
+    pub async fn search_history_entries(
+        &self,
+        query: &str,
+        cursor: Option<i64>,
+        limit: Option<usize>,
+    ) -> Result<PaginatedHistory> {
+        let query = query.trim();
+        if query.is_empty() {
+            return self.get_history_entries(cursor, limit).await;
+        }
+        let conn = self.get_connection()?;
+        Self::search_history_entries_with_conn(&conn, query, cursor, limit)
+    }
+
+    fn search_history_entries_with_conn(
+        conn: &Connection,
+        query: &str,
+        cursor: Option<i64>,
+        limit: Option<usize>,
+    ) -> Result<PaginatedHistory> {
+        let limit = limit.unwrap_or(50).clamp(1, 100);
+        let needle = query.to_lowercase();
+        // Matching happens in Rust so case folding works beyond ASCII. History
+        // is bounded by retention, and the scan stops once a page is full.
+        let mut stmt = conn.prepare(
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
+             FROM transcription_history
+             WHERE (?1 IS NULL OR id < ?1)
+             ORDER BY id DESC",
+        )?;
+        let rows = stmt.query_map(params![cursor], Self::map_history_entry)?;
+        let mut entries = Vec::new();
+        for row in rows {
+            let entry = row?;
+            if entry_matches(&entry, &needle) {
+                entries.push(entry);
+                if entries.len() > limit {
+                    break;
+                }
+            }
+        }
+        let has_more = entries.len() > limit;
+        if has_more {
+            entries.pop();
+        }
+        Ok(PaginatedHistory { entries, has_more })
+    }
+
+    /// Insert the statistics row for a newly saved dictation.
+    fn record_stats(
+        conn: &Connection,
+        history_id: i64,
+        timestamp: i64,
+        text: TextStats,
+        metadata: &EntryMetadata,
+    ) -> Result<()> {
+        conn.execute(
+            "INSERT OR REPLACE INTO dictation_stats (
+                history_id,
+                timestamp,
+                raw_words,
+                final_words,
+                cleaned_words,
+                duration_ms,
+                app_name,
+                correction_hits,
+                pending
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0)",
+            params![
+                history_id,
+                timestamp,
+                text.raw_words as i64,
+                text.final_words as i64,
+                text.cleaned_words as i64,
+                metadata.duration_ms,
+                &metadata.app_name,
+                i64::from(metadata.correction_hits),
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Refresh a dictation's word counts after it was re-transcribed,
+    /// creating its statistics row from the history row if it is missing.
+    fn update_stats(
+        conn: &Connection,
+        history_id: i64,
+        text: TextStats,
+        correction_hits: Option<u32>,
+    ) -> Result<()> {
+        conn.execute(
+            "INSERT INTO dictation_stats (
+                history_id,
+                timestamp,
+                raw_words,
+                final_words,
+                cleaned_words,
+                duration_ms,
+                app_name,
+                correction_hits,
+                pending
+            )
+            SELECT id, timestamp, ?2, ?3, ?4, duration_ms, app_name, COALESCE(?5, 0), 0
+            FROM transcription_history WHERE id = ?1
+            ON CONFLICT(history_id) DO UPDATE SET
+                raw_words = excluded.raw_words,
+                final_words = excluded.final_words,
+                cleaned_words = excluded.cleaned_words,
+                correction_hits = COALESCE(?5, dictation_stats.correction_hits),
+                pending = 0",
+            params![
+                history_id,
+                text.raw_words as i64,
+                text.final_words as i64,
+                text.cleaned_words as i64,
+                correction_hits.map(i64::from),
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Fill in word counts (and recording length) for statistics rows seeded
+    /// from history by the migration.
+    pub fn complete_pending_stats(&self) -> Result<usize> {
+        let conn = self.get_connection()?;
+        Self::complete_pending_stats_with(&conn, &self.recordings_dir)
+    }
+
+    fn complete_pending_stats_with(conn: &Connection, recordings_dir: &Path) -> Result<usize> {
+        let pending: Vec<PendingStatsRow> = {
+            let mut stmt = conn.prepare(
+                "SELECT s.history_id, h.transcription_text, h.post_processed_text, h.file_name, s.duration_ms
+                 FROM dictation_stats s
+                 LEFT JOIN transcription_history h ON h.id = s.history_id
+                 WHERE s.pending = 1",
+            )?;
+            let rows = stmt.query_map([], |row| {
+                Ok(PendingStatsRow {
+                    history_id: row.get(0)?,
+                    raw: row.get(1)?,
+                    processed: row.get(2)?,
+                    file_name: row.get(3)?,
+                    duration_ms: row.get(4)?,
+                })
+            })?;
+            rows.collect::<std::result::Result<Vec<_>, _>>()?
+        };
+
+        for row in &pending {
+            let raw = row.raw.as_deref().unwrap_or("");
+            let text = TextStats::from_texts(raw, row.processed.as_deref());
+            let duration_ms = row.duration_ms.or_else(|| {
+                let name = row.file_name.as_deref()?;
+                wav_duration_ms(recordings_dir, name)
+            });
+            conn.execute(
+                "UPDATE dictation_stats
+                 SET raw_words = ?2, final_words = ?3, cleaned_words = ?4, duration_ms = ?5,
+                     pending = 0
+                 WHERE history_id = ?1",
+                params![
+                    row.history_id,
+                    text.raw_words as i64,
+                    text.final_words as i64,
+                    text.cleaned_words as i64,
+                    duration_ms,
+                ],
+            )?;
+        }
+        if !pending.is_empty() {
+            info!("Computed statistics for {} past dictations", pending.len());
+        }
+        Ok(pending.len())
+    }
+
+    /// Statistics for every dictation ever recorded, oldest first, including
+    /// those whose transcript has since been removed by retention.
+    pub fn stats_entries(&self) -> Result<Vec<StatsEntry>> {
+        let conn = self.get_connection()?;
+        Self::stats_entries_with_conn(&conn)
+    }
+
+    fn stats_entries_with_conn(conn: &Connection) -> Result<Vec<StatsEntry>> {
+        let mut stmt = conn.prepare(
+            "SELECT timestamp, raw_words, final_words, cleaned_words, duration_ms, app_name, correction_hits
+             FROM dictation_stats
+             ORDER BY timestamp ASC, history_id ASC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(StatsEntry {
+                timestamp: row.get(0)?,
+                raw_words: count_from_sql(row.get(1)?),
+                final_words: count_from_sql(row.get(2)?),
+                cleaned_words: count_from_sql(row.get(3)?),
+                duration_ms: row.get(4)?,
+                app_name: row.get(5)?,
+                correction_hits: count_from_sql(row.get(6)?),
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+    }
+
     #[cfg(test)]
     fn get_latest_entry_with_conn(conn: &Connection) -> Result<Option<HistoryEntry>> {
         let mut stmt = conn.prepare(
@@ -761,7 +1068,9 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
+                post_process_requested,
+                duration_ms,
+                app_name
              FROM transcription_history
              ORDER BY timestamp DESC
              LIMIT 1",
@@ -788,7 +1097,9 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
+                post_process_requested,
+                duration_ms,
+                app_name
              FROM transcription_history
              WHERE transcription_text != ''
              ORDER BY timestamp DESC
@@ -846,7 +1157,9 @@ impl HistoryManager {
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
-                post_process_requested
+                post_process_requested,
+                duration_ms,
+                app_name
              FROM transcription_history
              WHERE id = ?1",
         )?;
@@ -897,8 +1210,9 @@ impl HistoryManager {
     /// Replace the text a history entry shows (its edited/cleaned text) with
     /// the user's correction. The original transcription is kept as heard.
     pub fn update_edited_text(&self, id: i64, text: String) -> Result<HistoryEntry> {
-        let conn = self.get_connection()?;
-        let updated = conn.execute(
+        let mut conn = self.get_connection()?;
+        let tx = conn.transaction()?;
+        let updated = tx.execute(
             "UPDATE transcription_history SET post_processed_text = ?1 WHERE id = ?2",
             params![text, id],
         )?;
@@ -906,12 +1220,19 @@ impl HistoryManager {
             return Err(anyhow!("History entry {} not found", id));
         }
 
-        let entry = conn.query_row(
-            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested
+        let entry = tx.query_row(
+            "SELECT id, file_name, timestamp, saved, title, transcription_text, post_processed_text, post_process_prompt, post_process_requested, duration_ms, app_name
              FROM transcription_history WHERE id = ?1",
             params![id],
             Self::map_history_entry,
         )?;
+        // Keep Insights word counts in step with the corrected text.
+        let stats = TextStats::from_texts(
+            &entry.transcription_text,
+            entry.post_processed_text.as_deref(),
+        );
+        Self::update_stats(&tx, id, stats, None)?;
+        tx.commit()?;
 
         debug!("Updated edited text for history entry {}", id);
 
@@ -951,6 +1272,46 @@ impl HistoryManager {
     }
 }
 
+/// Length in milliseconds of `sample_count` samples of 16 kHz recorder audio.
+pub fn samples_to_duration_ms(sample_count: usize) -> i64 {
+    let rate = i64::from(crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE);
+    (sample_count as i64).saturating_mul(1000) / rate
+}
+
+/// A `dictation_stats` row seeded by the migration, with its history text.
+struct PendingStatsRow {
+    history_id: i64,
+    raw: Option<String>,
+    processed: Option<String>,
+    file_name: Option<String>,
+    duration_ms: Option<i64>,
+}
+
+/// A non-negative count stored as an SQLite integer.
+fn count_from_sql(value: i64) -> u64 {
+    value.max(0) as u64
+}
+
+/// Length of a saved recording, read from its WAV header.
+fn wav_duration_ms(recordings_dir: &Path, file_name: &str) -> Option<i64> {
+    let path = recording_path(recordings_dir, file_name)?;
+    let reader = hound::WavReader::open(path).ok()?;
+    let rate = reader.spec().sample_rate;
+    if rate == 0 {
+        return None;
+    }
+    Some(i64::from(reader.duration()) * 1000 / i64::from(rate))
+}
+
+/// Whether an entry's raw or cleaned text, or app name, contains `needle`
+/// (already lowercased). Unicode-aware, unlike SQLite's ASCII-only `LIKE`.
+fn entry_matches(entry: &HistoryEntry, needle: &str) -> bool {
+    let hit = |text: &str| text.to_lowercase().contains(needle);
+    hit(&entry.transcription_text)
+        || entry.post_processed_text.as_deref().is_some_and(hit)
+        || entry.app_name.as_deref().is_some_and(hit)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -968,7 +1329,9 @@ mod tests {
                 transcription_text TEXT NOT NULL,
                 post_processed_text TEXT,
                 post_process_prompt TEXT,
-                post_process_requested BOOLEAN NOT NULL DEFAULT 0
+                post_process_requested BOOLEAN NOT NULL DEFAULT 0,
+                duration_ms INTEGER,
+                app_name TEXT
             );",
         )
         .expect("create transcription_history table");
@@ -1021,6 +1384,61 @@ mod tests {
         assert_eq!(entry.timestamp, 200);
         assert_eq!(entry.transcription_text, "second");
         assert_eq!(entry.post_processed_text.as_deref(), Some("processed"));
+    }
+
+    #[test]
+    fn search_is_case_insensitive_beyond_ascii() {
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "Über die Straße", None);
+        insert_entry(&conn, 200, "ПРИВЕТ world", None);
+        assert_eq!(search(&conn, "über", None, None).entries.len(), 1);
+        assert_eq!(search(&conn, "STRAßE", None, None).entries.len(), 1);
+        assert_eq!(search(&conn, "привет", None, None).entries.len(), 1);
+        assert!(search(&conn, "nowhere", None, None).entries.is_empty());
+    }
+
+    #[test]
+    fn samples_convert_to_milliseconds() {
+        assert_eq!(samples_to_duration_ms(16_000), 1_000);
+        assert_eq!(samples_to_duration_ms(8_000), 500);
+        assert_eq!(samples_to_duration_ms(0), 0);
+    }
+
+    fn search(
+        conn: &Connection,
+        q: &str,
+        cursor: Option<i64>,
+        limit: Option<usize>,
+    ) -> PaginatedHistory {
+        HistoryManager::search_history_entries_with_conn(conn, q, cursor, limit).expect("search")
+    }
+
+    #[test]
+    fn search_matches_raw_and_cleaned_text_and_paginates() {
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "buy milk", None);
+        insert_entry(&conn, 200, "um the report", Some("The quarterly report."));
+        insert_entry(&conn, 300, "report the bug", None);
+        insert_entry(&conn, 400, "unrelated", None);
+        insert_entry(&conn, 500, "100% done", None);
+
+        let page = search(&conn, "REPORT", None, Some(1));
+        assert_eq!(page.entries.len(), 1);
+        assert_eq!(page.entries[0].timestamp, 300);
+        assert!(page.has_more);
+
+        let next = search(&conn, "report", Some(page.entries[0].id), Some(10));
+        assert_eq!(next.entries.len(), 1);
+        assert_eq!(next.entries[0].timestamp, 200);
+        assert!(!next.has_more);
+
+        assert_eq!(search(&conn, "quarterly", None, None).entries.len(), 1);
+
+        // Wildcards are literal: "0%" only matches the entry containing it.
+        let literal = search(&conn, "0%", None, None);
+        assert_eq!(literal.entries.len(), 1);
+        assert_eq!(literal.entries[0].timestamp, 500);
+        assert!(search(&conn, "_", None, None).entries.is_empty());
     }
 
     #[test]
@@ -1343,5 +1761,94 @@ mod tests {
         assert_eq!(removed, 0);
         assert_eq!(rows(&f), vec!["typist-1.wav"]);
         assert_eq!(pending(&f), 0, "its file must not be queued for deletion");
+    }
+
+    // ---- Dictation statistics ----
+
+    fn history_id(conn: &Connection, timestamp: i64) -> i64 {
+        conn.query_row(
+            "SELECT id FROM transcription_history WHERE timestamp = ?1",
+            params![timestamp],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn migration_seeds_stats_from_existing_history() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = setup_conn();
+        insert_entry(&conn, 100, "um hello world", Some("Hello, world."));
+        insert_entry(&conn, 200, "", None);
+        conn.execute_batch(DICTATION_STATS_MIGRATION)
+            .expect("stats migration");
+
+        let completed = HistoryManager::complete_pending_stats_with(&conn, dir.path()).unwrap();
+        assert_eq!(completed, 2);
+        // Nothing left to complete on the next start.
+        assert_eq!(
+            HistoryManager::complete_pending_stats_with(&conn, dir.path()).unwrap(),
+            0
+        );
+
+        let stats = HistoryManager::stats_entries_with_conn(&conn).unwrap();
+        assert_eq!(stats.len(), 2);
+        assert_eq!(stats[0].timestamp, 100);
+        assert_eq!(stats[0].raw_words, 3);
+        assert_eq!(stats[0].final_words, 2);
+        assert_eq!(stats[0].cleaned_words, 1);
+        assert_eq!(stats[1].raw_words, 0);
+    }
+
+    #[test]
+    fn retried_dictation_updates_its_stats() {
+        let conn = setup_conn();
+        conn.execute_batch(DICTATION_STATS_MIGRATION)
+            .expect("stats migration");
+        insert_entry(&conn, 100, "", None);
+        let id = history_id(&conn, 100);
+
+        // A retry of a row with no stats yet creates them.
+        let text = TextStats::from_texts("one two three", None);
+        HistoryManager::update_stats(&conn, id, text, Some(2)).unwrap();
+        let stats = HistoryManager::stats_entries_with_conn(&conn).unwrap();
+        assert_eq!(stats.len(), 1);
+        assert_eq!(stats[0].raw_words, 3);
+        assert_eq!(stats[0].correction_hits, 2);
+
+        // An unknown correction count keeps the stored one.
+        let text = TextStats::from_texts("one two", None);
+        HistoryManager::update_stats(&conn, id, text, None).unwrap();
+        let stats = HistoryManager::stats_entries_with_conn(&conn).unwrap();
+        assert_eq!(stats[0].raw_words, 2);
+        assert_eq!(stats[0].correction_hits, 2);
+    }
+
+    #[test]
+    fn stats_survive_retention() {
+        let mut f = fixture();
+        add(&f, "typist-1.wav", NOW - 10 * DAY, false, true);
+        add(&f, "typist-2.wav", NOW - DAY, false, true);
+        for ts in [NOW - 10 * DAY, NOW - DAY] {
+            let id = history_id(&f.conn, ts);
+            let metadata = EntryMetadata {
+                duration_ms: Some(1_000),
+                app_name: Some("Slack".to_string()),
+                correction_hits: 1,
+            };
+            let text = TextStats::from_texts("x", None);
+            HistoryManager::record_stats(&f.conn, id, ts, text, &metadata).unwrap();
+        }
+
+        let r = run(&mut f, RecordingRetentionPeriod::Days3, 0, &FsRemover);
+        assert_eq!(r.entries_removed, 1);
+        assert_eq!(rows(&f), vec!["typist-2.wav"]);
+
+        // The transcript and audio are gone, the statistics are not.
+        let stats = HistoryManager::stats_entries_with_conn(&f.conn).unwrap();
+        assert_eq!(stats.len(), 2);
+        assert_eq!(stats[0].timestamp, NOW - 10 * DAY);
+        assert_eq!(stats[0].app_name.as_deref(), Some("Slack"));
+        assert_eq!(stats[0].correction_hits, 1);
     }
 }

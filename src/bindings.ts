@@ -935,6 +935,27 @@ async isLaptop() : Promise<Result<boolean, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async searchHistoryEntries(query: string, cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("search_history_entries", { query, cursor, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Usage statistics for the Insights view, computed locally from history.
+ * `utc_offset_minutes` is the user's offset from UTC (e.g. 60 for UTC+1),
+ * so days and hours are the user's local ones.
+ */
+async getInsights(utcOffsetMinutes: number) : Promise<Result<InsightsSummary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_insights", { utcOffsetMinutes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async updateSnippets(snippets: Snippet[]) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_snippets", { snippets }) };
@@ -1046,6 +1067,7 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
 defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[] }
+export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { whisper: string[]; ort: string[]; gpu_devices: GpuDeviceOption[] }
@@ -1053,10 +1075,23 @@ export type BindingResponse = { success: boolean; binding: ShortcutBinding | nul
 export type CleanupLevel = "none" | "light" | "medium" | "high"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+export type DayActivity = { 
+/**
+ * Local calendar day, `YYYY-MM-DD`.
+ */
+date: string; dictations: number; words: number }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type GpuDeviceOption = { id: number; name: string; total_vram_mb: number }
 export type HistoryEditResult = { entry: HistoryEntry; suggested_words: string[]; added_words: string[] }
-export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean }
+export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
+/**
+ * Length of the recording in milliseconds, if known.
+ */
+duration_ms: number | null; 
+/**
+ * Frontmost application when the dictation finished, if known.
+ */
+app_name: string | null }
 export type HistoryUpdatePayload = { action: "added"; entry: HistoryEntry } | { action: "updated"; entry: HistoryEntry } | { action: "deleted"; id: number } | { action: "toggled"; id: number }
 /**
  * Result of changing keyboard implementation
@@ -1066,6 +1101,39 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+export type InsightsSummary = { 
+/**
+ * Words in the text that was pasted (cleaned when available).
+ */
+total_words: number; total_dictations: number; 
+/**
+ * Sum of known recording lengths.
+ */
+total_duration_seconds: number; 
+/**
+ * Spoken (raw) words per minute over recordings with a known length.
+ */
+average_wpm: number; 
+/**
+ * Raw words removed or changed by post-processing.
+ */
+words_cleaned_up: number; 
+/**
+ * User-taught phrase corrections applied across all dictations.
+ */
+replacements: number; current_streak_days: number; longest_streak_days: number; active_days: number; top_apps: AppUsage[]; 
+/**
+ * Days with activity in the last [`HEATMAP_DAYS`], oldest first.
+ */
+daily_activity: DayActivity[]; 
+/**
+ * Dictations per local hour of day, index 0 = midnight.
+ */
+hourly_activity: number[]; 
+/**
+ * The user's local date "now", `YYYY-MM-DD`, to anchor the heatmap.
+ */
+today: string }
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"

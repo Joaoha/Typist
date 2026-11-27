@@ -20,8 +20,12 @@
     "debug": "デバッグ",
     "about": "概要",
     "snippets": "Snippets",
+    "home": "Home",
+    "insights": "Insights",
     "dictionary": "Dictionary",
-    "style": "Style"
+    "style": "Style",
+    "settings": "Settings",
+    "navigation": "Main navigation"
   },
   "onboarding": {
     "subtitle": "開始するには、文字起こしモデルを選択してください",
@@ -838,5 +842,109 @@
       "dismiss": "Dismiss",
       "added": "Added to dictionary: {{words}}"
     }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "subtitle": "Everything you've dictated, ready to copy, replay or fix.",
+    "stats": {
+      "totalWords": "total words",
+      "wpm": "wpm",
+      "streak_one": "day streak",
+      "streak_other": "day streak",
+      "seeInsights": "See all insights"
+    },
+    "feed": {
+      "title": "Recent dictations",
+      "searchPlaceholder": "Search dictations",
+      "clearSearch": "Clear search",
+      "loading": "Loading dictations...",
+      "empty": "No dictations yet. Press your shortcut and start talking.",
+      "noResults": "No dictations match \"{{query}}\".",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyError": "Couldn't copy to the clipboard.",
+      "retry": "Re-transcribe",
+      "retryError": "Re-transcribing failed. Please try again.",
+      "transcribing": "Transcribing...",
+      "failed": "Transcription failed. Use re-transcribe to try again.",
+      "showOriginal": "Show original",
+      "showEdited": "Show edited",
+      "originalBadge": "Original",
+      "play": "Play recording",
+      "hidePlayer": "Hide player",
+      "save": "Star",
+      "unsave": "Unstar",
+      "delete": "Delete",
+      "deleteError": "Couldn't delete this dictation.",
+      "inApp": "in {{app}}",
+      "retentionLimit_one": "Only your most recent dictation is kept here.",
+      "retentionLimit_other": "Only your most recent {{count}} dictations are kept here.",
+      "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
+      "retentionInsights": "Insights still counts every dictation.",
+      "retentionAction": "Change retention"
+    }
+  },
+  "insights": {
+    "title": "Insights",
+    "subtitle": "Calculated on this device from every dictation, including ones whose transcripts have been removed by retention.",
+    "loading": "Crunching your numbers...",
+    "error": "Couldn't load insights.",
+    "empty": "Dictate a few times and your stats will appear here.",
+    "cards": {
+      "totalWords": "Total words",
+      "averageWpm": "Average speed",
+      "wpmUnit": "wpm",
+      "wordsCleanedUp": "Words cleaned up",
+      "replacements": "Replacements",
+      "dictations": "Dictations",
+      "timeDictating": "Time dictating",
+      "currentStreak": "Current streak",
+      "longestStreak": "Longest streak",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "minutes": "{{count}} min",
+      "hours": "{{hours}} h {{minutes}} min"
+    },
+    "hints": {
+      "averageWpm": "Spoken words divided by recording time.",
+      "wordsCleanedUp": "Words removed or changed by post-processing.",
+      "replacements": "Dictionary corrections applied to your dictations."
+    },
+    "heatmap": {
+      "title": "Activity",
+      "activeDays_one": "{{count}} active day in the last year",
+      "activeDays_other": "{{count}} active days in the last year",
+      "cell_one": "{{count}} word on {{date}}",
+      "cell_other": "{{count}} words on {{date}}",
+      "less": "Less",
+      "more": "More"
+    },
+    "topApps": {
+      "title": "Top apps",
+      "empty": "App names are recorded for new dictations from now on.",
+      "dictations_one": "{{count}} dictation",
+      "dictations_other": "{{count}} dictations"
+    },
+    "hours": {
+      "title": "Most active hours",
+      "peak": "You dictate most around {{hour}}.",
+      "none": "No activity yet.",
+      "bar_one": "{{hour}}: {{count}} dictation",
+      "bar_other": "{{hour}}: {{count}} dictations"
+    }
+  },
+  "dictionaryPage": {
+    "title": "Dictionary",
+    "description": "Teach Typist the names, jargon and spellings you use so they come out right every time."
+  },
+  "settingsShell": {
+    "title": "Settings",
+    "tabsLabel": "Settings sections"
   }
 }
