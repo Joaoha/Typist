@@ -184,7 +184,8 @@ pub fn get_meeting(conn: &Connection, id: i64) -> Result<Option<MeetingDetail>> 
     }))
 }
 
-/// Delete a meeting and its segments. Returns `false` if it did not exist.
+/// Delete a meeting, its segments and its asset rows (the caller removes the
+/// asset files). Returns `false` if it did not exist.
 /// Segments are deleted explicitly rather than relying on `ON DELETE
 /// CASCADE`, which SQLite only honours when foreign keys are enabled on the
 /// connection (a build-time default that this code should not depend on).
@@ -192,6 +193,10 @@ pub fn delete_meeting(conn: &mut Connection, id: i64) -> Result<bool> {
     let tx = conn.transaction()?;
     tx.execute(
         "DELETE FROM meeting_segments WHERE meeting_id = ?1",
+        params![id],
+    )?;
+    tx.execute(
+        "DELETE FROM meeting_assets WHERE meeting_id = ?1",
         params![id],
     )?;
     let removed = tx.execute("DELETE FROM meetings WHERE id = ?1", params![id])?;
@@ -225,6 +230,94 @@ pub fn set_summary(conn: &Connection, id: i64, summary: &str) -> Result<()> {
     Ok(())
 }
 
+/// A `LIKE` pattern matching `query` anywhere, with `%`, `_` and the escape
+/// character (a backslash) escaped.
+fn like_pattern(query: &str) -> String {
+    let mut out = String::with_capacity(query.len() + 2);
+    out.push('%');
+    for c in query.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('%');
+    out
+}
+
+/// Characters of context kept on each side of a search match.
+const SNIPPET_CONTEXT_CHARS: usize = 60;
+
+/// A one-line excerpt of `text` around the first case-insensitive occurrence
+/// of `query`, with ellipses where it was cut. `None` if it does not occur.
+pub fn search_snippet(text: &str, query: &str) -> Option<String> {
+    let flat: Vec<char> = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .collect();
+    let fold = |c: char| c.to_lowercase().next().unwrap_or(c);
+    let needle: Vec<char> = query.trim().chars().map(fold).collect();
+    if needle.is_empty() || needle.len() > flat.len() {
+        return None;
+    }
+    let hay: Vec<char> = flat.iter().copied().map(fold).collect();
+    let at = (0..=hay.len() - needle.len()).find(|&i| hay[i..i + needle.len()] == needle[..])?;
+    let start = at.saturating_sub(SNIPPET_CONTEXT_CHARS);
+    let end = (at + needle.len() + SNIPPET_CONTEXT_CHARS).min(flat.len());
+    let mut out = String::new();
+    if start > 0 {
+        out.push('…');
+    }
+    out.push_str(flat[start..end].iter().collect::<String>().trim());
+    if end < flat.len() {
+        out.push('…');
+    }
+    Some(out)
+}
+
+/// Meetings whose title, transcript or screenshot captions contain `query`
+/// (case-insensitive for ASCII), newest first. The preview of each result is
+/// an excerpt around the first transcript match when there is one. A blank
+/// query lists every meeting.
+pub fn search_meetings(conn: &Connection, query: &str) -> Result<Vec<MeetingSummary>> {
+    let query = query.trim();
+    if query.is_empty() {
+        return list_meetings(conn);
+    }
+    let pattern = like_pattern(query);
+    let mut stmt = conn.prepare(
+        "SELECT m.id FROM meetings m
+         WHERE m.title LIKE ?1 ESCAPE '\\'
+            OR EXISTS (SELECT 1 FROM meeting_segments s
+                       WHERE s.meeting_id = m.id AND s.text LIKE ?1 ESCAPE '\\')
+            OR EXISTS (SELECT 1 FROM meeting_assets a
+                       WHERE a.meeting_id = m.id AND a.caption LIKE ?1 ESCAPE '\\')",
+    )?;
+    let ids = stmt
+        .query_map(params![pattern], |row| row.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<std::collections::HashSet<i64>>>()?;
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut results = Vec::new();
+    for mut summary in list_meetings(conn)? {
+        if !ids.contains(&summary.id) {
+            continue;
+        }
+        let snippet = get_segments(conn, summary.id)?
+            .iter()
+            .find_map(|seg| search_snippet(&seg.text, query));
+        if let Some(snippet) = snippet {
+            summary.preview = snippet;
+        }
+        results.push(summary);
+    }
+    Ok(results)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,6 +325,8 @@ mod tests {
     fn conn() -> Connection {
         let conn = Connection::open_in_memory().expect("open in-memory db");
         conn.execute_batch(MEETINGS_MIGRATION).expect("migrate");
+        conn.execute_batch(super::super::assets::MEETING_ASSETS_MIGRATION)
+            .expect("migrate assets");
         conn
     }
 
@@ -335,5 +430,71 @@ mod tests {
             seg(1, 2, 3, "two"),
         ];
         assert_eq!(transcript_text(&segs), "one\ntwo");
+    }
+
+    #[test]
+    fn search_matches_title_transcript_and_captions() {
+        let mut c = conn();
+        let a = create_meeting(&c, "Budget review", 100, false).unwrap();
+        let b = create_meeting(&c, "Standup", 200, false).unwrap();
+        let d = create_meeting(&c, "Retro", 300, false).unwrap();
+        insert_segment(
+            &mut c,
+            &seg(b, 0, 1000, "We talked about the BUDGET for Q3"),
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO meeting_assets (meeting_id, kind, file_name, mime, caption, offset_ms, created_at)
+             VALUES (?1, 'screenshot', 's.png', 'image/png', 'budget slide', 0, 0)",
+            [d],
+        )
+        .unwrap();
+
+        let hits = search_meetings(&c, "  budget ").unwrap();
+        let ids: Vec<_> = hits.iter().map(|m| m.id).collect();
+        assert_eq!(ids, [d, b, a], "newest first");
+        assert_eq!(hits[1].preview, "We talked about the BUDGET for Q3");
+
+        assert!(search_meetings(&c, "nothing like this").unwrap().is_empty());
+        assert_eq!(search_meetings(&c, "   ").unwrap().len(), 3);
+        // LIKE wildcards in the query are literal.
+        assert!(search_meetings(&c, "%").unwrap().is_empty());
+        assert!(search_meetings(&c, "_").unwrap().is_empty());
+    }
+
+    #[test]
+    fn snippet_is_cut_around_the_match() {
+        assert_eq!(
+            search_snippet("Hello World", "world").as_deref(),
+            Some("Hello World")
+        );
+        assert_eq!(search_snippet("abc", "x"), None);
+        assert_eq!(search_snippet("abc", " "), None);
+        let long = format!("{} needle {}", "a ".repeat(100), "b ".repeat(100));
+        let snip = search_snippet(&long, "NEEDLE").unwrap();
+        assert!(snip.starts_with('…') && snip.ends_with('…'));
+        assert!(snip.contains("needle"));
+        assert!(snip.chars().count() <= 2 * SNIPPET_CONTEXT_CHARS + 6 + 2);
+        assert_eq!(
+            search_snippet("Ünïcode text", "ünï").as_deref(),
+            Some("Ünïcode text")
+        );
+    }
+
+    #[test]
+    fn delete_removes_asset_rows() {
+        let mut c = conn();
+        let a = create_meeting(&c, "A", 1, false).unwrap();
+        c.execute(
+            "INSERT INTO meeting_assets (meeting_id, kind, file_name, mime, offset_ms, created_at)
+             VALUES (?1, 'screenshot', 's.png', 'image/png', 0, 0)",
+            [a],
+        )
+        .unwrap();
+        assert!(delete_meeting(&mut c, a).unwrap());
+        let left: i64 = c
+            .query_row("SELECT COUNT(*) FROM meeting_assets", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
     }
 }

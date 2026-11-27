@@ -1,29 +1,32 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask, open } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   Check,
   Copy,
+  FileDown,
   Loader2,
   Pencil,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
-import { commands, type MeetingDetail } from "@/bindings";
+import { commands, type MeetingAsset, type MeetingDetail } from "@/bindings";
 import { useSettings } from "@/hooks/useSettings";
 import { formatDateTime } from "@/utils/dateFormat";
-import {
-  buildTranscriptText,
-  formatDuration,
-  formatOffsetMs,
-} from "@/utils/meetingFormat";
+import { buildTranscriptText, formatDuration } from "@/utils/meetingFormat";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
+import {
+  listenMeetingAsset,
+  listenMeetingSegment,
+  mergeAsset,
+  mergeSegment,
+} from "./meetingEvents";
+import { MeetingTimeline } from "./MeetingScreenshots";
 import { SendToProject } from "../../agent-system/SendToProject";
-import { listenMeetingSegment, mergeSegment } from "./meetingEvents";
 
 interface MeetingDetailViewProps {
   meetingId: number;
@@ -49,6 +52,8 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [savingTitle, setSavingTitle] = useState(false);
+  const [assets, setAssets] = useState<MeetingAsset[]>([]);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,6 +80,75 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    commands
+      .listMeetingAssets(meetingId)
+      .then((result) => {
+        if (cancelled) return;
+        if (result.status === "ok") setAssets(result.data);
+        else console.error("Failed to load meeting screenshots:", result.error);
+      })
+      .catch((error) =>
+        console.error("Failed to load meeting screenshots:", error),
+      );
+    const unlisten = listenMeetingAsset((asset) => {
+      if (asset.meeting_id === meetingId) {
+        setAssets((prev) => mergeAsset(prev, asset));
+      }
+    });
+    return () => {
+      cancelled = true;
+      unlisten.then((fn) => fn());
+    };
+  }, [meetingId]);
+
+  const handleAssetChanged = useCallback(
+    (asset: MeetingAsset | null, id: number) => {
+      setAssets((prev) =>
+        asset
+          ? prev.map((a) => (a.id === id ? asset : a))
+          : prev.filter((a) => a.id !== id),
+      );
+    },
+    [],
+  );
+
+  const handleExport = async () => {
+    if (!meeting) return;
+    let dir: string | null = null;
+    try {
+      const picked = await open({
+        directory: true,
+        multiple: false,
+        title: t("settings.meetings.export.chooseFolder"),
+      });
+      dir = typeof picked === "string" ? picked : null;
+    } catch (error) {
+      console.error("Failed to open the folder picker:", error);
+    }
+    if (!dir) return;
+    setExporting(true);
+    try {
+      const result = await commands.exportMeetingMarkdown(meeting.id, dir);
+      if (result.status === "ok") {
+        toast.success(
+          t("settings.meetings.export.done", { path: result.data }),
+        );
+      } else {
+        toast.error(
+          t("settings.meetings.export.error", { error: result.error }),
+        );
+      }
+    } catch (error) {
+      toast.error(
+        t("settings.meetings.export.error", { error: String(error) }),
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // A just-stopped meeting may still be finalising: pick up trailing segments.
   useEffect(() => {
@@ -280,6 +354,19 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
                 <Button
                   variant="ghost"
                   size="sm"
+                  onClick={handleExport}
+                  disabled={exporting}
+                  title={t("settings.meetings.export.button")}
+                >
+                  {exporting ? (
+                    <Loader2 width={14} height={14} className="animate-spin" />
+                  ) : (
+                    <FileDown width={14} height={14} />
+                  )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={startRename}
                   title={t("settings.meetings.detail.rename")}
                 >
@@ -397,20 +484,13 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
               </span>
             </Button>
           </div>
-          {hasTranscript ? (
+          {hasTranscript || assets.length > 0 ? (
             <div className="flex flex-col gap-2">
-              {meeting.segments
-                .filter((s) => s.text.trim().length > 0)
-                .map((seg) => (
-                  <div key={seg.start_ms} className="flex gap-3 text-sm">
-                    <span className="font-mono text-xs text-mid-gray pt-0.5 shrink-0 tabular-nums">
-                      {formatOffsetMs(seg.start_ms)}
-                    </span>
-                    <p className="text-text/90 select-text whitespace-pre-wrap break-words">
-                      {seg.text}
-                    </p>
-                  </div>
-                ))}
+              <MeetingTimeline
+                segments={meeting.segments}
+                assets={assets}
+                onAssetChanged={handleAssetChanged}
+              />
             </div>
           ) : (
             <p className="text-sm text-text/50 italic">

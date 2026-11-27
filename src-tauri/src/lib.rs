@@ -1,4 +1,5 @@
 mod actions;
+mod active_app;
 mod agent_system;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
@@ -9,18 +10,24 @@ mod clipboard;
 mod commands;
 mod helpers;
 mod input;
+mod insights;
 mod llm_client;
 mod managers;
 mod overlay;
 pub mod portable;
+mod scratchpad;
 mod security;
 mod settings;
 mod shortcut;
 mod signal_handle;
 mod transcription_coordinator;
+mod transforms;
 mod tray;
 mod tray_i18n;
 mod utils;
+// Wispr-parity dictation tools (snippets, dictionary, backtrack, style).
+mod frontmost_app;
+mod text_pipeline;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -181,6 +188,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Retention runs at startup and then periodically, independent of user
     // activity (it also retries deletions that failed earlier).
     history_manager.start_retention_worker();
+
+    // Meeting auto-record: watches for calls while the setting is on.
+    managers::call_detect::start_call_detector(app_handle);
 
     // The webview may load recordings for playback, and nothing else: the
     // static asset/fs scopes cover the default data directory, and the exact
@@ -673,6 +683,46 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::rename_meeting,
             commands::meeting::summarise_meeting,
             commands::meeting::is_system_audio_capture_supported,
+            commands::history::search_history_entries,
+            commands::history::get_insights,
+            commands::dictation_tools::update_snippets,
+            commands::dictation_tools::update_starred_words,
+            commands::dictation_tools::change_dictionary_auto_add_setting,
+            commands::dictation_tools::change_backtrack_enabled_setting,
+            commands::dictation_tools::change_cleanup_level_setting,
+            commands::dictation_tools::update_style_tones,
+            commands::dictation_tools::update_app_category_rules,
+            commands::dictation_tools::edit_history_entry_text,
+            transforms::commands::get_transforms,
+            transforms::commands::add_custom_transform,
+            transforms::commands::update_custom_transform,
+            transforms::commands::delete_custom_transform,
+            transforms::commands::set_transform_shortcut,
+            transforms::commands::set_transform_after_dictation,
+            transforms::commands::change_command_mode_enabled_setting,
+            transforms::pick_transform,
+            transforms::cancel_transform_picker,
+            scratchpad::toggle_scratchpad_window,
+            scratchpad::get_scratchpad,
+            scratchpad::create_scratchpad_note,
+            scratchpad::update_scratchpad_note,
+            scratchpad::rename_scratchpad_note,
+            scratchpad::delete_scratchpad_note,
+            scratchpad::set_active_scratchpad_note,
+            scratchpad::snapshot_scratchpad_note,
+            scratchpad::restore_scratchpad_version,
+            commands::meeting::capture_meeting_screenshot,
+            commands::meeting::list_meeting_assets,
+            commands::meeting::read_meeting_asset,
+            commands::meeting::read_meeting_asset_thumbnail,
+            commands::meeting::update_meeting_asset_caption,
+            commands::meeting::delete_meeting_asset,
+            commands::meeting::search_meetings,
+            commands::meeting::export_meeting_markdown,
+            commands::meeting::change_meeting_auto_record_setting,
+            commands::meeting::change_meeting_auto_record_apps_setting,
+            commands::meeting::change_meeting_auto_stop_grace_setting,
+            commands::meeting::change_meeting_screenshot_target_setting,
             agent_system::commands::agent_system_get_status,
             agent_system::commands::agent_system_set_server_url,
             agent_system::commands::agent_system_start_pairing,

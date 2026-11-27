@@ -8,7 +8,11 @@
     "stopMeeting": "회의 녹음 중지",
     "model": "모델",
     "quit": "종료",
-    "cancel": "취소"
+    "cancel": "취소",
+    "callDetectedTitle": "Call detected",
+    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
+    "callDetectedRecord": "Record",
+    "callDetectedDismiss": "Dismiss"
   },
   "sidebar": {
     "general": "일반",
@@ -18,7 +22,16 @@
     "history": "히스토리",
     "meetings": "회의",
     "debug": "디버그",
-    "about": "정보"
+    "about": "정보",
+    "snippets": "Snippets",
+    "home": "Home",
+    "insights": "Insights",
+    "dictionary": "Dictionary",
+    "style": "Style",
+    "settings": "Settings",
+    "navigation": "Main navigation",
+    "transforms": "Transforms",
+    "scratchpad": "Scratchpad"
   },
   "onboarding": {
     "subtitle": "시작하려면 음성 인식 모델을 선택하세요",
@@ -184,6 +197,26 @@
           "transcribe_with_post_process": {
             "name": "후처리 단축키",
             "description": "선택 사항: 항상 AI 후처리를 적용하는 전용 단축키입니다."
+          },
+          "transform_picker": {
+            "name": "Transform Selection",
+            "description": "Opens the transform picker for the text you have selected."
+          },
+          "command_mode": {
+            "name": "Command Mode",
+            "description": "Hold, speak an instruction, then release to apply it to the selected text."
+          },
+          "scratchpad_toggle": {
+            "name": "Scratchpad",
+            "description": "Shows or hides the floating scratchpad."
+          },
+          "toggle_meeting": {
+            "name": "Meeting Recording Shortcut",
+            "description": "Starts or stops recording a meeting from anywhere."
+          },
+          "meeting_screenshot": {
+            "name": "Meeting Screenshot Shortcut",
+            "description": "Adds a screenshot to the meeting being recorded, at the current point in the transcript."
           }
         },
         "errors": {
@@ -539,7 +572,77 @@
       "errors": {
         "startFailed": "Couldn't start the meeting recording: {{detail}}",
         "stopFailed": "Couldn't stop the meeting recording cleanly: {{detail}}",
-        "transcriptionFailed": "Part of the meeting couldn't be transcribed. Check that a model is downloaded and selected. ({{detail}})"
+        "transcriptionFailed": "Part of the meeting couldn't be transcribed. Check that a model is downloaded and selected. ({{detail}})",
+        "screenshotFailed": "Couldn't take the meeting screenshot: {{detail}}"
+      },
+      "screenshots": {
+        "take": "Screenshot",
+        "takeScreen": "Capture screen",
+        "takeWindow": "Capture window",
+        "captionPlaceholder": "Caption (optional)",
+        "added": "Screenshot added to the meeting",
+        "error": "Couldn't take the screenshot: {{error}}",
+        "alt": "Screenshot at {{time}}",
+        "untitled": "Screenshot",
+        "loadError": "Couldn't load the screenshot.",
+        "editCaption": "Edit caption",
+        "saveCaption": "Save caption",
+        "cancelCaption": "Cancel",
+        "captionError": "Couldn't save the caption: {{error}}",
+        "delete": "Delete screenshot",
+        "deleteTitle": "Delete screenshot",
+        "deleteConfirm": "Delete the screenshot at {{time}}? This can't be undone.",
+        "deleteError": "Couldn't delete the screenshot: {{error}}",
+        "open": "Open screenshot",
+        "close": "Close",
+        "previous": "Previous screenshot",
+        "next": "Next screenshot",
+        "count": "Screenshots: {{count}}"
+      },
+      "search": {
+        "placeholder": "Search meetings by title or transcript",
+        "clear": "Clear search",
+        "noResults": "No meetings match \"{{query}}\".",
+        "error": "Couldn't search meetings: {{error}}"
+      },
+      "export": {
+        "button": "Export markdown",
+        "exporting": "Exporting...",
+        "chooseFolder": "Choose a folder for the export",
+        "done": "Exported to {{path}}",
+        "error": "Couldn't export the meeting: {{error}}"
+      },
+      "autoRecord": {
+        "title": "Auto-record calls",
+        "description": "Notice when a call starts in a meeting app and record it, then stop a few moments after the call ends.",
+        "mode": {
+          "label": "When a call starts",
+          "description": "Ask shows a prompt with Record and Dismiss. Always starts recording straight away.",
+          "off": "Do nothing",
+          "ask": "Ask",
+          "always": "Always record"
+        },
+        "apps": {
+          "label": "Apps to watch",
+          "description": "Only calls in the apps switched on here are detected.",
+          "teams": "Microsoft Teams",
+          "zoom": "Zoom",
+          "meet": "Google Meet (in a browser)",
+          "webex": "Webex",
+          "slack": "Slack huddles"
+        },
+        "grace": {
+          "label": "Stop after the call ends",
+          "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
+          "value": "{{seconds}} s"
+        },
+        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+      },
+      "screenshotTarget": {
+        "label": "Screenshot shortcut captures",
+        "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
+        "screen": "The whole screen",
+        "activeWindow": "The active window"
       }
     },
     "debug": {
@@ -734,7 +837,310 @@
   },
   "overlay": {
     "transcribing": "텍스트로 변환 중...",
-    "processing": "처리 중..."
+    "processing": "처리 중...",
+    "errors": {
+      "not_configured": "Set up AI post-processing",
+      "request_failed": "AI request failed",
+      "empty_response": "No text returned",
+      "no_selection": "Select text first",
+      "capture_failed": "Could not read selection",
+      "paste_failed": "Could not paste",
+      "busy": "Transform already running",
+      "unknown_transform": "Transform not found",
+      "picker_failed": "Could not open picker",
+      "no_instruction": "No instruction heard",
+      "generic": "Transform failed"
+    }
+  },
+  "dictation": {
+    "snippets": {
+      "title": "Snippets",
+      "description": "Say a cue and Typist pastes the saved text instead. A cue said on its own always expands; cues of two or more words also expand inside a longer dictation.",
+      "cueLabel": "Spoken cue",
+      "cuePlaceholder": "e.g. my calendar link",
+      "expansionLabel": "Expands to",
+      "expansionPlaceholder": "The text to paste",
+      "formattingHint": "Formatting: **bold**, [link text](https://example.com), and lines starting with - or 1. for lists. Pasted as rich text where the app supports it.",
+      "add": "Add snippet",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete",
+      "empty": "No snippets yet.",
+      "duplicate": "A snippet with the cue \"{{cue}}\" already exists",
+      "embeddedHint": "Only cues of two or more words can expand inside a longer dictation.",
+      "embeddedLabel": "Also expand inside a longer dictation",
+      "embeddedDescription": "Off by default, so the cue only expands when it is all you say."
+    },
+    "dictionary": {
+      "title": "Dictionary",
+      "description": "Names, jargon and acronyms Typist should spell exactly. Starred terms get priority with the speech model and post-processing.",
+      "addPlaceholder": "Add a word or name",
+      "add": "Add",
+      "duplicate": "\"{{word}}\" is already in your dictionary",
+      "remove": "Remove {{word}}",
+      "star": "Star {{word}}",
+      "unstar": "Unstar {{word}}",
+      "uses": "{{count}} uses",
+      "sortLabel": "Sort by",
+      "sort": {
+        "starred": "Starred first",
+        "uses": "Most used",
+        "alphabetical": "A to Z"
+      },
+      "empty": "Your dictionary is empty.",
+      "autoAdd": {
+        "label": "Auto-add corrected words",
+        "description": "When you edit a transcript in History, add new names and terms to the dictionary automatically instead of asking."
+      }
+    },
+    "style": {
+      "groups": {
+        "cleanup": "Cleanup",
+        "tones": "Tone by app",
+        "apps": "App categories"
+      },
+      "backtrack": {
+        "label": "Backtrack",
+        "description": "Remove wording you correct out loud: \"scratch that\" drops the previous sentence or clause, and \"actually …\" or \"I mean …\" replaces the phrase just before it."
+      },
+      "cleanupLevel": {
+        "title": "Cleanup level",
+        "description": "Light removes fillers and tidies punctuation on your device. Medium and High also rewrite with your post-processing provider, and behave like Light when none is set up.",
+        "options": {
+          "none": "None",
+          "light": "Light",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "needsPostProcessing": "Post-processing is off, so this level currently runs as Light. Turn on post-processing in Advanced settings, then choose a provider under Post Process."
+      },
+      "tones": {
+        "description": "The tone post-processing uses, chosen by the app you are dictating into.",
+        "categories": {
+          "personal": "Personal messages",
+          "workChat": "Work chat",
+          "email": "Email",
+          "other": "Other apps"
+        },
+        "options": {
+          "neutral": "Neutral",
+          "formal": "Formal",
+          "casual": "Casual",
+          "veryCasual": "Very casual"
+        }
+      },
+      "apps": {
+        "description": "Apps are matched by name, bundle ID or window title, top to bottom. The first match decides the category.",
+        "patternPlaceholder": "App name or window title word",
+        "add": "Add rule",
+        "remove": "Remove rule {{pattern}}",
+        "reset": "Restore defaults",
+        "empty": "No rules: every app uses the Other tone.",
+        "moveUp": "Move rule up",
+        "moveDown": "Move rule down"
+      }
+    },
+    "historyEdit": {
+      "edit": "Edit transcript",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saveError": "The transcript could not be saved",
+      "suggestions": "Add these to your dictionary?",
+      "addWord": "Add {{word}}",
+      "dismiss": "Dismiss",
+      "added": "Added to dictionary: {{words}}"
+    }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "subtitle": "Everything you've dictated, ready to copy, replay or fix.",
+    "stats": {
+      "totalWords": "total words",
+      "wpm": "wpm",
+      "streak_one": "day streak",
+      "streak_other": "day streak",
+      "seeInsights": "See all insights"
+    },
+    "feed": {
+      "title": "Recent dictations",
+      "searchPlaceholder": "Search dictations",
+      "clearSearch": "Clear search",
+      "loading": "Loading dictations...",
+      "empty": "No dictations yet. Press your shortcut and start talking.",
+      "noResults": "No dictations match \"{{query}}\".",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyError": "Couldn't copy to the clipboard.",
+      "retry": "Re-transcribe",
+      "retryError": "Re-transcribing failed. Please try again.",
+      "transcribing": "Transcribing...",
+      "failed": "Transcription failed. Use re-transcribe to try again.",
+      "showOriginal": "Show original",
+      "showEdited": "Show edited",
+      "originalBadge": "Original",
+      "play": "Play recording",
+      "hidePlayer": "Hide player",
+      "save": "Star",
+      "unsave": "Unstar",
+      "delete": "Delete",
+      "deleteError": "Couldn't delete this dictation.",
+      "inApp": "in {{app}}",
+      "retentionLimit_one": "Only your most recent dictation is kept here.",
+      "retentionLimit_other": "Only your most recent {{count}} dictations are kept here.",
+      "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
+      "retentionInsights": "Insights still counts every dictation.",
+      "retentionAction": "Change retention"
+    }
+  },
+  "insights": {
+    "title": "Insights",
+    "subtitle": "Calculated on this device from every dictation, including ones whose transcripts have been removed by retention.",
+    "loading": "Crunching your numbers...",
+    "error": "Couldn't load insights.",
+    "empty": "Dictate a few times and your stats will appear here.",
+    "cards": {
+      "totalWords": "Total words",
+      "averageWpm": "Average speed",
+      "wpmUnit": "wpm",
+      "wordsCleanedUp": "Words cleaned up",
+      "replacements": "Replacements",
+      "dictations": "Dictations",
+      "timeDictating": "Time dictating",
+      "currentStreak": "Current streak",
+      "longestStreak": "Longest streak",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "minutes": "{{count}} min",
+      "hours": "{{hours}} h {{minutes}} min"
+    },
+    "hints": {
+      "averageWpm": "Spoken words divided by recording time.",
+      "wordsCleanedUp": "Words removed or changed by post-processing.",
+      "replacements": "Dictionary corrections applied to your dictations."
+    },
+    "heatmap": {
+      "title": "Activity",
+      "activeDays_one": "{{count}} active day in the last year",
+      "activeDays_other": "{{count}} active days in the last year",
+      "cell_one": "{{count}} word on {{date}}",
+      "cell_other": "{{count}} words on {{date}}",
+      "less": "Less",
+      "more": "More"
+    },
+    "topApps": {
+      "title": "Top apps",
+      "empty": "App names are recorded for new dictations from now on.",
+      "dictations_one": "{{count}} dictation",
+      "dictations_other": "{{count}} dictations"
+    },
+    "hours": {
+      "title": "Most active hours",
+      "peak": "You dictate most around {{hour}}.",
+      "none": "No activity yet.",
+      "bar_one": "{{hour}}: {{count}} dictation",
+      "bar_other": "{{hour}}: {{count}} dictations"
+    }
+  },
+  "dictionaryPage": {
+    "title": "Dictionary",
+    "description": "Teach Typist the names, jargon and spellings you use so they come out right every time."
+  },
+  "settingsShell": {
+    "title": "Settings",
+    "tabsLabel": "Settings sections"
+  },
+  "transforms": {
+    "title": "Transforms",
+    "howTo": "Select text in any app, then press the Transform Selection shortcut and choose a transform. A transform with its own shortcut runs straight away.",
+    "setupNeeded": "Transforms and Command Mode use your AI post-processing provider. Turn on post-processing and choose a provider and model first.",
+    "shortcutGroup": "Shortcut",
+    "listGroup": "Transforms",
+    "builtInBadge": "Built-in",
+    "builtIn": {
+      "polish": {
+        "name": "Polish",
+        "description": "Fixes grammar, spelling and flow without changing the meaning."
+      },
+      "prompt_engineer": {
+        "name": "Prompt Engineer",
+        "description": "Turns rough notes into a clear, structured prompt for an AI assistant."
+      }
+    },
+    "addShortcut": "Add shortcut",
+    "removeShortcut": "Remove shortcut",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Confirm delete",
+    "create": "New transform",
+    "save": "Save",
+    "cancel": "Cancel",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Make it shorter",
+    "promptLabel": "Instructions",
+    "promptPlaceholder": "Describe how the selected text should be rewritten",
+    "afterDictation": {
+      "title": "Transform every dictation",
+      "description": "Runs the chosen transform on each dictation before it is pasted.",
+      "none": "Off"
+    },
+    "commandMode": {
+      "groupTitle": "Command Mode",
+      "toggleLabel": "Command Mode",
+      "toggleDescription": "Hold the Command Mode shortcut and speak an instruction. With text selected it edits the selection; with nothing selected it writes new text at the cursor."
+    },
+    "picker": {
+      "title": "Transform selection",
+      "hint": "Press 1-9 or Enter to choose, Esc to cancel",
+      "empty": "No transforms yet"
+    },
+    "errors": {
+      "not_configured": "Transforms need AI post-processing: {{detail}}",
+      "request_failed": "The AI provider request failed: {{detail}}",
+      "empty_response": "The AI provider returned no text.",
+      "no_selection": "Select some text first, then press the shortcut again.",
+      "capture_failed": "Could not read the selected text: {{detail}}",
+      "paste_failed": "Could not paste the result: {{detail}}",
+      "busy": "A transform is already running.",
+      "unknown_transform": "That transform no longer exists.",
+      "picker_failed": "Could not open the transform picker: {{detail}}",
+      "no_instruction": "No instruction was heard. Hold the shortcut and speak.",
+      "generic": "The transform did not complete.",
+      "saveFailed": "Could not save the transform: {{error}}",
+      "shortcutFailed": "Could not change the shortcut: {{error}}"
+    }
+  },
+  "scratchpad": {
+    "title": "Scratchpad",
+    "settingsDescription": "A floating notepad that stays on top of other windows. Dictation goes straight into it while it is focused, and each note keeps a version history.",
+    "open": "Open scratchpad",
+    "openDescription": "Shows the scratchpad window.",
+    "openButton": "Open",
+    "untitled": "Untitled",
+    "newNote": "New note",
+    "deleteNote": "Delete note",
+    "confirmDelete": "Delete this note?",
+    "confirm": "Delete",
+    "cancel": "Cancel",
+    "renameHint": "Double-click to rename",
+    "placeholder": "Start typing, or dictate while this window is focused",
+    "history": "History",
+    "hideHistory": "Close history",
+    "noVersions": "A version is saved each time you pause typing.",
+    "restore": "Restore",
+    "current": "Current",
+    "saving": "Saving",
+    "saved": "Saved",
+    "errors": {
+      "load": "Could not load the scratchpad: {{error}}",
+      "save": "Could not save the note: {{error}}"
+    }
   },
   "agentSystem": {
     "sidebar": "Agent System",

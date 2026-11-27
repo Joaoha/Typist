@@ -922,6 +922,125 @@ async isSystemAudioCaptureSupported() : Promise<boolean> {
     return await TAURI_INVOKE("is_system_audio_capture_supported");
 },
 /**
+ * Take a screenshot for the meeting being recorded and add it to its
+ * timeline at the current offset. `target` defaults to the
+ * `meeting_screenshot_target` setting.
+ */
+async captureMeetingScreenshot(target: MeetingScreenshotTarget | null, caption: string | null) : Promise<Result<MeetingAsset, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("capture_meeting_screenshot", { target, caption }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Assets of a meeting (screenshots), in time order.
+ */
+async listMeetingAssets(meetingId: number) : Promise<Result<MeetingAsset[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_meeting_assets", { meetingId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One asset with its full file contents as base64.
+ */
+async readMeetingAsset(assetId: number) : Promise<Result<MeetingAssetData, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_meeting_asset", { assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One asset with a small PNG thumbnail as base64 (the full image when no
+ * thumbnail exists).
+ */
+async readMeetingAssetThumbnail(assetId: number) : Promise<Result<MeetingAssetData, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_meeting_asset_thumbnail", { assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateMeetingAssetCaption(assetId: number, caption: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_meeting_asset_caption", { assetId, caption }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteMeetingAsset(assetId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_meeting_asset", { assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Meetings whose title, transcript or screenshot captions contain `query`.
+ */
+async searchMeetings(query: string) : Promise<Result<MeetingSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("search_meetings", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Export a meeting as a folder inside `dest_dir` holding `meeting.md` and an
+ * `images/` folder with its screenshots, linked relatively from the
+ * markdown. Returns the new folder's path.
+ */
+async exportMeetingMarkdown(id: number, destDir: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_meeting_markdown", { id, destDir }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingAutoRecordSetting(mode: MeetingAutoRecordMode) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_auto_record_setting", { mode }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingAutoRecordAppsSetting(apps: MeetingAutoRecordApps) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_auto_record_apps_setting", { apps }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingAutoStopGraceSetting(secs: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_auto_stop_grace_setting", { secs }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingScreenshotTargetSetting(target: MeetingScreenshotTarget) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_screenshot_target_setting", { target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Checks if the Mac is a laptop by detecting battery presence
  * 
  * This uses pmset to check for battery information.
@@ -930,6 +1049,230 @@ async isSystemAudioCaptureSupported() : Promise<boolean> {
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("is_laptop") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async searchHistoryEntries(query: string, cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("search_history_entries", { query, cursor, limit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Usage statistics for the Insights view, computed locally from history.
+ * `utc_offset_minutes` is the user's offset from UTC (e.g. 60 for UTC+1),
+ * so days and hours are the user's local ones.
+ */
+async getInsights(utcOffsetMinutes: number) : Promise<Result<InsightsSummary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_insights", { utcOffsetMinutes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateSnippets(snippets: Snippet[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_snippets", { snippets }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateStarredWords(words: string[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_starred_words", { words }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeDictionaryAutoAddSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_dictionary_auto_add_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeBacktrackEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_backtrack_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeCleanupLevelSetting(level: CleanupLevel) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_cleanup_level_setting", { level }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateStyleTones(tones: StyleTones) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_style_tones", { tones }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateAppCategoryRules(rules: AppCategoryRule[]) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_app_category_rules", { rules }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async editHistoryEntryText(id: number, text: string) : Promise<Result<HistoryEditResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("edit_history_entry_text", { id, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getTransforms() : Promise<Transform[]> {
+    return await TAURI_INVOKE("get_transforms");
+},
+async addCustomTransform(name: string, prompt: string) : Promise<Result<Transform, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_custom_transform", { name, prompt }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateCustomTransform(id: string, name: string, prompt: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_custom_transform", { id, name, prompt }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteCustomTransform(id: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_custom_transform", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setTransformShortcut(id: string, enabled: boolean) : Promise<Result<ShortcutBinding | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_transform_shortcut", { id, enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setTransformAfterDictation(id: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_transform_after_dictation", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeCommandModeEnabledSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_command_mode_enabled_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async pickTransform(id: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("pick_transform", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelTransformPicker(restoreFocus: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cancel_transform_picker", { restoreFocus }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async toggleScratchpadWindow() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("toggle_scratchpad_window") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getScratchpad() : Promise<Result<ScratchpadData, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_scratchpad") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createScratchpadNote() : Promise<Result<ScratchpadNote, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_scratchpad_note") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateScratchpadNote(id: string, content: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_scratchpad_note", { id, content }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async renameScratchpadNote(id: string, title: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_scratchpad_note", { id, title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteScratchpadNote(id: string) : Promise<Result<ScratchpadData, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_scratchpad_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setActiveScratchpadNote(id: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_active_scratchpad_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async snapshotScratchpadNote(id: string) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("snapshot_scratchpad_note", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async restoreScratchpadVersion(noteId: string, versionId: string) : Promise<Result<ScratchpadNote, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_scratchpad_version", { noteId, versionId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1053,6 +1396,8 @@ migration_pending: boolean;
  * The credential store could not be reached.
  */
 storage_unavailable: boolean }
+export type AppCategory = "personal" | "work_chat" | "email" | "other"
+export type AppCategoryRule = { pattern: string; category: AppCategory }
 export type AppSettings = { bindings: Partial<{ [key in string]: ShortcutBinding }>; push_to_talk: boolean; audio_feedback: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; 
 /**
  * Exact transcription corrections captured via the "record a correction"
@@ -1063,16 +1408,32 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget }
+export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { whisper: string[]; ort: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+export type CleanupLevel = "none" | "light" | "medium" | "high"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+export type DayActivity = { 
+/**
+ * Local calendar day, `YYYY-MM-DD`.
+ */
+date: string; dictations: number; words: number }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type GpuDeviceOption = { id: number; name: string; total_vram_mb: number }
-export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean }
+export type HistoryEditResult = { entry: HistoryEntry; suggested_words: string[]; added_words: string[] }
+export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
+/**
+ * Length of the recording in milliseconds, if known.
+ */
+duration_ms: number | null; 
+/**
+ * Frontmost application when the dictation finished, if known.
+ */
+app_name: string | null }
 export type HistoryUpdatePayload = { action: "added"; entry: HistoryEntry } | { action: "updated"; entry: HistoryEntry } | { action: "deleted"; id: number } | { action: "toggled"; id: number }
 /**
  * Result of changing keyboard implementation
@@ -1082,11 +1443,87 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+export type InsightsSummary = { 
+/**
+ * Words in the text that was pasted (cleaned when available).
+ */
+total_words: number; total_dictations: number; 
+/**
+ * Sum of known recording lengths.
+ */
+total_duration_seconds: number; 
+/**
+ * Spoken (raw) words per minute over recordings with a known length.
+ */
+average_wpm: number; 
+/**
+ * Raw words removed or changed by post-processing.
+ */
+words_cleaned_up: number; 
+/**
+ * User-taught phrase corrections applied across all dictations.
+ */
+replacements: number; current_streak_days: number; longest_streak_days: number; active_days: number; top_apps: AppUsage[]; 
+/**
+ * Days with activity in the last [`HEATMAP_DAYS`], oldest first.
+ */
+daily_activity: DayActivity[]; 
+/**
+ * Dictations per local hour of day, index 0 = midnight.
+ */
+hourly_activity: number[]; 
+/**
+ * The user's local date "now", `YYYY-MM-DD`, to anchor the heatmap.
+ */
+today: string }
 export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type ManagedPolicy = { source: PolicySource; disable_external_processing: boolean; allowed_post_process_providers: string[] | null; allow_custom_provider_endpoint: boolean; disable_update_checks: boolean; disable_model_downloads: boolean; recording_retention: RecordingRetentionPeriod | null; max_history_entries: number | null; max_log_level: LogLevel | null; disable_debug_mode: boolean; force_launch_at_login: boolean; invalid_reason: string | null }
+/**
+ * A file captured during a meeting (currently only screenshots), stored in
+ * the meeting's directory beside its other files. Shared with the Agent
+ * System send path, which attaches these as transcript images.
+ */
+export type MeetingAsset = { id: number; meeting_id: number;
+/**
+ * Asset kind. Always `"screenshot"` for now.
+ */
+kind: string;
+/**
+ * Absolute path of the asset file.
+ */
+file_path: string;
+/**
+ * MIME type of the file, e.g. `image/png`.
+ */
+mime: string; caption: string | null;
+/**
+ * Time from the start of the meeting to the capture, in seconds.
+ */
+offset_seconds: number;
+/**
+ * Unix seconds.
+ */
+created_at: number }
+/**
+ * A [`MeetingAsset`] together with its file contents.
+ */
+export type MeetingAssetData = { asset: MeetingAsset;
+/**
+ * The file's bytes, standard base64 with padding.
+ */
+data_base64: string }
+/**
+ * Which meeting apps may trigger auto-record.
+ */
+export type MeetingAutoRecordApps = { teams: boolean; zoom: boolean; meet: boolean; webex: boolean; slack: boolean }
+/**
+ * What to do when a call is detected.
+ */
+export type MeetingAutoRecordMode = "off" | "ask" | "always"
 export type MeetingDetail = { id: number; title: string; started_at: number; duration_secs: number; system_audio: boolean; segments: MeetingSegment[]; summary: string | null }
+export type MeetingScreenshotTarget = "screen" | "active_window"
 export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string }
 export type MeetingState = "idle" | "recording" | "finalising"
 export type MeetingStatus = { state: MeetingState; meeting_id: number | null; started_at: number | null; elapsed_secs: number; system_audio: boolean; segments_transcribed: number }
@@ -1107,9 +1544,16 @@ export type PhraseCorrection = { from: string; to: string }
 export type PolicySource = "none" | "windows_registry" | "macos_managed_preferences" | "linux_policy_file"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean }
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
+export type ScratchpadData = { notes: ScratchpadNote[]; active_note_id: string | null }
+export type ScratchpadNote = { id: string; title: string; content: string; created_at: number; updated_at: number; versions: ScratchpadVersion[] }
+export type ScratchpadVersion = { id: string; content: string; created_at: number }
 export type SecretMap = Partial<{ [key in string]: string }>
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
+export type Snippet = { id: string; cue: string; expansion: string; embedded?: boolean }
 export type SoundTheme = "marimba" | "pop" | "custom"
+export type StyleTone = "neutral" | "formal" | "casual" | "very_casual"
+export type StyleTones = { personal: StyleTone; work_chat: StyleTone; email: StyleTone; other: StyleTone }
+export type Transform = { id: string; name: string; prompt: string; built_in: boolean }
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type WhisperAcceleratorSetting = "auto" | "cpu" | "gpu"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }

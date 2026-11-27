@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { toast, Toaster } from "sonner";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
@@ -16,18 +16,40 @@ import "./App.css";
 import AccessibilityPermissions from "./components/AccessibilityPermissions";
 import Footer from "./components/footer";
 import Onboarding, { AccessibilityOnboarding } from "./components/onboarding";
-import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
+import {
+  DEFAULT_SECTION,
+  DEFAULT_SETTINGS_SECTION,
+  Sidebar,
+  SidebarSection,
+  SECTIONS_CONFIG,
+  isSettingsSection,
+} from "./components/Sidebar";
+import { SettingsView } from "./components/shell/SettingsView";
+import {
+  NavigationContext,
+  type Navigation,
+} from "./components/shell/NavigationContext";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 import ErrorBoundary from "@/lib/errorBoundary";
+import { useTransformErrorToasts } from "./components/settings/transforms/useTransformErrorToasts";
 
 type OnboardingStep = "accessibility" | "model" | "done";
 
-const renderSettingsContent = (section: SidebarSection) => {
+const renderSectionContent = (
+  section: SidebarSection,
+  onSettingsTabChange: (tab: SidebarSection) => void,
+) => {
+  if (isSettingsSection(section)) {
+    return (
+      <SettingsView activeTab={section} onTabChange={onSettingsTabChange} />
+    );
+  }
   const ActiveComponent =
-    SECTIONS_CONFIG[section]?.component || SECTIONS_CONFIG.general.component;
+    SECTIONS_CONFIG[section]?.component ||
+    SECTIONS_CONFIG[DEFAULT_SECTION].component;
   return <ActiveComponent />;
 };
 
@@ -40,7 +62,26 @@ function App() {
   // (vs a new user who needs full onboarding including model selection)
   const [isReturningUser, setIsReturningUser] = useState(false);
   const [currentSection, setCurrentSection] =
-    useState<SidebarSection>("general");
+    useState<SidebarSection>(DEFAULT_SECTION);
+  // The Settings entry reopens whichever settings tab was used last.
+  const [lastSettingsSection, setLastSettingsSection] =
+    useState<SidebarSection>(DEFAULT_SETTINGS_SECTION);
+  const changeSection = useCallback((section: SidebarSection) => {
+    setCurrentSection(section);
+    if (isSettingsSection(section)) {
+      setLastSettingsSection(section);
+    }
+  }, []);
+  const navigation = useMemo<Navigation>(
+    () => ({
+      navigate: (section: string) => {
+        if (section in SECTIONS_CONFIG) {
+          changeSection(section as SidebarSection);
+        }
+      },
+    }),
+    [changeSection],
+  );
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
   const refreshAudioDevices = useSettingsStore(
@@ -50,6 +91,7 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
+  useTransformErrorToasts();
 
   useEffect(() => {
     checkOnboardingStatus();
@@ -110,7 +152,9 @@ function App() {
           ? "settings.meetings.errors.startFailed"
           : kind === "stop_failed"
             ? "settings.meetings.errors.stopFailed"
-            : "settings.meetings.errors.transcriptionFailed";
+            : kind === "screenshot_failed"
+              ? "settings.meetings.errors.screenshotFailed"
+              : "settings.meetings.errors.transcriptionFailed";
       toast.error(t(key, { detail }));
     });
     return () => {
@@ -291,16 +335,19 @@ function App() {
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
           activeSection={currentSection}
-          onSectionChange={setCurrentSection}
+          onSectionChange={changeSection}
+          onOpenSettings={() => changeSection(lastSettingsSection)}
         />
         {/* Scrollable content area */}
         <div className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto">
-            <div className="flex flex-col items-center p-4 gap-4">
+            <div className="flex flex-col items-center px-8 py-6 gap-4">
               <AccessibilityPermissions />
-              <ErrorBoundary>
-                {renderSettingsContent(currentSection)}
-              </ErrorBoundary>
+              <NavigationContext.Provider value={navigation}>
+                <ErrorBoundary key={currentSection}>
+                  {renderSectionContent(currentSection, changeSection)}
+                </ErrorBoundary>
+              </NavigationContext.Provider>
             </div>
           </div>
         </div>

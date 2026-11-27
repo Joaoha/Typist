@@ -20,6 +20,10 @@ pub mod mixer;
 pub mod store;
 pub mod types;
 
+// Screenshots during a meeting, and markdown export.
+pub mod assets;
+pub mod screenshot;
+
 pub use types::{MeetingDetail, MeetingSegment, MeetingState, MeetingStatus, MeetingSummary};
 
 use crate::audio_toolkit::audio::capture::{self, CaptureStream};
@@ -57,7 +61,7 @@ pub struct MeetingErrorEvent {
     pub detail: String,
 }
 
-fn emit_error(app: &AppHandle, kind: &'static str, detail: String) {
+pub(crate) fn emit_error(app: &AppHandle, kind: &'static str, detail: String) {
     let payload = MeetingErrorEvent { kind, detail };
     if let Err(e) = app.emit(ERROR_EVENT, &payload) {
         warn!("Failed to emit {}: {}", ERROR_EVENT, e);
@@ -183,6 +187,17 @@ impl MeetingManager {
             warn!("Failed to emit {}: {}", STATUS_EVENT, e);
         }
         crate::tray::refresh_tray_menu(&self.app);
+    }
+
+    /// The id of the meeting being recorded and how far into it we are, in
+    /// milliseconds. `None` unless a meeting is recording (not finalising).
+    pub fn recording_position(&self) -> Option<(i64, u64)> {
+        let s = self.lock_session();
+        if s.state != MeetingState::Recording {
+            return None;
+        }
+        let elapsed_ms = s.started?.elapsed().as_millis();
+        Some((s.meeting_id?, u64::try_from(elapsed_ms).unwrap_or(u64::MAX)))
     }
 
     pub fn start(&self, include_system_audio: bool) -> Result<(), String> {
@@ -394,24 +409,9 @@ pub fn toggle_meeting(app: &AppHandle, source: &str) {
     let app = app.clone();
     std::thread::spawn(move || match manager.status().state {
         MeetingState::Idle => {
-            let with_system = capture::is_system_audio_capture_supported();
-            info!(
-                "Starting meeting from {} (system audio: {})",
-                source, with_system
-            );
-            match manager.start(with_system) {
-                Ok(()) => {}
-                Err(e) if with_system => {
-                    warn!("{}; retrying with the microphone only", e);
-                    if let Err(e) = manager.start(false) {
-                        error!("Failed to start meeting: {}", e);
-                        emit_error(&app, "start_failed", e.to_string());
-                    }
-                }
-                Err(e) => {
-                    error!("Failed to start meeting: {}", e);
-                    emit_error(&app, "start_failed", e.to_string());
-                }
+            if let Err(e) = start_with_fallback(&manager, &source) {
+                error!("Failed to start meeting: {}", e);
+                emit_error(&app, "start_failed", e.to_string());
             }
         }
         MeetingState::Recording => {
@@ -425,6 +425,24 @@ pub fn toggle_meeting(app: &AppHandle, source: &str) {
             info!("Meeting is finalising; ignoring toggle from {}", source);
         }
     });
+}
+
+/// Start a meeting with system audio when the platform supports it, falling
+/// back to the microphone alone if that capture cannot be opened.
+pub fn start_with_fallback(manager: &MeetingManager, source: &str) -> Result<(), String> {
+    let with_system = capture::is_system_audio_capture_supported();
+    info!(
+        "Starting meeting from {} (system audio: {})",
+        source, with_system
+    );
+    match manager.start(with_system) {
+        Ok(()) => Ok(()),
+        Err(e) if with_system => {
+            warn!("{}; retrying with the microphone only", e);
+            manager.start(false)
+        }
+        Err(e) => Err(e),
+    }
 }
 
 /// Resample both sources to 16 kHz, mix them, and cut chunks. Ends (after

@@ -7,6 +7,10 @@ use std::fmt;
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
+use crate::text_pipeline::cleanup::CleanupLevel;
+use crate::text_pipeline::snippets::Snippet;
+use crate::text_pipeline::style::{default_app_category_rules, AppCategoryRule, StyleTones};
+
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
 pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
 
@@ -446,6 +450,48 @@ pub struct AppSettings {
     /// Bumped by one-time default migrations (see `migrate_defaults`).
     #[serde(default)]
     pub defaults_version: u32,
+    // Snippets, dictionary learning, backtrack, cleanup and style (Wispr
+    // parity). Plain comments, not doc comments, keep bindings.ts stable.
+    #[serde(default)]
+    pub snippets: Vec<Snippet>,
+    // Dictionary terms (from `custom_words`) the user starred as priority.
+    #[serde(default)]
+    pub starred_words: Vec<String>,
+    // How many dictations each dictionary term appeared in.
+    #[serde(default)]
+    pub word_use_counts: HashMap<String, u32>,
+    // Add proper nouns learned from history edits without asking.
+    #[serde(default)]
+    pub dictionary_auto_add: bool,
+    // Stores that predate these two default to off (false / None) so an
+    // upgrade never changes output silently; fresh installs get the values
+    // set in `get_default_settings`.
+    #[serde(default)]
+    pub backtrack_enabled: bool,
+    #[serde(default)]
+    pub cleanup_level: CleanupLevel,
+    #[serde(default)]
+    pub style_tones: StyleTones,
+    #[serde(default = "default_app_category_rules")]
+    pub app_category_rules: Vec<AppCategoryRule>,
+    // Transforms (S6): user-defined transforms; built-ins live in code.
+    #[serde(default)]
+    pub custom_transforms: Vec<crate::transforms::Transform>,
+    // Transform applied to every dictation before it is pasted.
+    #[serde(default)]
+    pub transform_after_dictation_id: Option<String>,
+    // Command Mode is off by default; its shortcut is only registered when on.
+    #[serde(default)]
+    pub command_mode_enabled: bool,
+    // Meetings: auto-record on detected calls, and screenshots.
+    #[serde(default)]
+    pub meeting_auto_record: crate::managers::call_detect::MeetingAutoRecordMode,
+    #[serde(default)]
+    pub meeting_auto_record_apps: crate::managers::call_detect::MeetingAutoRecordApps,
+    #[serde(default = "crate::managers::call_detect::default_auto_stop_grace_secs")]
+    pub meeting_auto_stop_grace_secs: u32,
+    #[serde(default)]
+    pub meeting_screenshot_target: crate::managers::meeting::types::MeetingScreenshotTarget,
 }
 
 fn default_model() -> String {
@@ -855,6 +901,71 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
 
+    // Transforms, Command Mode and Scratchpad (S6).
+    #[cfg(target_os = "macos")]
+    let (transform_picker_shortcut, command_mode_shortcut, scratchpad_shortcut) =
+        ("ctrl+option+t", "ctrl+option+space", "ctrl+option+s");
+    #[cfg(not(target_os = "macos"))]
+    let (transform_picker_shortcut, command_mode_shortcut, scratchpad_shortcut) =
+        ("ctrl+alt+shift+t", "ctrl+alt+space", "ctrl+alt+shift+s");
+    bindings.insert(
+        "transform_picker".to_string(),
+        ShortcutBinding {
+            id: "transform_picker".to_string(),
+            name: "Transform Selection".to_string(),
+            description: "Choose a transform to rewrite the selected text.".to_string(),
+            default_binding: transform_picker_shortcut.to_string(),
+            current_binding: transform_picker_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "command_mode".to_string(),
+        ShortcutBinding {
+            id: "command_mode".to_string(),
+            name: "Command Mode".to_string(),
+            description: "Hold to speak an instruction for the selected text.".to_string(),
+            default_binding: command_mode_shortcut.to_string(),
+            current_binding: command_mode_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "scratchpad_toggle".to_string(),
+        ShortcutBinding {
+            id: "scratchpad_toggle".to_string(),
+            name: "Scratchpad".to_string(),
+            description: "Shows or hides the floating scratchpad.".to_string(),
+            default_binding: scratchpad_shortcut.to_string(),
+            current_binding: scratchpad_shortcut.to_string(),
+        },
+    );
+    // Meetings. Not ctrl+alt+shift+s off macOS: the scratchpad owns it.
+    #[cfg(target_os = "macos")]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("option+shift+command+m", "option+shift+command+s");
+    #[cfg(not(target_os = "macos"))]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("ctrl+alt+shift+m", "ctrl+alt+shift+p");
+    bindings.insert(
+        "toggle_meeting".to_string(),
+        ShortcutBinding {
+            id: "toggle_meeting".to_string(),
+            name: "Toggle Meeting Recording".to_string(),
+            description: "Starts or stops recording a meeting.".to_string(),
+            default_binding: default_meeting_shortcut.to_string(),
+            current_binding: default_meeting_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "meeting_screenshot".to_string(),
+        ShortcutBinding {
+            id: "meeting_screenshot".to_string(),
+            name: "Meeting Screenshot".to_string(),
+            description: "Adds a screenshot to the meeting being recorded.".to_string(),
+            default_binding: default_screenshot_shortcut.to_string(),
+            current_binding: default_screenshot_shortcut.to_string(),
+        },
+    );
+
     AppSettings {
         bindings,
         push_to_talk: true,
@@ -907,6 +1018,21 @@ pub fn get_default_settings() -> AppSettings {
         whisper_gpu_device: default_whisper_gpu_device(),
         extra_recording_buffer_ms: 0,
         defaults_version: CURRENT_DEFAULTS_VERSION,
+        snippets: Vec::new(),
+        starred_words: Vec::new(),
+        word_use_counts: HashMap::new(),
+        dictionary_auto_add: false,
+        backtrack_enabled: true,
+        cleanup_level: CleanupLevel::Light,
+        style_tones: StyleTones::default(),
+        app_category_rules: default_app_category_rules(),
+        custom_transforms: Vec::new(),
+        transform_after_dictation_id: None,
+        command_mode_enabled: false,
+        meeting_auto_record: Default::default(),
+        meeting_auto_record_apps: Default::default(),
+        meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
+        meeting_screenshot_target: Default::default(),
     }
 }
 
@@ -1198,6 +1324,41 @@ mod tests {
         rescue_legacy_keys(&raw, &mut defaults);
         assert_eq!(defaults.post_process_api_keys["openai"], "sk-legacy-rescue");
         assert_eq!(defaults.post_process_api_keys["groq"], "");
+    }
+
+    #[test]
+    fn fresh_installs_get_backtrack_and_light_cleanup() {
+        let settings = get_default_settings();
+        assert!(settings.backtrack_enabled);
+        assert_eq!(settings.cleanup_level, CleanupLevel::Light);
+    }
+
+    #[test]
+    fn dictation_tool_settings_default_for_old_stores() {
+        // A store written before these fields existed still parses. Text
+        // changing features stay off so an upgrade keeps the old output; the
+        // editable app-category defaults are filled in.
+        let mut value = serde_json::to_value(get_default_settings()).unwrap();
+        let object = value.as_object_mut().unwrap();
+        for key in [
+            "snippets",
+            "starred_words",
+            "word_use_counts",
+            "dictionary_auto_add",
+            "backtrack_enabled",
+            "cleanup_level",
+            "style_tones",
+            "app_category_rules",
+        ] {
+            object.remove(key);
+        }
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert!(!settings.backtrack_enabled);
+        assert!(!settings.dictionary_auto_add);
+        assert!(settings.snippets.is_empty());
+        assert_eq!(settings.cleanup_level, CleanupLevel::None);
+        assert_eq!(settings.style_tones, StyleTones::default());
+        assert_eq!(settings.app_category_rules, default_app_category_rules());
     }
 
     #[test]
