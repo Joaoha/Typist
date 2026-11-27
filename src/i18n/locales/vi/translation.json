@@ -18,7 +18,9 @@
     "history": "Lịch sử",
     "meetings": "Cuộc họp",
     "debug": "Gỡ lỗi",
-    "about": "Giới thiệu"
+    "about": "Giới thiệu",
+    "transforms": "Transforms",
+    "scratchpad": "Scratchpad"
   },
   "onboarding": {
     "subtitle": "Để bắt đầu, hãy chọn một mô hình chuyển đổi giọng nói",
@@ -99,7 +101,8 @@
     },
     "errors": {
       "loadModels": "Không thể tải các mô hình có sẵn",
-      "downloadModel": "Không thể tải mô hình: {{error}}"
+      "downloadModel": "Không thể tải mô hình: {{error}}",
+      "selectModel": "Failed to select model. Please try again."
     },
     "permissions": {
       "title": "Cần cấp quyền",
@@ -118,8 +121,12 @@
       "allGranted": "Hoàn tất!",
       "errors": {
         "checkFailed": "Không thể kiểm tra quyền. Vui lòng thử lại.",
-        "requestFailed": "Không thể yêu cầu quyền. Vui lòng thử lại."
-      }
+        "requestFailed": "Không thể yêu cầu quyền. Vui lòng thử lại.",
+        "restartFailed": "Couldn't restart automatically. Please quit and reopen Typist."
+      },
+      "waitingHint": "Already granted it? macOS sometimes needs a restart to detect the change.",
+      "restart": "Restart Typist",
+      "recheck": "Recheck now"
     }
   },
   "modelSelector": {
@@ -197,6 +204,18 @@
           "transcribe_with_post_process": {
             "name": "Phím tắt xử lý sau",
             "description": "Tùy chọn: Phím tắt chuyên dụng luôn áp dụng xử lý sau bằng AI cho bản chuyển đổi của bạn."
+          },
+          "transform_picker": {
+            "name": "Transform Selection",
+            "description": "Opens the transform picker for the text you have selected."
+          },
+          "command_mode": {
+            "name": "Command Mode",
+            "description": "Hold, speak an instruction, then release to apply it to the selected text."
+          },
+          "scratchpad_toggle": {
+            "name": "Scratchpad",
+            "description": "Shows or hides the floating scratchpad."
           }
         },
         "errors": {
@@ -279,7 +298,8 @@
       },
       "autostart": {
         "label": "Khởi động cùng hệ thống",
-        "description": "Tự động khởi động Typist khi bạn đăng nhập vào máy tính."
+        "description": "Tự động khởi động Typist khi bạn đăng nhập vào máy tính.",
+        "managed": "Your administrator requires Typist to start in the system tray when you log in."
       },
       "showTrayIcon": {
         "label": "Hiển thị biểu tượng khay",
@@ -359,6 +379,20 @@
         "add": "Thêm",
         "remove": "Xóa {{word}}",
         "duplicate": "\"{{word}}\" đã tồn tại"
+      },
+      "corrections": {
+        "title": "Recorded Corrections",
+        "description": "Teach Typist a fix by example: record yourself saying a word, see exactly what was transcribed, then type what you meant. That exact phrase will be corrected automatically from then on.",
+        "record": "Record a word",
+        "stop": "Stop",
+        "listening": "Listening — say the word, then Stop",
+        "transcribing": "Transcribing…",
+        "heardLabel": "Heard:",
+        "intendedPlaceholder": "What you meant",
+        "save": "Save correction",
+        "cancel": "Cancel",
+        "nothingHeard": "Didn't catch anything — try recording again.",
+        "remove": "Remove correction for {{word}}"
       }
     },
     "postProcessing": {
@@ -443,7 +477,21 @@
       "retranscribe": "Phiên âm lại",
       "retranscribeError": "Không thể phiên âm lại. Vui lòng thử lại.",
       "transcribing": "Đang phiên âm...",
-      "transcriptionFailed": "Phiên âm thất bại. Bạn có thể phiên âm lại bằng biểu tượng thử lại."
+      "transcriptionFailed": "Phiên âm thất bại. Bạn có thể phiên âm lại bằng biểu tượng thử lại.",
+      "originalLabel": "Original",
+      "cleanedLabel": "Cleaned",
+      "dictionary": {
+        "title": "Fix words / add corrections",
+        "hint": "Tap words from the original to fill \"Heard\", type what you meant, then save an exact correction — or add the correct word to your Custom Words list.",
+        "heardPlaceholder": "Heard (as transcribed)",
+        "correctPlaceholder": "What you meant",
+        "saveCorrection": "Save correction",
+        "addWord": "Add to Custom Words",
+        "added": "Added \"{{word}}\" to Custom Words",
+        "duplicate": "\"{{word}}\" is already in Custom Words",
+        "correctionAdded": "Saved correction: \"{{from}}\" → \"{{to}}\"",
+        "correctionDuplicate": "A correction for \"{{from}}\" already exists"
+      }
     },
     "meetings": {
       "title": "Cuộc họp",
@@ -688,7 +736,11 @@
     "modelLoadFailedUnknown": "mô hình không xác định",
     "pasteFailedTitle": "Không thể dán văn bản",
     "pasteFailed": "Không thể dán văn bản vào ứng dụng đang hoạt động.",
-    "settingNotSaved": "The setting could not be saved"
+    "settingNotSaved": "The setting could not be saved",
+    "appCrashed": "Something went wrong",
+    "anErrorOccurred": "An unexpected error occurred.",
+    "reloadApp": "Reload App",
+    "selectModel": "Failed to select model. Please try again."
   },
   "appLanguage": {
     "title": "Ngôn ngữ ứng dụng",
@@ -696,6 +748,105 @@
   },
   "overlay": {
     "transcribing": "Đang chuyển đổi...",
-    "processing": "Đang xử lý..."
+    "processing": "Đang xử lý...",
+    "errors": {
+      "not_configured": "Set up AI post-processing",
+      "request_failed": "AI request failed",
+      "empty_response": "No text returned",
+      "no_selection": "Select text first",
+      "capture_failed": "Could not read selection",
+      "paste_failed": "Could not paste",
+      "busy": "Transform already running",
+      "unknown_transform": "Transform not found",
+      "picker_failed": "Could not open picker",
+      "no_instruction": "No instruction heard",
+      "generic": "Transform failed"
+    }
+  },
+  "transforms": {
+    "title": "Transforms",
+    "howTo": "Select text in any app, then press the Transform Selection shortcut and choose a transform. A transform with its own shortcut runs straight away.",
+    "setupNeeded": "Transforms and Command Mode use your AI post-processing provider. Turn on post-processing and choose a provider and model first.",
+    "shortcutGroup": "Shortcut",
+    "listGroup": "Transforms",
+    "builtInBadge": "Built-in",
+    "builtIn": {
+      "polish": {
+        "name": "Polish",
+        "description": "Fixes grammar, spelling and flow without changing the meaning."
+      },
+      "prompt_engineer": {
+        "name": "Prompt Engineer",
+        "description": "Turns rough notes into a clear, structured prompt for an AI assistant."
+      }
+    },
+    "addShortcut": "Add shortcut",
+    "removeShortcut": "Remove shortcut",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Confirm delete",
+    "create": "New transform",
+    "save": "Save",
+    "cancel": "Cancel",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Make it shorter",
+    "promptLabel": "Instructions",
+    "promptPlaceholder": "Describe how the selected text should be rewritten",
+    "afterDictation": {
+      "title": "Transform every dictation",
+      "description": "Runs the chosen transform on each dictation before it is pasted.",
+      "none": "Off"
+    },
+    "commandMode": {
+      "groupTitle": "Command Mode",
+      "toggleLabel": "Command Mode",
+      "toggleDescription": "Hold the Command Mode shortcut and speak an instruction. With text selected it edits the selection; with nothing selected it writes new text at the cursor."
+    },
+    "picker": {
+      "title": "Transform selection",
+      "hint": "Press 1-9 or Enter to choose, Esc to cancel",
+      "empty": "No transforms yet"
+    },
+    "errors": {
+      "not_configured": "Transforms need AI post-processing: {{detail}}",
+      "request_failed": "The AI provider request failed: {{detail}}",
+      "empty_response": "The AI provider returned no text.",
+      "no_selection": "Select some text first, then press the shortcut again.",
+      "capture_failed": "Could not read the selected text: {{detail}}",
+      "paste_failed": "Could not paste the result: {{detail}}",
+      "busy": "A transform is already running.",
+      "unknown_transform": "That transform no longer exists.",
+      "picker_failed": "Could not open the transform picker: {{detail}}",
+      "no_instruction": "No instruction was heard. Hold the shortcut and speak.",
+      "generic": "The transform did not complete.",
+      "saveFailed": "Could not save the transform: {{error}}",
+      "shortcutFailed": "Could not change the shortcut: {{error}}"
+    }
+  },
+  "scratchpad": {
+    "title": "Scratchpad",
+    "settingsDescription": "A floating notepad that stays on top of other windows. Dictation goes straight into it while it is focused, and each note keeps a version history.",
+    "open": "Open scratchpad",
+    "openDescription": "Shows the scratchpad window.",
+    "openButton": "Open",
+    "untitled": "Untitled",
+    "newNote": "New note",
+    "deleteNote": "Delete note",
+    "confirmDelete": "Delete this note?",
+    "confirm": "Delete",
+    "cancel": "Cancel",
+    "renameHint": "Double-click to rename",
+    "placeholder": "Start typing, or dictate while this window is focused",
+    "history": "History",
+    "hideHistory": "Close history",
+    "noVersions": "A version is saved each time you pause typing.",
+    "restore": "Restore",
+    "current": "Current",
+    "saving": "Saving",
+    "saved": "Saved",
+    "errors": {
+      "load": "Could not load the scratchpad: {{error}}",
+      "save": "Could not save the note: {{error}}"
+    }
   }
 }

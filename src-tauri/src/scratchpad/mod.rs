@@ -42,8 +42,7 @@ fn open_store(app: &AppHandle) -> Result<Arc<Store<tauri::Wry>>, String> {
 /// Never falls back to an empty pad on a parse error: saving that would
 /// overwrite the user's notes.
 fn parse(value: serde_json::Value) -> Result<ScratchpadData, String> {
-    serde_json::from_value(value)
-        .map_err(|_| "The scratchpad file could not be read".to_string())
+    serde_json::from_value(value).map_err(|_| "The scratchpad file could not be read".to_string())
 }
 
 fn load(app: &AppHandle) -> Result<ScratchpadData, String> {
@@ -56,8 +55,8 @@ fn load(app: &AppHandle) -> Result<ScratchpadData, String> {
 
 fn save(app: &AppHandle, data: &ScratchpadData) -> Result<(), String> {
     let store = open_store(app)?;
-    let value = serde_json::to_value(data)
-        .map_err(|e| format!("Failed to encode the scratchpad: {e}"))?;
+    let value =
+        serde_json::to_value(data).map_err(|e| format!("Failed to encode the scratchpad: {e}"))?;
     store.set(STORE_KEY, value);
     store
         .save()
@@ -75,10 +74,7 @@ where
     Ok(result)
 }
 
-fn find_note<'a>(
-    data: &'a mut ScratchpadData,
-    id: &str,
-) -> Result<&'a mut ScratchpadNote, String> {
+fn find_note<'a>(data: &'a mut ScratchpadData, id: &str) -> Result<&'a mut ScratchpadNote, String> {
     let note = data.notes.iter_mut().find(|n| n.id == id);
     note.ok_or_else(|| format!("Note '{id}' not found"))
 }

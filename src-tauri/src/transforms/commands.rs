@@ -162,10 +162,10 @@ pub fn set_transform_after_dictation(app: AppHandle, id: Option<String>) -> Resu
 #[specta::specta]
 pub fn change_command_mode_enabled_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
-    settings.command_mode_enabled = enabled;
     let command_binding = settings.bindings.get(COMMAND_MODE_BINDING_ID).cloned();
-    settings::write_settings(&app, settings);
 
+    // Claim the shortcut first: the setting is only saved once it works, so
+    // a taken shortcut never leaves Command Mode "on" without a key.
     if let Some(binding) = command_binding {
         if enabled {
             shortcut::register_shortcut(&app, binding)?;
@@ -173,5 +173,8 @@ pub fn change_command_mode_enabled_setting(app: AppHandle, enabled: bool) -> Res
             debug!("Command Mode shortcut was not registered: {e}");
         }
     }
+
+    settings.command_mode_enabled = enabled;
+    settings::write_settings(&app, settings);
     Ok(())
 }

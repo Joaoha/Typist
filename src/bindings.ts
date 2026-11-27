@@ -994,9 +994,9 @@ async pickTransform(id: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async cancelTransformPicker() : Promise<Result<null, string>> {
+async cancelTransformPicker(restoreFocus: boolean) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("cancel_transform_picker") };
+    return { status: "ok", data: await TAURI_INVOKE("cancel_transform_picker", { restoreFocus }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

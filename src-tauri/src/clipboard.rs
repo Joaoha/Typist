@@ -12,6 +12,71 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 #[cfg(target_os = "linux")]
 use crate::utils::{is_kde_wayland, is_wayland};
 
+/// What was on the clipboard before Typist borrowed it, so it can be put back.
+pub(crate) enum SavedClipboard {
+    Text(String),
+    Image(tauri::image::Image<'static>),
+    Empty,
+}
+
+/// Remember the clipboard's text, or its image when it holds no text.
+pub(crate) fn save_clipboard(app_handle: &AppHandle) -> SavedClipboard {
+    let clipboard = app_handle.clipboard();
+    if let Ok(text) = clipboard.read_text() {
+        return SavedClipboard::Text(text);
+    }
+    match clipboard.read_image() {
+        Ok(image) => {
+            let rgba = image.rgba().to_vec();
+            let owned = tauri::image::Image::new_owned(rgba, image.width(), image.height());
+            SavedClipboard::Image(owned)
+        }
+        Err(_) => SavedClipboard::Empty,
+    }
+}
+
+/// Put back what [`save_clipboard`] recorded. An empty clipboard is cleared
+/// rather than overwritten with an empty string.
+pub(crate) fn restore_clipboard(app_handle: &AppHandle, saved: &SavedClipboard) {
+    let clipboard = app_handle.clipboard();
+    let result = match saved {
+        SavedClipboard::Text(text) => {
+            // On Wayland, prefer wl-copy for better compatibility
+            #[cfg(target_os = "linux")]
+            if is_wayland() && is_wl_copy_available() {
+                let _ = write_clipboard_via_wl_copy(text);
+                return;
+            }
+            clipboard.write_text(text.as_str())
+        }
+        SavedClipboard::Image(image) => clipboard.write_image(image),
+        SavedClipboard::Empty => clipboard.clear(),
+    };
+    if let Err(e) = result {
+        log::debug!("Failed to restore the clipboard: {}", e);
+    }
+}
+
+/// Restores the saved clipboard when dropped, so every exit path (including
+/// a failed keystroke) gives the user their clipboard back.
+pub(crate) struct ClipboardRestoreGuard<'a> {
+    app_handle: &'a AppHandle,
+    saved: SavedClipboard,
+}
+
+impl<'a> ClipboardRestoreGuard<'a> {
+    pub(crate) fn save(app_handle: &'a AppHandle) -> Self {
+        let saved = save_clipboard(app_handle);
+        ClipboardRestoreGuard { app_handle, saved }
+    }
+}
+
+impl Drop for ClipboardRestoreGuard<'_> {
+    fn drop(&mut self) {
+        restore_clipboard(self.app_handle, &self.saved);
+    }
+}
+
 /// Pastes text using the clipboard: saves current content, writes text, sends paste keystroke, restores clipboard.
 fn paste_via_clipboard(
     enigo: &mut Enigo,
@@ -21,7 +86,8 @@ fn paste_via_clipboard(
     paste_delay_ms: u64,
 ) -> Result<(), String> {
     let clipboard = app_handle.clipboard();
-    let clipboard_content = clipboard.read_text().unwrap_or_default();
+    // Restores the original clipboard content on every return path.
+    let _restore = ClipboardRestoreGuard::save(app_handle);
 
     // Write text to clipboard first
     // On Wayland, prefer wl-copy for better compatibility (especially with umlauts)
@@ -63,18 +129,6 @@ fn paste_via_clipboard(
 
     std::thread::sleep(std::time::Duration::from_millis(50));
 
-    // Restore original clipboard content
-    // On Wayland, prefer wl-copy for better compatibility
-    #[cfg(target_os = "linux")]
-    if is_wayland() && is_wl_copy_available() {
-        let _ = write_clipboard_via_wl_copy(&clipboard_content);
-    } else {
-        let _ = clipboard.write_text(&clipboard_content);
-    }
-
-    #[cfg(not(target_os = "linux"))]
-    let _ = clipboard.write_text(&clipboard_content);
-
     Ok(())
 }
 
@@ -115,6 +169,65 @@ fn try_send_key_combo_linux(paste_method: &PasteMethod) -> Result<bool, String> 
     }
 
     Ok(false)
+}
+
+/// Sends Ctrl+C with the same Linux-native tools used for pasting.
+/// Returns `Ok(true)` if a native tool handled it, `Ok(false)` to fall back to enigo.
+#[cfg(target_os = "linux")]
+fn try_send_copy_combo_linux() -> Result<bool, String> {
+    if is_wayland() {
+        if !is_kde_wayland() && is_wtype_available() {
+            info!("Using wtype for copy key combo");
+            run_key_tool("wtype", &["-M", "ctrl", "-k", "c"])?;
+            return Ok(true);
+        }
+        if is_dotool_available() {
+            info!("Using dotool for copy key combo");
+            run_key_tool("sh", &["-c", "echo key ctrl+c | dotool"])?;
+            return Ok(true);
+        }
+        if is_ydotool_available() {
+            info!("Using ydotool for copy key combo");
+            // Linux input keycodes: ctrl=29, c=46.
+            run_key_tool("ydotool", &["key", "29:1", "46:1", "46:0", "29:0"])?;
+            return Ok(true);
+        }
+    } else {
+        if is_xdotool_available() {
+            info!("Using xdotool for copy key combo");
+            run_key_tool("xdotool", &["key", "--clearmodifiers", "ctrl+c"])?;
+            return Ok(true);
+        }
+        if is_ydotool_available() {
+            info!("Using ydotool for copy key combo");
+            run_key_tool("ydotool", &["key", "29:1", "46:1", "46:0", "29:0"])?;
+            return Ok(true);
+        }
+    }
+
+    Ok(false)
+}
+
+#[cfg(target_os = "linux")]
+fn run_key_tool(program: &str, args: &[&str]) -> Result<(), String> {
+    let output = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| format!("Failed to execute {}: {}", program, e))?;
+    if !output.status.success() {
+        return Err(format!("{} failed", program));
+    }
+    Ok(())
+}
+
+/// Send the copy keystroke (Ctrl+C / Cmd+C) used to read the selection,
+/// preferring the native Linux tools exactly as pasting does.
+pub(crate) fn send_copy_keystroke(enigo: &mut Enigo) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if try_send_copy_combo_linux()? {
+        return Ok(());
+    }
+    input::send_copy_ctrl_c(enigo)
 }
 
 /// Attempts to type text directly using Linux-native tools.

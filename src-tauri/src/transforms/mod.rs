@@ -13,10 +13,10 @@ mod selection;
 
 pub use registry::Transform;
 
-use crate::actions::ProcessedTranscription;
+use crate::actions::{process_transcription_output, ProcessedTranscription};
 use crate::settings::get_settings;
 use crate::tray::{change_tray_icon, TrayIconState};
-use crate::utils::{hide_recording_overlay, show_processing_overlay};
+use crate::utils::{hide_recording_overlay, show_overlay_error, show_processing_overlay};
 use crate::TranscriptionCoordinator;
 use log::warn;
 use serde::Serialize;
@@ -43,9 +43,25 @@ struct TransformErrorEvent {
     detail: Option<String>,
 }
 
-fn report_error(app: &AppHandle, kind: &'static str, detail: Option<String>) {
+/// Tell the main window (toast) that a transform failed.
+fn emit_error(app: &AppHandle, kind: &'static str, detail: Option<String>) {
     warn!("Transform did not complete: {kind}");
     let _ = app.emit("transform-error", TransformErrorEvent { kind, detail });
+}
+
+/// Report a failure where the user is looking: the overlay (the main window
+/// is usually hidden) as well as a toast in the main window.
+fn report_error(app: &AppHandle, kind: &'static str, detail: Option<String>) {
+    emit_error(app, kind, detail);
+    show_overlay_error(app, kind);
+}
+
+/// End a run: hide the overlay on success, or replace it with the error.
+fn finish(app: &AppHandle, outcome: Result<(), Failure>) {
+    match outcome {
+        Ok(()) => hide_recording_overlay(app),
+        Err((kind, detail)) => report_error(app, kind, detail),
+    }
 }
 
 /// Only one transform runs at a time; a second shortcut press while one is
@@ -178,10 +194,7 @@ async fn transform_outcome(
 /// selection it came from.
 async fn run_transform_on_text(app: &AppHandle, transform_id: &str, text: String) {
     let outcome = transform_outcome(app, transform_id, text).await;
-    hide_recording_overlay(app);
-    if let Err((kind, detail)) = outcome {
-        report_error(app, kind, detail);
-    }
+    finish(app, outcome);
 }
 
 // ----------------------------------------------------------------------------
@@ -273,13 +286,27 @@ fn foreground_window() -> Option<isize> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+/// The process id of the frontmost app before the picker opened (macOS).
+#[cfg(target_os = "macos")]
+fn foreground_window() -> Option<isize> {
+    use objc2_app_kit::NSWorkspace;
+    let frontmost = NSWorkspace::sharedWorkspace().frontmostApplication()?;
+    let pid = frontmost.processIdentifier();
+    if pid <= 0 {
+        None
+    } else {
+        Some(pid as isize)
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn foreground_window() -> Option<isize> {
     None
 }
 
 /// Give focus back to the app the selection came from, so the paste lands
-/// there and not in the picker.
+/// there and not in the picker. Only the picker is hidden: the Scratchpad and
+/// main window stay as they are.
 fn restore_focus(app: &AppHandle, foreground: Option<isize>) {
     #[cfg(target_os = "windows")]
     if let Some(raw) = foreground {
@@ -289,10 +316,13 @@ fn restore_focus(app: &AppHandle, foreground: Option<isize>) {
         // only makes the call fail.
         let _ = unsafe { SetForegroundWindow(HWND(raw as *mut core::ffi::c_void)) };
     }
-    // Hiding the app hands focus back to the previously active app.
     #[cfg(target_os = "macos")]
-    {
-        let _ = app.hide();
+    if let Some(pid) = foreground {
+        use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+        let target = NSRunningApplication::runningApplicationWithProcessIdentifier(pid as i32);
+        if let Some(target) = target {
+            let _ = target.activateWithOptions(NSApplicationActivationOptions(0));
+        }
     }
     let _ = (app, foreground);
 }
@@ -317,13 +347,15 @@ pub async fn pick_transform(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
-// The user dismissed the picker. The captured text is dropped.
+// The user dismissed the picker. The captured text is dropped. Focus goes
+// back to the original app only when asked (Escape): after a click elsewhere
+// the user has already chosen where focus should be.
 #[tauri::command]
 #[specta::specta]
-pub async fn cancel_transform_picker(app: AppHandle) -> Result<(), String> {
+pub async fn cancel_transform_picker(app: AppHandle, restore_focus: bool) -> Result<(), String> {
     let pending = pending_slot().take();
-    if let Some(pending) = pending {
-        restore_focus(&app, pending.foreground);
+    if let Some(pending) = pending.filter(|_| restore_focus) {
+        self::restore_focus(&app, pending.foreground);
     }
     hide_picker(&app);
     Ok(())
@@ -361,7 +393,9 @@ pub(crate) async fn on_dictation(
                 processed.final_text = output;
             }
         }
-        Err(e) => report_error(app, e.kind(), e.detail()),
+        // Dictation continues with the unchanged text, and its paste hides
+        // the overlay at once, so only the toast is used here.
+        Err(e) => emit_error(app, e.kind(), e.detail()),
     }
     processed
 }
@@ -381,10 +415,17 @@ fn capture_quietly(app: AppHandle) -> Option<String> {
     }
 }
 
-async fn command_mode_outcome(app: &AppHandle, instruction: String) -> Result<(), Failure> {
-    if instruction.trim().is_empty() {
+async fn command_mode_outcome(app: &AppHandle, transcript: String) -> Result<(), Failure> {
+    let Some(_busy) = BusyGuard::acquire() else {
+        return Err(("busy", None));
+    };
+    if transcript.trim().is_empty() {
         return Err(("no_instruction", None));
     }
+    // Same output stage as dictation without post-processing (custom words
+    // and corrections are already applied by the transcription manager).
+    let processed = process_transcription_output(app, &transcript, false).await;
+    let instruction = processed.final_text;
     show_processing_overlay(app);
     let handle = app.clone();
     let task = tauri::async_runtime::spawn_blocking(move || capture_quietly(handle));
@@ -410,9 +451,6 @@ async fn command_mode_outcome(app: &AppHandle, instruction: String) -> Result<()
 /// is one, otherwise insert the generated text at the cursor.
 pub(crate) async fn run_command_mode(app: &AppHandle, instruction: String) {
     let outcome = command_mode_outcome(app, instruction).await;
-    hide_recording_overlay(app);
     change_tray_icon(app, TrayIconState::Idle);
-    if let Err((kind, detail)) = outcome {
-        report_error(app, kind, detail);
-    }
+    finish(app, outcome);
 }

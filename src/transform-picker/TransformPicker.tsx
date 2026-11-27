@@ -48,21 +48,23 @@ const TransformPicker: React.FC = () => {
     const result = await commands.pickTransform(transform.id);
     if (result.status === "error") {
       console.error("Failed to run transform:", result.error);
-      await commands.cancelTransformPicker();
+      await commands.cancelTransformPicker(true);
     }
   }, []);
 
-  const cancel = useCallback(async () => {
+  // Escape hands focus back to the original app; a click elsewhere leaves
+  // focus where the user put it.
+  const cancel = useCallback(async (restoreFocus: boolean) => {
     if (closingRef.current) return;
     closingRef.current = true;
-    await commands.cancelTransformPicker();
+    await commands.cancelTransformPicker(restoreFocus);
   }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        void cancel();
+        void cancel(true);
       } else if (event.key === "ArrowDown") {
         event.preventDefault();
         setHighlighted((i) => Math.min(i + 1, transforms.length - 1));
@@ -79,7 +81,7 @@ const TransformPicker: React.FC = () => {
     };
     // Clicking elsewhere dismisses the picker like a menu.
     const onBlur = () => {
-      void cancel();
+      void cancel(false);
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("blur", onBlur);
