@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import type { ModelInfo } from "@/bindings";
@@ -24,6 +24,8 @@ const Onboarding: React.FC<OnboardingProps> = ({ onModelSelected }) => {
     downloadStats,
   } = useModelStore();
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  // The model id whose selection has already been requested.
+  const selectingModelRef = useRef<string | null>(null);
 
   const isDownloading = selectedModelId !== null;
 
@@ -42,11 +44,19 @@ const Onboarding: React.FC<OnboardingProps> = ({ onModelSelected }) => {
       !stillVerifying &&
       !stillExtracting
     ) {
+      // The store keeps updating (model list refresh, load events) after the
+      // download finishes, re-running this effect. Select once: a second call
+      // while the first is still loading fails with "Model load already in
+      // progress" and would show a false error toast.
+      if (selectingModelRef.current === selectedModelId) return;
+      selectingModelRef.current = selectedModelId;
+
       // Model is ready — select it and transition
       selectModel(selectedModelId).then((success) => {
         if (success) {
           onModelSelected();
         } else {
+          selectingModelRef.current = null;
           toast.error(t("onboarding.errors.selectModel"));
           setSelectedModelId(null);
         }
