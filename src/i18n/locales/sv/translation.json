@@ -735,5 +735,98 @@
   "overlay": {
     "transcribing": "Transkriberar...",
     "processing": "Bearbetar..."
+  },
+  "agentSystem": {
+    "sidebar": "Agent System",
+    "defaultServerName": "Agent System",
+    "settings": {
+      "title": "Agent System",
+      "description": "Send meeting and dictation transcripts to a project in {{name}}.",
+      "server": "Server: {{url}}",
+      "notConfigured": "No server is set. Enter your Agent System server address in Advanced settings.",
+      "blockedByPolicy": "Your administrator has turned off sending data from this device."
+    },
+    "pairing": {
+      "title": "Connection",
+      "intro": "Connect this device to your {{name}} account. You will approve the connection in your browser.",
+      "connect": "Connect to {{name}}",
+      "starting": "Starting...",
+      "codeLabel": "Your code",
+      "codeHint": "Enter or approve this code in {{name}}. It expires in {{minutes}} min.",
+      "openBrowser": "Open {{name}}",
+      "copyCode": "Copy code",
+      "codeCopied": "Code copied",
+      "waiting": "Waiting for approval...",
+      "cancel": "Cancel",
+      "expired": "The code expired before it was approved. Start again to get a new code.",
+      "denied": "The connection was denied in {{name}}.",
+      "tryAgain": "Start again",
+      "connected": "Connected to {{name}}"
+    },
+    "account": {
+      "connectedAs": "Connected as {{name}}",
+      "device": "Device: {{name}}",
+      "pairedAt": "Connected on {{date}}",
+      "refresh": "Refresh",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect",
+      "disconnectConfirm": "Disconnect this device from {{name}}? Sent transcripts stay in Agent System, and you can connect again at any time.",
+      "disconnected": "Disconnected"
+    },
+    "serverUrl": {
+      "groupTitle": "Agent System",
+      "title": "Server address",
+      "description": "API address of your Agent System deployment. Leave it empty to use the default for this build.",
+      "placeholder": "https://agent.example.com",
+      "save": "Save",
+      "useDefault": "Use default",
+      "saved": "Agent System server updated",
+      "lockedWhilePaired": "Disconnect from Agent System before changing the server."
+    },
+    "send": {
+      "button": "Send to project",
+      "sendAgain": "Send again",
+      "selectProject": "Select a project",
+      "loadingProjects": "Loading projects...",
+      "noProjects": "No projects available",
+      "reloadProjects": "Reload projects",
+      "knowledge": "{{name}} (Project Knowledge)",
+      "send": "Send",
+      "sending": "Sending...",
+      "sentTo": "Sent to {{project}}",
+      "updatedNote": "Sending again updates the same transcript.",
+      "open": "Open",
+      "addedToKnowledge": "Added to Project Knowledge",
+      "storedAsTranscript": "Stored as a transcript",
+      "ingestFailed": "Saved, but not added to Project Knowledge",
+      "failed": "Send failed: {{error}}",
+      "retry": "Retry",
+      "close": "Close",
+      "notConnected": "Connect Agent System in its settings page to send transcripts."
+    },
+    "errors": {
+      "not_configured": "No Agent System server is set.",
+      "invalid_server_url": "That server address is not allowed. Use an https:// address.",
+      "unpair_first": "Disconnect before changing the server.",
+      "not_paired": "This device is not connected to Agent System.",
+      "device_revoked": "This device was disconnected in Agent System. Connect again to continue.",
+      "unauthorized": "Agent System refused this request.",
+      "no_pairing_in_progress": "No connection is in progress. Start again.",
+      "blocked_by_policy": "Your administrator has turned off sending data from this device.",
+      "credential_store_unavailable": "The system credential store is unavailable.",
+      "network": "Could not reach Agent System.",
+      "timeout": "Agent System did not respond in time.",
+      "rate_limited": "Too many requests. Wait a moment and try again.",
+      "payload_too_large": "This recording is too large to send.",
+      "rejected": "Agent System rejected the request.",
+      "server_error": "Agent System had a problem. Try again later.",
+      "invalid_response": "Agent System sent an unexpected response.",
+      "item_not_found": "This recording no longer exists.",
+      "empty_transcript": "There is no transcript to send yet.",
+      "internal": "Something went wrong.",
+      "invalid_transcript": "Agent System could not accept this transcript.",
+      "project_not_found": "That project no longer exists. Choose another project.",
+      "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again."
+    }
   }
 }
