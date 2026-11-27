@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Select an area of the screen",
+        "annotate": "Title and annotate",
+        "titlePlaceholder": "Title",
+        "editDetails": "Edit title and caption",
+        "saveDetails": "Save",
+        "titleError": "Couldn't save the title: {{error}}",
+        "editorError": "Couldn't open the screenshot editor: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "An area I select"
       },
       "notes": {
         "addError": "Couldn't add the note: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Delete note",
         "deleteTitle": "Delete note",
         "deleteConfirm": "Delete this note? This can't be undone."
+      },
+      "screenshotEditor": {
+        "label": "Annotate after a screenshot",
+        "description": "After each meeting screenshot, open the editor to give it a title and draw on it."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Add a note and press Enter",
       "emptyMine": "No notes or screenshots yet."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Title",
+    "titlePlaceholder": "What does this screenshot show?",
+    "titleHint": "The title stays with the screenshot in the timeline, the export and what is sent to agents.",
+    "takenAt": "Taken {{time}} into the meeting",
+    "tools": {
+      "label": "Annotation tools",
+      "select": "Select and move",
+      "pen": "Pen",
+      "arrow": "Arrow",
+      "box": "Box",
+      "highlighter": "Highlighter",
+      "text": "Text"
+    },
+    "colourOption": "Colour {{number}}",
+    "undo": "Undo",
+    "redo": "Redo",
+    "deleteSelected": "Delete the selected annotation",
+    "clear": "Clear all",
+    "textPlaceholder": "Type, then press Enter",
+    "canvasLabel": "The screenshot. Draw on it with the selected tool.",
+    "save": "Save",
+    "saving": "Saving...",
+    "discard": "Delete screenshot",
+    "discardConfirm": "Delete this screenshot?",
+    "discardYes": "Delete",
+    "discardNo": "Keep",
+    "empty": "There is no screenshot to edit.",
+    "loadError": "Couldn't load the screenshot: {{error}}",
+    "saveError": "Couldn't save the screenshot: {{error}}",
+    "deleteError": "Couldn't delete the screenshot: {{error}}",
+    "annotationCount_one": "{{count}} annotation",
+    "annotationCount": "{{count}} annotations"
+  },
+  "snip": {
+    "hint": "Drag to select an area",
+    "keys": "Enter captures the whole screen · Esc cancels",
+    "error": "Couldn't save the screenshot: {{error}}"
   },
   "insights": {
     "title": "Insights",

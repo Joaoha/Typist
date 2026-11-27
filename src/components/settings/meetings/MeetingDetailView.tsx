@@ -34,11 +34,14 @@ import { Input } from "../../ui/Input";
 import { Page } from "../../shell/Page";
 import {
   listenMeetingAsset,
+  listenMeetingAssetRemoved,
+  listenMeetingAssetUpdated,
   listenMeetingNote,
   listenMeetingSegment,
   mergeAsset,
   mergeNote,
   mergeSegment,
+  replaceAsset,
 } from "./meetingEvents";
 import { AddNoteInput, type NoteChangeHandler } from "./MeetingNotes";
 import { MeetingTimeline } from "./MeetingScreenshots";
@@ -138,11 +141,24 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
         setAssets((prev) => mergeAsset(prev, asset));
       }
     });
+    // Titled or annotated in the screenshot editor, or deleted from it.
+    const unlistenUpdated = listenMeetingAssetUpdated((asset) => {
+      if (asset.meeting_id === meetingId) {
+        setAssets((prev) => replaceAsset(prev, asset));
+      }
+    });
+    const unlistenRemoved = listenMeetingAssetRemoved((removed) => {
+      if (removed.meeting_id !== meetingId) return;
+      setAssets((prev) => prev.filter((a) => a.id !== removed.id));
+      onChanged();
+    });
     return () => {
       cancelled = true;
       unlisten.then((fn) => fn());
+      unlistenUpdated.then((fn) => fn());
+      unlistenRemoved.then((fn) => fn());
     };
-  }, [meetingId]);
+  }, [meetingId, onChanged]);
 
   useEffect(() => {
     let cancelled = false;

@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Markera ett område på skärmen",
+        "annotate": "Ge titel och kommentera",
+        "titlePlaceholder": "Titel",
+        "editDetails": "Redigera titel och bildtext",
+        "saveDetails": "Spara",
+        "titleError": "Det gick inte att spara titeln: {{error}}",
+        "editorError": "Det gick inte att öppna skärmbildsredigeraren: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Ett område som jag markerar"
       },
       "notes": {
         "addError": "Det gick inte att lägga till anteckningen: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Ta bort anteckning",
         "deleteTitle": "Ta bort anteckning",
         "deleteConfirm": "Ta bort den här anteckningen? Det går inte att ångra."
+      },
+      "screenshotEditor": {
+        "label": "Kommentera efter en skärmbild",
+        "description": "Öppna redigeraren efter varje mötesskärmbild för att ge den en titel och rita på den."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Lägg till en anteckning och tryck på Enter",
       "emptyMine": "Inga anteckningar eller skärmbilder ännu."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Titel",
+    "titlePlaceholder": "Vad visar den här skärmbilden?",
+    "titleHint": "Titeln följer med skärmbilden i tidslinjen, i exporten och i det som skickas till agenter.",
+    "takenAt": "Togs {{time}} in i mötet",
+    "tools": {
+      "label": "Anteckningsverktyg",
+      "select": "Markera och flytta",
+      "pen": "Penna",
+      "arrow": "Pil",
+      "box": "Rektangel",
+      "highlighter": "Överstrykningspenna",
+      "text": "Text"
+    },
+    "colourOption": "Färg {{number}}",
+    "undo": "Ångra",
+    "redo": "Gör om",
+    "deleteSelected": "Ta bort den markerade anteckningen",
+    "clear": "Rensa allt",
+    "textPlaceholder": "Skriv och tryck sedan på Enter",
+    "canvasLabel": "Skärmbilden. Rita på den med det valda verktyget.",
+    "save": "Spara",
+    "saving": "Sparar...",
+    "discard": "Ta bort skärmbilden",
+    "discardConfirm": "Ta bort den här skärmbilden?",
+    "discardYes": "Ta bort",
+    "discardNo": "Behåll",
+    "empty": "Det finns ingen skärmbild att redigera.",
+    "loadError": "Det gick inte att läsa in skärmbilden: {{error}}",
+    "saveError": "Det gick inte att spara skärmbilden: {{error}}",
+    "deleteError": "Det gick inte att ta bort skärmbilden: {{error}}",
+    "annotationCount_one": "{{count}} anteckning",
+    "annotationCount": "{{count}} anteckningar"
+  },
+  "snip": {
+    "hint": "Dra för att markera ett område",
+    "keys": "Enter tar en bild av hela skärmen · Esc avbryter",
+    "error": "Det gick inte att spara skärmbilden: {{error}}"
   },
   "insights": {
     "title": "Insights",

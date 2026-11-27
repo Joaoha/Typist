@@ -9,6 +9,7 @@ import {
   ImageOff,
   Loader2,
   Pencil,
+  PenLine,
   Trash2,
   X,
 } from "lucide-react";
@@ -33,13 +34,18 @@ import { MeetingNoteRow, type NoteChangeHandler } from "./MeetingNotes";
 const toDataUrl = (data: MeetingAssetData) =>
   `data:${data.asset.mime};base64,${data.data_base64}`;
 
-// Thumbnails are small and immutable: keep recently shown ones so lists and
-// the live view do not reload them on every render. Bounded (least recently
-// used first out) so browsing many meetings does not grow memory forever.
+// Thumbnails are small: keep recently shown ones so lists and the live view
+// do not reload them on every render. A screenshot's picture changes when it
+// is annotated, and its file path with it, so the path is part of the key.
+// Bounded (least recently used first out) so browsing many meetings does not
+// grow memory forever.
 const THUMBNAIL_CACHE_LIMIT = 120;
-const thumbnailCache = new Map<number, string>();
+const thumbnailCache = new Map<string, string>();
 
-const getCachedThumbnail = (id: number): string | undefined => {
+const thumbnailKey = (asset: MeetingAsset): string =>
+  `${asset.id}|${asset.file_path}`;
+
+const getCachedThumbnail = (id: string): string | undefined => {
   const url = thumbnailCache.get(id);
   if (url !== undefined) {
     // Re-insert to mark as most recently used.
@@ -49,7 +55,7 @@ const getCachedThumbnail = (id: number): string | undefined => {
   return url;
 };
 
-const cacheThumbnail = (id: number, url: string) => {
+const cacheThumbnail = (id: string, url: string) => {
   thumbnailCache.delete(id);
   thumbnailCache.set(id, url);
   while (thumbnailCache.size > THUMBNAIL_CACHE_LIMIT) {
@@ -62,6 +68,19 @@ const cacheThumbnail = (id: number, url: string) => {
 const assetTimeMs = (asset: MeetingAsset) =>
   Math.round(asset.offset_seconds * 1000);
 
+/** Open the screenshot editor window on a screenshot. */
+const openEditor = async (
+  asset: MeetingAsset,
+  onError: (error: string) => void,
+) => {
+  try {
+    const result = await commands.openScreenshotEditor(asset.id);
+    if (result.status !== "ok") onError(result.error);
+  } catch (error) {
+    onError(String(error));
+  }
+};
+
 interface AssetThumbnailProps {
   asset: MeetingAsset;
   onOpen: () => void;
@@ -72,13 +91,18 @@ export const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
   onOpen,
 }) => {
   const { t } = useTranslation();
+  const cacheKey = thumbnailKey(asset);
   const [src, setSrc] = useState<string | null>(
-    () => getCachedThumbnail(asset.id) ?? null,
+    () => getCachedThumbnail(cacheKey) ?? null,
   );
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (thumbnailCache.has(asset.id)) return;
+    const cached = getCachedThumbnail(cacheKey);
+    if (cached !== undefined) {
+      setSrc(cached);
+      return;
+    }
     let cancelled = false;
     commands
       .readMeetingAssetThumbnail(asset.id)
@@ -86,8 +110,9 @@ export const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
         if (cancelled) return;
         if (result.status === "ok") {
           const url = toDataUrl(result.data);
-          cacheThumbnail(asset.id, url);
+          cacheThumbnail(cacheKey, url);
           setSrc(url);
+          setFailed(false);
         } else {
           console.error("Failed to load screenshot thumbnail:", result.error);
           setFailed(true);
@@ -100,41 +125,75 @@ export const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [asset.id]);
+  }, [asset.id, cacheKey]);
 
+  const title = asset.title?.trim();
+  const caption = asset.caption?.trim();
   const alt =
-    asset.caption?.trim() ||
+    title ||
+    caption ||
     t("settings.meetings.screenshots.alt", {
       time: formatOffsetMs(assetTimeMs(asset)),
     });
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      title={t("settings.meetings.screenshots.open")}
-      data-testid="screenshot-thumbnail"
-      className="group flex w-[300px] max-w-full cursor-pointer flex-col items-stretch text-start"
-    >
-      <span className="block aspect-video w-full overflow-hidden rounded-lg border border-line bg-paper transition-colors group-hover:border-ink/30 group-focus-visible:border-accent-ink">
-        {src ? (
-          <img src={src} alt={alt} className="h-full w-full object-cover" />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center text-muted">
-            {failed ? (
-              <ImageOff width={18} height={18} />
-            ) : (
-              <Loader2 width={18} height={18} className="animate-spin" />
-            )}
-          </span>
-        )}
-      </span>
-      {asset.caption?.trim() && (
-        <span className="mt-1.5 break-words text-[12.5px] text-muted">
-          {asset.caption}
+    <div className="flex w-[300px] max-w-full flex-col items-stretch">
+      <button
+        type="button"
+        onClick={onOpen}
+        title={t("settings.meetings.screenshots.open")}
+        data-testid="screenshot-thumbnail"
+        className="group block w-full cursor-pointer text-start"
+      >
+        <span className="block aspect-video w-full overflow-hidden rounded-lg border border-line bg-paper transition-colors group-hover:border-ink/30 group-focus-visible:border-accent-ink">
+          {src ? (
+            <img src={src} alt={alt} className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-muted">
+              {failed ? (
+                <ImageOff width={18} height={18} />
+              ) : (
+                <Loader2 width={18} height={18} className="animate-spin" />
+              )}
+            </span>
+          )}
         </span>
-      )}
-    </button>
+      </button>
+      <div className="mt-1.5 flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          {title && (
+            <p
+              data-testid="screenshot-title"
+              className="font-medium break-words select-text"
+            >
+              {title}
+            </p>
+          )}
+          {caption && (
+            <p className="text-[12.5px] break-words text-muted select-text">
+              {caption}
+            </p>
+          )}
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="screenshot-annotate"
+          onClick={() =>
+            openEditor(asset, (error) =>
+              toast.error(
+                t("settings.meetings.screenshots.editorError", { error }),
+              ),
+            )
+          }
+          title={t("settings.meetings.screenshots.annotate")}
+          aria-label={t("settings.meetings.screenshots.annotate")}
+          className="-me-1 shrink-0 px-2 text-muted"
+        >
+          <PenLine width={14} height={14} />
+        </Button>
+      </div>
+    </div>
   );
 };
 
@@ -143,7 +202,7 @@ interface ScreenshotLightboxProps {
   index: number;
   onIndexChange: (index: number) => void;
   onClose: () => void;
-  /** Called after a caption change or deletion so the owner can refresh. */
+  /** Called after a title or caption change, or a deletion, so the owner can refresh. */
   onAssetChanged?: (asset: MeetingAsset | null, id: number) => void;
 }
 
@@ -159,6 +218,7 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -168,9 +228,8 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
   useEffect(() => {
     if (!asset) return;
     let cancelled = false;
-    setSrc(getCachedThumbnail(asset.id) ?? null);
+    setSrc(getCachedThumbnail(thumbnailKey(asset)) ?? null);
     setFailed(false);
-    setEditing(false);
     commands
       .readMeetingAsset(asset.id)
       .then((result) => {
@@ -189,7 +248,14 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [asset]);
+    // The picture is reloaded when the screenshot or its file changes (it
+    // was annotated), not when only its title or caption did.
+  }, [asset?.id, asset?.file_path]);
+
+  // Moving to another screenshot leaves the edit of the last one.
+  useEffect(() => {
+    setEditing(false);
+  }, [asset?.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -202,25 +268,42 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [editing, hasPrev, hasNext, index, onClose, onIndexChange]);
 
-  const saveCaption = useCallback(async () => {
+  const saveDetails = useCallback(async () => {
     if (!asset) return;
     setSaving(true);
+    const title = titleDraft.trim() || null;
     const caption = draft.trim() || null;
     try {
-      const result = await commands.updateMeetingAssetCaption(
-        asset.id,
-        caption,
-      );
-      if (result.status === "ok") {
-        setEditing(false);
-        onAssetChanged?.({ ...asset, caption }, asset.id);
-      } else {
-        toast.error(
-          t("settings.meetings.screenshots.captionError", {
-            error: result.error,
-          }),
-        );
+      let updated = asset;
+      if (title !== (asset.title?.trim() || null)) {
+        const result = await commands.updateMeetingAssetTitle(asset.id, title);
+        if (result.status !== "ok") {
+          toast.error(
+            t("settings.meetings.screenshots.titleError", {
+              error: result.error,
+            }),
+          );
+          return;
+        }
+        updated = result.data;
       }
+      if (caption !== (asset.caption?.trim() || null)) {
+        const result = await commands.updateMeetingAssetCaption(
+          asset.id,
+          caption,
+        );
+        if (result.status !== "ok") {
+          toast.error(
+            t("settings.meetings.screenshots.captionError", {
+              error: result.error,
+            }),
+          );
+          return;
+        }
+        updated = { ...updated, caption };
+      }
+      setEditing(false);
+      if (updated !== asset) onAssetChanged?.(updated, asset.id);
     } catch (error) {
       toast.error(
         t("settings.meetings.screenshots.captionError", {
@@ -230,7 +313,7 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
     } finally {
       setSaving(false);
     }
-  }, [asset, draft, onAssetChanged, t]);
+  }, [asset, draft, titleDraft, onAssetChanged, t]);
 
   const handleDelete = async () => {
     if (!asset) return;
@@ -247,7 +330,7 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
     try {
       const result = await commands.deleteMeetingAsset(asset.id);
       if (result.status === "ok") {
-        thumbnailCache.delete(asset.id);
+        thumbnailCache.delete(thumbnailKey(asset));
         onAssetChanged?.(null, asset.id);
         if (assets.length <= 1) onClose();
         else if (index >= assets.length - 1) onIndexChange(index - 1);
@@ -270,7 +353,9 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
   if (!asset) return null;
 
   const timeLabel = formatOffsetMs(assetTimeMs(asset));
+  const title = asset.title?.trim();
   const alt =
+    title ||
     asset.caption?.trim() ||
     t("settings.meetings.screenshots.alt", { time: timeLabel });
 
@@ -288,16 +373,37 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
       >
         <span className="font-mono text-sm tabular-nums">{timeLabel}</span>
         <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="lightbox-annotate"
+            onClick={() => {
+              // The editor is its own window: this view steps aside for it.
+              onClose();
+              void openEditor(asset, (error) =>
+                toast.error(
+                  t("settings.meetings.screenshots.editorError", { error }),
+                ),
+              );
+            }}
+            title={t("settings.meetings.screenshots.annotate")}
+            aria-label={t("settings.meetings.screenshots.annotate")}
+          >
+            <PenLine width={14} height={14} />
+          </Button>
           {onAssetChanged && (
             <>
               <Button
                 variant="ghost"
                 size="sm"
+                data-testid="lightbox-edit"
                 onClick={() => {
+                  setTitleDraft(asset.title ?? "");
                   setDraft(asset.caption ?? "");
                   setEditing(true);
                 }}
-                title={t("settings.meetings.screenshots.editCaption")}
+                title={t("settings.meetings.screenshots.editDetails")}
+                aria-label={t("settings.meetings.screenshots.editDetails")}
               >
                 <Pencil width={14} height={14} />
               </Button>
@@ -378,33 +484,60 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {editing ? (
-          <div className="flex items-center gap-2 w-full max-w-xl">
-            <Input
-              type="text"
-              value={draft}
-              autoFocus
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  saveCaption();
-                } else if (e.key === "Escape") {
-                  setEditing(false);
-                }
-              }}
-              placeholder={t(
-                "settings.meetings.screenshots.captionPlaceholder",
-              )}
-              variant="compact"
-              className="flex-1"
-              disabled={saving}
-            />
+          <div className="flex w-full max-w-xl items-center gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Input
+                type="text"
+                data-testid="lightbox-title-input"
+                value={titleDraft}
+                autoFocus
+                maxLength={120}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    saveDetails();
+                  } else if (e.key === "Escape") {
+                    setEditing(false);
+                  }
+                }}
+                placeholder={t(
+                  "settings.meetings.screenshots.titlePlaceholder",
+                )}
+                aria-label={t("settings.meetings.screenshots.titlePlaceholder")}
+                variant="compact"
+                disabled={saving}
+              />
+              <Input
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    saveDetails();
+                  } else if (e.key === "Escape") {
+                    setEditing(false);
+                  }
+                }}
+                placeholder={t(
+                  "settings.meetings.screenshots.captionPlaceholder",
+                )}
+                aria-label={t(
+                  "settings.meetings.screenshots.captionPlaceholder",
+                )}
+                variant="compact"
+                disabled={saving}
+              />
+            </div>
             <Button
               variant="primary"
               size="sm"
-              onClick={saveCaption}
+              data-testid="lightbox-save"
+              onClick={saveDetails}
               disabled={saving}
-              title={t("settings.meetings.screenshots.saveCaption")}
+              title={t("settings.meetings.screenshots.saveDetails")}
+              aria-label={t("settings.meetings.screenshots.saveDetails")}
             >
               <Check width={14} height={14} />
             </Button>
@@ -414,15 +547,25 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
               onClick={() => setEditing(false)}
               disabled={saving}
               title={t("settings.meetings.screenshots.cancelCaption")}
+              aria-label={t("settings.meetings.screenshots.cancelCaption")}
             >
               <X width={14} height={14} />
             </Button>
           </div>
         ) : (
-          asset.caption?.trim() && (
-            <p className="text-sm text-center whitespace-pre-wrap break-words max-w-xl">
-              {asset.caption}
-            </p>
+          (title || asset.caption?.trim()) && (
+            <div className="max-w-xl text-center break-words">
+              {title && (
+                <p data-testid="lightbox-title" className="font-medium">
+                  {title}
+                </p>
+              )}
+              {asset.caption?.trim() && (
+                <p className="text-sm whitespace-pre-wrap text-white/80">
+                  {asset.caption}
+                </p>
+              )}
+            </div>
           )
         )}
       </div>

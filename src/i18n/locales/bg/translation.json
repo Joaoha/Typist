@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Избор на област от екрана",
+        "annotate": "Заглавие и бележки",
+        "titlePlaceholder": "Заглавие",
+        "editDetails": "Редактиране на заглавието и надписа",
+        "saveDetails": "Запазване",
+        "titleError": "Заглавието не можа да бъде запазено: {{error}}",
+        "editorError": "Редакторът на екранни снимки не можа да се отвори: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Област, която избера"
       },
       "notes": {
         "addError": "Бележката не можа да бъде добавена: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Изтриване на бележката",
         "deleteTitle": "Изтриване на бележката",
         "deleteConfirm": "Да се изтрие ли тази бележка? Това не може да бъде отменено."
+      },
+      "screenshotEditor": {
+        "label": "Добавяне на бележки след екранна снимка",
+        "description": "След всяка екранна снимка от среща да се отваря редакторът, за да ѝ дадете заглавие и да рисувате върху нея."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Добавете бележка и натиснете Enter",
       "emptyMine": "Все още няма бележки или екранни снимки."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Заглавие",
+    "titlePlaceholder": "Какво показва тази екранна снимка?",
+    "titleHint": "Заглавието остава с екранната снимка във времевата линия, в експорта и в това, което се изпраща на агентите.",
+    "takenAt": "Направена на {{time}} от началото на срещата",
+    "tools": {
+      "label": "Инструменти за бележки",
+      "select": "Избор и преместване",
+      "pen": "Писалка",
+      "arrow": "Стрелка",
+      "box": "Правоъгълник",
+      "highlighter": "Маркер",
+      "text": "Текст"
+    },
+    "colourOption": "Цвят {{number}}",
+    "undo": "Отмяна",
+    "redo": "Повторение",
+    "deleteSelected": "Изтриване на избраната бележка",
+    "clear": "Изчистване на всичко",
+    "textPlaceholder": "Въведете текст и натиснете Enter",
+    "canvasLabel": "Екранната снимка. Рисувайте върху нея с избрания инструмент.",
+    "save": "Запазване",
+    "saving": "Запазване...",
+    "discard": "Изтриване на екранната снимка",
+    "discardConfirm": "Да се изтрие ли тази екранна снимка?",
+    "discardYes": "Изтриване",
+    "discardNo": "Оставяне",
+    "empty": "Няма екранна снимка за редактиране.",
+    "loadError": "Екранната снимка не можа да бъде заредена: {{error}}",
+    "saveError": "Екранната снимка не можа да бъде запазена: {{error}}",
+    "deleteError": "Екранната снимка не можа да бъде изтрита: {{error}}",
+    "annotationCount_one": "{{count}} бележка",
+    "annotationCount": "{{count}} бележки"
+  },
+  "snip": {
+    "hint": "Плъзнете, за да изберете област",
+    "keys": "Enter заснема целия екран · Esc отказва",
+    "error": "Екранната снимка не можа да бъде запазена: {{error}}"
   },
   "insights": {
     "title": "Insights",

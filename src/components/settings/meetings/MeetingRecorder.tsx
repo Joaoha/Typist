@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AppWindow, Camera, Loader2, Square } from "lucide-react";
+import { AppWindow, Crop, Loader2, Monitor, Square } from "lucide-react";
 import type {
   MeetingAsset,
   MeetingNote,
@@ -125,16 +125,27 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
             <AppWindow width={15} height={15} />
           </Button>
           <Button
-            variant="secondary"
-            data-testid="live-screenshot"
+            variant="ghost"
+            data-testid="live-capture-screen"
             onClick={() => onScreenshot("screen")}
             disabled={!isRecording || capturing}
             title={t("settings.meetings.screenshots.takeScreen")}
+            aria-label={t("settings.meetings.screenshots.takeScreen")}
+            className="px-2.5 text-muted"
+          >
+            <Monitor width={15} height={15} />
+          </Button>
+          <Button
+            variant="secondary"
+            data-testid="live-screenshot"
+            onClick={() => onScreenshot("region")}
+            disabled={!isRecording || capturing}
+            title={t("settings.meetings.screenshots.takeRegion")}
           >
             {capturing ? (
               <Loader2 width={15} height={15} className="animate-spin" />
             ) : (
-              <Camera width={15} height={15} />
+              <Crop width={15} height={15} />
             )}
             {t("settings.meetings.screenshots.take")}
           </Button>

@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "画面の範囲を選択",
+        "annotate": "タイトルと注釈を付ける",
+        "titlePlaceholder": "タイトル",
+        "editDetails": "タイトルとキャプションを編集",
+        "saveDetails": "保存",
+        "titleError": "タイトルを保存できませんでした: {{error}}",
+        "editorError": "スクリーンショットエディターを開けませんでした: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "自分で選択した範囲"
       },
       "notes": {
         "addError": "メモを追加できませんでした: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "メモを削除",
         "deleteTitle": "メモを削除",
         "deleteConfirm": "このメモを削除しますか？この操作は取り消せません。"
+      },
+      "screenshotEditor": {
+        "label": "スクリーンショットの後に注釈を付ける",
+        "description": "会議のスクリーンショットを撮るたびにエディターを開き、タイトルを付けたり書き込んだりできるようにします。"
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "メモを追加して Enter を押す",
       "emptyMine": "メモやスクリーンショットはまだありません。"
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "タイトル",
+    "titlePlaceholder": "このスクリーンショットは何を示していますか?",
+    "titleHint": "タイトルは、タイムライン、エクスポート、エージェントに送信される内容でスクリーンショットと一緒に表示されます。",
+    "takenAt": "会議開始から {{time}} の時点で撮影",
+    "tools": {
+      "label": "注釈ツール",
+      "select": "選択して移動",
+      "pen": "ペン",
+      "arrow": "矢印",
+      "box": "四角形",
+      "highlighter": "蛍光ペン",
+      "text": "テキスト"
+    },
+    "colourOption": "色 {{number}}",
+    "undo": "元に戻す",
+    "redo": "やり直す",
+    "deleteSelected": "選択した注釈を削除",
+    "clear": "すべて消去",
+    "textPlaceholder": "入力して Enter を押す",
+    "canvasLabel": "スクリーンショット。選択したツールで書き込めます。",
+    "save": "保存",
+    "saving": "保存中...",
+    "discard": "スクリーンショットを削除",
+    "discardConfirm": "このスクリーンショットを削除しますか?",
+    "discardYes": "削除",
+    "discardNo": "残す",
+    "empty": "編集するスクリーンショットがありません。",
+    "loadError": "スクリーンショットを読み込めませんでした: {{error}}",
+    "saveError": "スクリーンショットを保存できませんでした: {{error}}",
+    "deleteError": "スクリーンショットを削除できませんでした: {{error}}",
+    "annotationCount_one": "{{count}} 件の注釈",
+    "annotationCount": "{{count}} 件の注釈"
+  },
+  "snip": {
+    "hint": "ドラッグして範囲を選択",
+    "keys": "Enter で画面全体を撮影 · Esc でキャンセル",
+    "error": "スクリーンショットを保存できませんでした: {{error}}"
   },
   "insights": {
     "title": "Insights",

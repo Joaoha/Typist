@@ -17,7 +17,8 @@ export default defineConfig(async () => ({
     },
   },
 
-  // Multiple entry points: main app, overlay, scratchpad, transform picker
+  // Multiple entry points: main app, overlay, scratchpad, transform picker,
+  // the screenshot snip overlay and the screenshot editor
   build: {
     rollupOptions: {
       input: {
@@ -25,6 +26,11 @@ export default defineConfig(async () => ({
         overlay: resolve(__dirname, "src/overlay/index.html"),
         scratchpad: resolve(__dirname, "src/scratchpad/index.html"),
         transformPicker: resolve(__dirname, "src/transform-picker/index.html"),
+        snip: resolve(__dirname, "src/snip/index.html"),
+        screenshotEditor: resolve(
+          __dirname,
+          "src/screenshot-editor/index.html",
+        ),
       },
     },
   },

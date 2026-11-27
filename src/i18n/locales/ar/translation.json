@@ -584,8 +584,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -596,7 +594,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "تحديد منطقة من الشاشة",
+        "annotate": "إضافة عنوان وتعليقات توضيحية",
+        "titlePlaceholder": "العنوان",
+        "editDetails": "تعديل العنوان والوصف",
+        "saveDetails": "حفظ",
+        "titleError": "تعذّر حفظ العنوان: {{error}}",
+        "editorError": "تعذّر فتح محرر لقطات الشاشة: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -641,7 +646,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "منطقة أحددها بنفسي"
       },
       "notes": {
         "addError": "تعذّرت إضافة الملاحظة: {{error}}",
@@ -651,6 +657,10 @@
         "delete": "حذف الملاحظة",
         "deleteTitle": "حذف الملاحظة",
         "deleteConfirm": "هل تريد حذف هذه الملاحظة؟ لا يمكن التراجع عن ذلك."
+      },
+      "screenshotEditor": {
+        "label": "إضافة تعليقات توضيحية بعد لقطة الشاشة",
+        "description": "بعد كل لقطة شاشة في الاجتماع، يُفتح المحرر لإعطائها عنوانًا والرسم عليها."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "أضف ملاحظة واضغط Enter",
       "emptyMine": "لا توجد ملاحظات أو لقطات شاشة بعد."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "العنوان",
+    "titlePlaceholder": "ماذا تعرض لقطة الشاشة هذه؟",
+    "titleHint": "يبقى العنوان مع لقطة الشاشة في المخطط الزمني وفي التصدير وفي ما يُرسل إلى الوكلاء.",
+    "takenAt": "التُقطت عند {{time}} من بدء الاجتماع",
+    "tools": {
+      "label": "أدوات التعليقات التوضيحية",
+      "select": "تحديد ونقل",
+      "pen": "قلم",
+      "arrow": "سهم",
+      "box": "مستطيل",
+      "highlighter": "قلم تمييز",
+      "text": "نص"
+    },
+    "colourOption": "اللون {{number}}",
+    "undo": "تراجع",
+    "redo": "إعادة",
+    "deleteSelected": "حذف التعليق التوضيحي المحدد",
+    "clear": "مسح الكل",
+    "textPlaceholder": "اكتب ثم اضغط Enter",
+    "canvasLabel": "لقطة الشاشة. ارسم عليها بالأداة المحددة.",
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ...",
+    "discard": "حذف لقطة الشاشة",
+    "discardConfirm": "هل تريد حذف لقطة الشاشة هذه؟",
+    "discardYes": "حذف",
+    "discardNo": "إبقاء",
+    "empty": "لا توجد لقطة شاشة لتعديلها.",
+    "loadError": "تعذّر تحميل لقطة الشاشة: {{error}}",
+    "saveError": "تعذّر حفظ لقطة الشاشة: {{error}}",
+    "deleteError": "تعذّر حذف لقطة الشاشة: {{error}}",
+    "annotationCount_one": "{{count}} تعليق توضيحي",
+    "annotationCount": "{{count}} تعليقات توضيحية"
+  },
+  "snip": {
+    "hint": "اسحب لتحديد منطقة",
+    "keys": "Enter لالتقاط الشاشة كاملة · Esc للإلغاء",
+    "error": "تعذّر حفظ لقطة الشاشة: {{error}}"
   },
   "insights": {
     "title": "Insights",

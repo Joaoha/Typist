@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Выбрать область экрана",
+        "annotate": "Добавить название и пометки",
+        "titlePlaceholder": "Название",
+        "editDetails": "Изменить название и подпись",
+        "saveDetails": "Сохранить",
+        "titleError": "Не удалось сохранить название: {{error}}",
+        "editorError": "Не удалось открыть редактор скриншотов: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Область, которую я выберу"
       },
       "notes": {
         "addError": "Не удалось добавить заметку: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Удалить заметку",
         "deleteTitle": "Удалить заметку",
         "deleteConfirm": "Удалить эту заметку? Это действие нельзя отменить."
+      },
+      "screenshotEditor": {
+        "label": "Добавлять пометки после скриншота",
+        "description": "После каждого скриншота встречи открывать редактор, чтобы дать ему название и рисовать на нём."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Добавьте заметку и нажмите Enter",
       "emptyMine": "Пока нет заметок и снимков экрана."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Название",
+    "titlePlaceholder": "Что показано на этом скриншоте?",
+    "titleHint": "Название сохраняется вместе со скриншотом на временной шкале, в экспорте и в том, что отправляется агентам.",
+    "takenAt": "Сделан на {{time}} встречи",
+    "tools": {
+      "label": "Инструменты для пометок",
+      "select": "Выбор и перемещение",
+      "pen": "Перо",
+      "arrow": "Стрелка",
+      "box": "Прямоугольник",
+      "highlighter": "Маркер",
+      "text": "Текст"
+    },
+    "colourOption": "Цвет {{number}}",
+    "undo": "Отменить",
+    "redo": "Повторить",
+    "deleteSelected": "Удалить выбранную пометку",
+    "clear": "Очистить всё",
+    "textPlaceholder": "Введите текст и нажмите Enter",
+    "canvasLabel": "Скриншот. Рисуйте на нём выбранным инструментом.",
+    "save": "Сохранить",
+    "saving": "Сохранение...",
+    "discard": "Удалить скриншот",
+    "discardConfirm": "Удалить этот скриншот?",
+    "discardYes": "Удалить",
+    "discardNo": "Оставить",
+    "empty": "Нет скриншота для редактирования.",
+    "loadError": "Не удалось загрузить скриншот: {{error}}",
+    "saveError": "Не удалось сохранить скриншот: {{error}}",
+    "deleteError": "Не удалось удалить скриншот: {{error}}",
+    "annotationCount_one": "{{count}} пометка",
+    "annotationCount": "{{count}} пометок"
+  },
+  "snip": {
+    "hint": "Перетащите, чтобы выбрать область",
+    "keys": "Enter — снимок всего экрана · Esc — отмена",
+    "error": "Не удалось сохранить скриншот: {{error}}"
   },
   "insights": {
     "title": "Insights",

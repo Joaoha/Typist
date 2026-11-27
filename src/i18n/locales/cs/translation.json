@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Vybrat oblast obrazovky",
+        "annotate": "Pojmenovat a přidat poznámky",
+        "titlePlaceholder": "Název",
+        "editDetails": "Upravit název a popisek",
+        "saveDetails": "Uložit",
+        "titleError": "Název se nepodařilo uložit: {{error}}",
+        "editorError": "Editor snímků obrazovky se nepodařilo otevřít: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Oblast, kterou vyberu"
       },
       "notes": {
         "addError": "Poznámku se nepodařilo přidat: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Smazat poznámku",
         "deleteTitle": "Smazat poznámku",
         "deleteConfirm": "Smazat tuto poznámku? Tuto akci nelze vrátit zpět."
+      },
+      "screenshotEditor": {
+        "label": "Přidat poznámky po pořízení snímku",
+        "description": "Po každém snímku obrazovky ze schůzky otevřít editor, kde mu můžeš dát název a kreslit do něj."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Přidejte poznámku a stiskněte Enter",
       "emptyMine": "Zatím žádné poznámky ani snímky obrazovky."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Název",
+    "titlePlaceholder": "Co je na tomto snímku obrazovky?",
+    "titleHint": "Název zůstává u snímku obrazovky na časové ose, v exportu i v tom, co se odesílá agentům.",
+    "takenAt": "Pořízeno v čase {{time}} od začátku schůzky",
+    "tools": {
+      "label": "Nástroje pro poznámky",
+      "select": "Vybrat a přesunout",
+      "pen": "Pero",
+      "arrow": "Šipka",
+      "box": "Obdélník",
+      "highlighter": "Zvýrazňovač",
+      "text": "Text"
+    },
+    "colourOption": "Barva {{number}}",
+    "undo": "Zpět",
+    "redo": "Znovu",
+    "deleteSelected": "Smazat vybranou poznámku",
+    "clear": "Vymazat vše",
+    "textPlaceholder": "Napiš text a stiskni Enter",
+    "canvasLabel": "Snímek obrazovky. Kresli do něj vybraným nástrojem.",
+    "save": "Uložit",
+    "saving": "Ukládání...",
+    "discard": "Smazat snímek obrazovky",
+    "discardConfirm": "Smazat tento snímek obrazovky?",
+    "discardYes": "Smazat",
+    "discardNo": "Ponechat",
+    "empty": "Není tu žádný snímek obrazovky k úpravě.",
+    "loadError": "Snímek obrazovky se nepodařilo načíst: {{error}}",
+    "saveError": "Snímek obrazovky se nepodařilo uložit: {{error}}",
+    "deleteError": "Snímek obrazovky se nepodařilo smazat: {{error}}",
+    "annotationCount_one": "{{count}} poznámka",
+    "annotationCount": "{{count}} poznámek"
+  },
+  "snip": {
+    "hint": "Tažením vyber oblast",
+    "keys": "Enter zachytí celou obrazovku · Esc zruší",
+    "error": "Snímek obrazovky se nepodařilo uložit: {{error}}"
   },
   "insights": {
     "title": "Insights",

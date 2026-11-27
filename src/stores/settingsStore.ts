@@ -205,6 +205,8 @@ const settingUpdaters: {
     commands.changeMeetingScreenshotTargetSetting(
       value as MeetingScreenshotTarget,
     ),
+  meeting_screenshot_editor: (value) =>
+    commands.changeMeetingScreenshotEditorSetting(value as boolean),
   agent_system_after_meeting: (value) =>
     commands.changeAgentSystemAfterMeetingSetting(
       value as AgentSystemAfterMeeting,

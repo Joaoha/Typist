@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Chọn một vùng trên màn hình",
+        "annotate": "Đặt tiêu đề và chú thích",
+        "titlePlaceholder": "Tiêu đề",
+        "editDetails": "Sửa tiêu đề và chú thích",
+        "saveDetails": "Lưu",
+        "titleError": "Không thể lưu tiêu đề: {{error}}",
+        "editorError": "Không thể mở trình chỉnh sửa ảnh chụp màn hình: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Một vùng do tôi chọn"
       },
       "notes": {
         "addError": "Không thể thêm ghi chú: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Xóa ghi chú",
         "deleteTitle": "Xóa ghi chú",
         "deleteConfirm": "Xóa ghi chú này? Không thể hoàn tác thao tác này."
+      },
+      "screenshotEditor": {
+        "label": "Chú thích sau khi chụp màn hình",
+        "description": "Sau mỗi ảnh chụp màn hình trong cuộc họp, mở trình chỉnh sửa để đặt tiêu đề và vẽ lên ảnh."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Thêm ghi chú rồi nhấn Enter",
       "emptyMine": "Chưa có ghi chú hay ảnh chụp màn hình nào."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Tiêu đề",
+    "titlePlaceholder": "Ảnh chụp màn hình này cho thấy gì?",
+    "titleHint": "Tiêu đề đi kèm ảnh chụp màn hình trong dòng thời gian, bản xuất và nội dung gửi cho các tác tử.",
+    "takenAt": "Chụp tại thời điểm {{time}} của cuộc họp",
+    "tools": {
+      "label": "Công cụ chú thích",
+      "select": "Chọn và di chuyển",
+      "pen": "Bút",
+      "arrow": "Mũi tên",
+      "box": "Hình chữ nhật",
+      "highlighter": "Bút dạ quang",
+      "text": "Văn bản"
+    },
+    "colourOption": "Màu {{number}}",
+    "undo": "Hoàn tác",
+    "redo": "Làm lại",
+    "deleteSelected": "Xóa chú thích đã chọn",
+    "clear": "Xóa tất cả",
+    "textPlaceholder": "Nhập rồi nhấn Enter",
+    "canvasLabel": "Ảnh chụp màn hình. Vẽ lên ảnh bằng công cụ đã chọn.",
+    "save": "Lưu",
+    "saving": "Đang lưu...",
+    "discard": "Xóa ảnh chụp màn hình",
+    "discardConfirm": "Xóa ảnh chụp màn hình này?",
+    "discardYes": "Xóa",
+    "discardNo": "Giữ lại",
+    "empty": "Không có ảnh chụp màn hình nào để chỉnh sửa.",
+    "loadError": "Không thể tải ảnh chụp màn hình: {{error}}",
+    "saveError": "Không thể lưu ảnh chụp màn hình: {{error}}",
+    "deleteError": "Không thể xóa ảnh chụp màn hình: {{error}}",
+    "annotationCount_one": "{{count}} chú thích",
+    "annotationCount": "{{count}} chú thích"
+  },
+  "snip": {
+    "hint": "Kéo để chọn một vùng",
+    "keys": "Enter chụp toàn bộ màn hình · Esc hủy",
+    "error": "Không thể lưu ảnh chụp màn hình: {{error}}"
   },
   "insights": {
     "title": "Insights",

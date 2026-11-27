@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Ekranda bir alan seç",
+        "annotate": "Başlık ve açıklama ekle",
+        "titlePlaceholder": "Başlık",
+        "editDetails": "Başlığı ve alt yazıyı düzenle",
+        "saveDetails": "Kaydet",
+        "titleError": "Başlık kaydedilemedi: {{error}}",
+        "editorError": "Ekran görüntüsü düzenleyicisi açılamadı: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Seçtiğim bir alan"
       },
       "notes": {
         "addError": "Not eklenemedi: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Notu sil",
         "deleteTitle": "Notu sil",
         "deleteConfirm": "Bu not silinsin mi? Bu işlem geri alınamaz."
+      },
+      "screenshotEditor": {
+        "label": "Ekran görüntüsünden sonra işaretle",
+        "description": "Her toplantı ekran görüntüsünden sonra, başlık vermek ve üzerine çizim yapmak için düzenleyiciyi aç."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Bir not ekleyip Enter'a basın",
       "emptyMine": "Henüz not veya ekran görüntüsü yok."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Başlık",
+    "titlePlaceholder": "Bu ekran görüntüsü neyi gösteriyor?",
+    "titleHint": "Başlık; zaman çizelgesinde, dışa aktarımda ve ajanlara gönderilen içerikte ekran görüntüsüyle birlikte kalır.",
+    "takenAt": "Toplantının {{time}} anında alındı",
+    "tools": {
+      "label": "İşaretleme araçları",
+      "select": "Seç ve taşı",
+      "pen": "Kalem",
+      "arrow": "Ok",
+      "box": "Dikdörtgen",
+      "highlighter": "Vurgulayıcı",
+      "text": "Metin"
+    },
+    "colourOption": "Renk {{number}}",
+    "undo": "Geri al",
+    "redo": "Yinele",
+    "deleteSelected": "Seçili işaretlemeyi sil",
+    "clear": "Tümünü temizle",
+    "textPlaceholder": "Yaz, sonra Enter'a bas",
+    "canvasLabel": "Ekran görüntüsü. Seçili araçla üzerine çiz.",
+    "save": "Kaydet",
+    "saving": "Kaydediliyor...",
+    "discard": "Ekran görüntüsünü sil",
+    "discardConfirm": "Bu ekran görüntüsü silinsin mi?",
+    "discardYes": "Sil",
+    "discardNo": "Sakla",
+    "empty": "Düzenlenecek ekran görüntüsü yok.",
+    "loadError": "Ekran görüntüsü yüklenemedi: {{error}}",
+    "saveError": "Ekran görüntüsü kaydedilemedi: {{error}}",
+    "deleteError": "Ekran görüntüsü silinemedi: {{error}}",
+    "annotationCount_one": "{{count}} işaretleme",
+    "annotationCount": "{{count}} işaretleme"
+  },
+  "snip": {
+    "hint": "Bir alan seçmek için sürükle",
+    "keys": "Enter tüm ekranı yakalar · Esc iptal eder",
+    "error": "Ekran görüntüsü kaydedilemedi: {{error}}"
   },
   "insights": {
     "title": "Insights",

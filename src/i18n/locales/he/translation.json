@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "בחירת אזור במסך",
+        "annotate": "הוספת כותרת וסימונים",
+        "titlePlaceholder": "כותרת",
+        "editDetails": "עריכת הכותרת והכיתוב",
+        "saveDetails": "שמירה",
+        "titleError": "לא ניתן היה לשמור את הכותרת: {{error}}",
+        "editorError": "לא ניתן היה לפתוח את עורך צילומי המסך: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "אזור שאבחר"
       },
       "notes": {
         "addError": "לא ניתן היה להוסיף את ההערה: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "מחיקת הערה",
         "deleteTitle": "מחיקת הערה",
         "deleteConfirm": "למחוק את ההערה הזו? לא ניתן לבטל את הפעולה."
+      },
+      "screenshotEditor": {
+        "label": "הוספת סימונים אחרי צילום מסך",
+        "description": "אחרי כל צילום מסך בפגישה, העורך נפתח כדי לתת לו כותרת ולצייר עליו."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "הוסיפו הערה והקישו Enter",
       "emptyMine": "עדיין אין הערות או צילומי מסך."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "כותרת",
+    "titlePlaceholder": "מה רואים בצילום המסך הזה?",
+    "titleHint": "הכותרת נשארת עם צילום המסך בציר הזמן, בייצוא ובמה שנשלח לסוכנים.",
+    "takenAt": "צולם {{time}} מתחילת הפגישה",
+    "tools": {
+      "label": "כלי סימון",
+      "select": "בחירה והזזה",
+      "pen": "עט",
+      "arrow": "חץ",
+      "box": "מלבן",
+      "highlighter": "מרקר",
+      "text": "טקסט"
+    },
+    "colourOption": "צבע {{number}}",
+    "undo": "ביטול",
+    "redo": "ביצוע שוב",
+    "deleteSelected": "מחיקת הסימון שנבחר",
+    "clear": "ניקוי הכול",
+    "textPlaceholder": "הקלידו ואז הקישו Enter",
+    "canvasLabel": "צילום המסך. ציירו עליו בעזרת הכלי שנבחר.",
+    "save": "שמירה",
+    "saving": "שומר...",
+    "discard": "מחיקת צילום המסך",
+    "discardConfirm": "למחוק את צילום המסך הזה?",
+    "discardYes": "מחיקה",
+    "discardNo": "השארה",
+    "empty": "אין צילום מסך לעריכה.",
+    "loadError": "לא ניתן היה לטעון את צילום המסך: {{error}}",
+    "saveError": "לא ניתן היה לשמור את צילום המסך: {{error}}",
+    "deleteError": "לא ניתן היה למחוק את צילום המסך: {{error}}",
+    "annotationCount_one": "סימון {{count}}",
+    "annotationCount": "{{count}} סימונים"
+  },
+  "snip": {
+    "hint": "גררו כדי לבחור אזור",
+    "keys": "Enter מצלם את כל המסך · Esc מבטל",
+    "error": "לא ניתן היה לשמור את צילום המסך: {{error}}"
   },
   "insights": {
     "title": "Insights",

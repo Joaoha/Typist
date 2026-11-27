@@ -32,6 +32,24 @@ export const MEETING_ASSET_EVENT = "meeting-asset-added";
 export const listenMeetingAsset = (cb: (asset: MeetingAsset) => void) =>
   listen<MeetingAsset>(MEETING_ASSET_EVENT, (event) => cb(event.payload));
 
+// A screenshot whose title, caption or annotations changed (in the
+// screenshot editor window, or here), and one that was deleted.
+export const MEETING_ASSET_UPDATED_EVENT = "meeting-asset-updated";
+export const MEETING_ASSET_REMOVED_EVENT = "meeting-asset-removed";
+
+export const listenMeetingAssetUpdated = (cb: (asset: MeetingAsset) => void) =>
+  listen<MeetingAsset>(MEETING_ASSET_UPDATED_EVENT, (event) =>
+    cb(event.payload),
+  );
+
+export const listenMeetingAssetRemoved = (
+  cb: (removed: { id: number; meeting_id: number }) => void,
+) =>
+  listen<{ id: number; meeting_id: number }>(
+    MEETING_ASSET_REMOVED_EVENT,
+    (event) => cb(event.payload),
+  );
+
 // A note the user typed. Fires on add only: edits and deletions are applied
 // by the view that made them.
 export const MEETING_NOTE_EVENT = "meeting-note-added";
@@ -39,4 +57,4 @@ export const MEETING_NOTE_EVENT = "meeting-note-added";
 export const listenMeetingNote = (cb: (note: MeetingNote) => void) =>
   listen<MeetingNote>(MEETING_NOTE_EVENT, (event) => cb(event.payload));
 
-export { mergeAsset, mergeNote } from "@/utils/meetingTimeline";
+export { mergeAsset, mergeNote, replaceAsset } from "@/utils/meetingTimeline";

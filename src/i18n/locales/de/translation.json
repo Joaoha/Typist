@@ -606,8 +606,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -618,7 +616,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Bildschirmbereich auswählen",
+        "annotate": "Betiteln und beschriften",
+        "titlePlaceholder": "Titel",
+        "editDetails": "Titel und Bildunterschrift bearbeiten",
+        "saveDetails": "Speichern",
+        "titleError": "Der Titel konnte nicht gespeichert werden: {{error}}",
+        "editorError": "Der Screenshot-Editor konnte nicht geöffnet werden: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -663,7 +668,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Ein Bereich, den ich auswähle"
       },
       "notes": {
         "addError": "Die Notiz konnte nicht hinzugefügt werden: {{error}}",
@@ -673,6 +679,10 @@
         "delete": "Notiz löschen",
         "deleteTitle": "Notiz löschen",
         "deleteConfirm": "Diese Notiz löschen? Das kann nicht rückgängig gemacht werden."
+      },
+      "screenshotEditor": {
+        "label": "Nach einem Screenshot beschriften",
+        "description": "Öffnet nach jedem Meeting-Screenshot den Editor, damit du ihm einen Titel geben und darauf zeichnen kannst."
       }
     },
     "debug": {
@@ -1056,6 +1066,45 @@
       "addNote": "Notiz hinzufügen und Enter drücken",
       "emptyMine": "Noch keine Notizen oder Screenshots."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Titel",
+    "titlePlaceholder": "Was zeigt dieser Screenshot?",
+    "titleHint": "Der Titel bleibt beim Screenshot – in der Zeitleiste, im Export und in dem, was an Agenten gesendet wird.",
+    "takenAt": "Aufgenommen nach {{time}} im Meeting",
+    "tools": {
+      "label": "Anmerkungswerkzeuge",
+      "select": "Auswählen und verschieben",
+      "pen": "Stift",
+      "arrow": "Pfeil",
+      "box": "Rechteck",
+      "highlighter": "Textmarker",
+      "text": "Text"
+    },
+    "colourOption": "Farbe {{number}}",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "deleteSelected": "Ausgewählte Anmerkung löschen",
+    "clear": "Alle entfernen",
+    "textPlaceholder": "Tippen, dann Enter drücken",
+    "canvasLabel": "Der Screenshot. Zeichne mit dem ausgewählten Werkzeug darauf.",
+    "save": "Speichern",
+    "saving": "Wird gespeichert...",
+    "discard": "Screenshot löschen",
+    "discardConfirm": "Diesen Screenshot löschen?",
+    "discardYes": "Löschen",
+    "discardNo": "Behalten",
+    "empty": "Es gibt keinen Screenshot zum Bearbeiten.",
+    "loadError": "Der Screenshot konnte nicht geladen werden: {{error}}",
+    "saveError": "Der Screenshot konnte nicht gespeichert werden: {{error}}",
+    "deleteError": "Der Screenshot konnte nicht gelöscht werden: {{error}}",
+    "annotationCount_one": "{{count}} Anmerkung",
+    "annotationCount": "{{count}} Anmerkungen"
+  },
+  "snip": {
+    "hint": "Ziehen, um einen Bereich auszuwählen",
+    "keys": "Enter nimmt den ganzen Bildschirm auf · Esc bricht ab",
+    "error": "Der Screenshot konnte nicht gespeichert werden: {{error}}"
   },
   "insights": {
     "title": "Insights",
