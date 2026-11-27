@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "適用於 {{name}}"
   },
+  "titleBar": {
+    "controls": "視窗控制",
+    "minimise": "最小化",
+    "maximise": "最大化",
+    "restore": "還原",
+    "close": "關閉"
+  },
   "onboarding": {
     "subtitle": "首先，請選擇一種模型",
     "recommended": "推薦",

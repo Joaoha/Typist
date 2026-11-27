@@ -70,6 +70,27 @@ body {
   font-size: 14px;
 }
 
+/* The main window is a column: the title bar, then the app filling the rest. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* The title bar continues the sidebar's column while the app shell is showing,
+   and carries the small mark and name on the screens without a sidebar. */
+.ty-titlebar-rail {
+  display: none;
+}
+
+:root[data-shell="app"] .ty-titlebar-rail {
+  display: block;
+}
+
+:root[data-shell="app"] .ty-titlebar-brand {
+  display: none;
+}
+
 .container {
   margin: 0;
   padding-top: 10vh;

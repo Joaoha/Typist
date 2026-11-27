@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "适用于 {{name}}"
   },
+  "titleBar": {
+    "controls": "窗口控制",
+    "minimise": "最小化",
+    "maximise": "最大化",
+    "restore": "还原",
+    "close": "关闭"
+  },
   "onboarding": {
     "subtitle": "请选择一个转录模型以开始使用",
     "recommended": "推荐",

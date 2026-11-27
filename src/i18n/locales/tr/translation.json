@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "{{name}} için"
   },
+  "titleBar": {
+    "controls": "Pencere denetimleri",
+    "minimise": "Simge durumuna küçült",
+    "maximise": "Ekranı kapla",
+    "restore": "Geri yükle",
+    "close": "Kapat"
+  },
   "onboarding": {
     "subtitle": "Başlamak için bir transkripsiyon modeli seçin",
     "recommended": "Önerilen",

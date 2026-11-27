@@ -925,6 +925,28 @@ pub fn run(cli_args: CliArgs) {
                         allowed
                     });
 
+            // The app draws its own title bar (src/components/shell/TitleBar.tsx)
+            // so the top of the window follows the colourway. The extra height
+            // is that bar, so the page keeps the room it had.
+            // Windows: no native decorations. The shadow keeps the system
+            // border, the rounded corners and resizing from the edges.
+            #[cfg(target_os = "windows")]
+            {
+                win_builder = win_builder
+                    .decorations(false)
+                    .shadow(true)
+                    .inner_size(1120.0, 792.0);
+            }
+            // macOS: the traffic lights stay and the page runs under them.
+            #[cfg(target_os = "macos")]
+            {
+                win_builder = win_builder
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .hidden_title(true)
+                    .inner_size(1120.0, 788.0);
+            }
+            // Linux keeps its native decorations.
+
             if let Some(data_dir) = portable::data_dir() {
                 win_builder = win_builder.data_directory(data_dir.join("webview"));
             }

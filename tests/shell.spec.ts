@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { installTauriMock } from "./support/tauriMock";
+import { installTauriMock, mockCalls } from "./support/tauriMock";
 
 /**
  * The app shell, rendered in a browser against a stand-in for the Tauri
@@ -27,8 +27,10 @@ test.describe("App shell", () => {
     await page.setViewportSize({ width: 1120, height: 760 });
     await page.goto("/");
 
-    const origins: Record<string, { x: number; y: number; column: number }> =
-      {};
+    const origins: Record<
+      string,
+      { x: number; y: number; column: number; left: number }
+    > = {};
     for (const section of MAIN_SECTIONS) {
       await page.getByTestId(`nav-${section}`).click();
       await expect(page.getByTestId(`nav-${section}`)).toHaveAttribute(
@@ -45,7 +47,12 @@ test.describe("App shell", () => {
         .boundingBox();
       expect(box).not.toBeNull();
       expect(column).not.toBeNull();
-      origins[section] = { x: box!.x, y: box!.y, column: column!.width };
+      origins[section] = {
+        x: box!.x,
+        y: box!.y,
+        column: column!.width,
+        left: column!.x,
+      };
     }
 
     const reference = origins.home;
@@ -62,7 +69,123 @@ test.describe("App shell", () => {
         reference.column,
         1,
       );
+      expect(origins[section].left, `${section} column left`).toBeCloseTo(
+        reference.left,
+        1,
+      );
     }
+
+    // The title bar is a row above the shell: it takes its own height and
+    // nothing else. The column still starts 40px in from the 224px sidebar,
+    // and the title hangs 26px below the bar.
+    const bar = await page.getByTestId("title-bar").boundingBox();
+    expect(bar).toEqual({ x: 0, y: 0, width: 1120, height: 32 });
+    expect(reference.left).toBeCloseTo(224 + 40, 1);
+    expect(reference.y).toBeCloseTo(32 + 26, 1);
+    const sidebar = await page.getByRole("navigation").boundingBox();
+    expect(sidebar).toMatchObject({ x: 0, y: 32, width: 224 });
+  });
+
+  test("the title bar drags the window and carries working controls", async ({
+    page,
+  }) => {
+    await installTauriMock(page);
+    await page.setViewportSize({ width: 1120, height: 760 });
+    await page.goto("/");
+    await expect(page.getByTestId("nav-home")).toBeVisible();
+
+    // The whole bar is the drag region (Tauri moves the window from the
+    // element carrying this attribute, and maximises it on a double click).
+    const drag = page.getByTestId("title-bar-drag");
+    await expect(drag).toHaveAttribute("data-tauri-drag-region", "true");
+    expect(await drag.boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width: 1120,
+      height: 32,
+    });
+    // Nothing but the controls sits in the pointer's way.
+    const hit = await page.evaluate(() =>
+      [20, 300, 900].map((x) =>
+        document.elementFromPoint(x, 16)?.getAttribute("data-testid"),
+      ),
+    );
+    expect(hit).toEqual(["title-bar-drag", "title-bar-drag", "title-bar-drag"]);
+
+    // With the sidebar showing, the wordmark is in the sidebar, not the bar.
+    const bar = page.getByTestId("title-bar");
+    await expect(bar.getByText("Typist")).toBeHidden();
+
+    const controls = page.getByRole("group", { name: "Window controls" });
+    const minimise = controls.getByRole("button", { name: "Minimise" });
+    const maximise = controls.getByRole("button", { name: "Maximise" });
+    const close = controls.getByRole("button", { name: "Close" });
+    // They sit in the top right corner, close last.
+    const closeBox = await close.boundingBox();
+    expect(closeBox).toEqual({ x: 1120 - 46, y: 0, width: 46, height: 32 });
+
+    await minimise.click();
+    await maximise.click();
+    await close.click();
+    expect(await mockCalls(page, "plugin:window|minimize")).toHaveLength(1);
+    expect(await mockCalls(page, "plugin:window|toggle_maximize")).toHaveLength(
+      1,
+    );
+    // Close asks the window to close; the backend decides between hiding to
+    // the tray and quitting, as it did for the native button.
+    expect(await mockCalls(page, "plugin:window|close")).toHaveLength(1);
+    expect(await mockCalls(page, "plugin:window|destroy")).toHaveLength(0);
+
+    // Reachable from the keyboard, with a visible focus ring.
+    await minimise.focus();
+    await page.keyboard.press("Tab");
+    await expect(maximise).toBeFocused();
+    const outline = await maximise.evaluate(
+      (element) => getComputedStyle(element).outlineStyle,
+    );
+    expect(outline).toBe("solid");
+    await page.keyboard.press("Enter");
+    expect(await mockCalls(page, "plugin:window|toggle_maximize")).toHaveLength(
+      2,
+    );
+  });
+
+  test("the maximise control offers Restore on a maximised window", async ({
+    page,
+  }) => {
+    await installTauriMock(page, {
+      responses: { "plugin:window|is_maximized": true },
+    });
+    await page.goto("/");
+
+    const controls = page.getByRole("group", { name: "Window controls" });
+    await expect(
+      controls.getByRole("button", { name: "Restore" }),
+    ).toBeVisible();
+    await expect(
+      controls.getByRole("button", { name: "Maximise" }),
+    ).toHaveCount(0);
+  });
+
+  test("screens without a sidebar keep the title bar, with the name in it", async ({
+    page,
+  }) => {
+    // No models yet, so the app opens on first-run setup.
+    await installTauriMock(page, {
+      responses: { has_any_models_available: false },
+    });
+    await page.goto("/");
+
+    const bar = page.getByTestId("title-bar");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByText("Typist")).toBeVisible();
+    await expect(page.getByTestId("title-bar-close")).toBeVisible();
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    // The screen fills what is left under the bar, without scrolling the window.
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(overflow).toBe(0);
   });
 
   test("the sidebar groups the writing tools and keeps Settings last", async ({

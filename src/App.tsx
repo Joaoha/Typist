@@ -98,6 +98,16 @@ function App() {
     checkOnboardingStatus();
   }, []);
 
+  // Tell the title bar the sidebar is showing, so it can continue its column
+  // (see components/shell/TitleBar.tsx).
+  useEffect(() => {
+    if (onboardingStep !== "done") return;
+    document.documentElement.dataset.shell = "app";
+    return () => {
+      delete document.documentElement.dataset.shell;
+    };
+  }, [onboardingStep]);
+
   // Initialize RTL direction when language changes
   useEffect(() => {
     initializeRTL(i18n.language);
@@ -318,7 +328,7 @@ function App() {
   return (
     <div
       dir={direction}
-      className="h-screen flex flex-col select-none cursor-default"
+      className="h-full flex flex-col select-none cursor-default"
     >
       <Toaster
         theme="system"

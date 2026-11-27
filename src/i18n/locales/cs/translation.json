@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "pro {{name}}"
   },
+  "titleBar": {
+    "controls": "Ovládání okna",
+    "minimise": "Minimalizovat",
+    "maximise": "Maximalizovat",
+    "restore": "Obnovit",
+    "close": "Zavřít"
+  },
   "onboarding": {
     "subtitle": "Pro začátek vyberte model pro přepis",
     "recommended": "Doporučeno",

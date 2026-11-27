@@ -41,6 +41,13 @@
   "brand": {
     "forHost": "עבור {{name}}"
   },
+  "titleBar": {
+    "controls": "פקדי החלון",
+    "minimise": "מזעור",
+    "maximise": "הגדלה",
+    "restore": "שחזור",
+    "close": "סגירה"
+  },
   "onboarding": {
     "subtitle": "כדי להתחיל, בחר מודל תמלול",
     "recommended": "מומלץ",
