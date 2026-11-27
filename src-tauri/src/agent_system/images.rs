@@ -5,9 +5,12 @@
 //! `![caption](typist-image:<ref>)`; the server stores the image and rewrites
 //! the reference to an authenticated URL.
 
+use super::client::MAX_TRANSCRIPT_BODY_BYTES;
 use super::codec::base64_encode;
 use super::contract::WireImage;
 use super::markdown::{truncate_chars, MAX_CAPTION_CHARS};
+use crate::managers::history::HistoryManager;
+use crate::managers::meeting::{assets, screenshot};
 use tauri::AppHandle;
 
 /// Image types the server accepts (it drops anything else, including gif).
@@ -49,8 +52,6 @@ pub fn sanitize_ref(raw: &str) -> String {
 impl ImageAttachment {
     /// Build an attachment. Returns `None` for an unsupported image type,
     /// an empty file or a ref with no usable characters.
-    // Used by the S3 integration point below once it is wired up.
-    #[allow(dead_code)]
     pub fn new(
         ref_id: &str,
         mime_type: &str,
@@ -94,31 +95,92 @@ impl ImageAttachment {
     }
 }
 
-// ===========================================================================
-// INTEGRATION POINT (S3, meeting screenshots / `MeetingAsset`)
-//
-// Returns the screenshots to attach when meeting `meeting_id` is sent to an
-// Agent System project. Until S3's `MeetingAsset` model lands this returns no
-// images, and meetings are sent as text only.
-//
-// To wire it up (S3 or the merge): list the meeting's assets of kind
-// "screenshot", read each file's bytes and map every asset to
-//
-//     ImageAttachment::new(
-//         &format!("asset-{}", asset.id),
-//         &asset.mime,
-//         bytes,
-//         asset.caption.clone(),
-//         Some(asset.offset_seconds as f64),
-//     )
-//
-// skipping any that return `None` or fail to read. Nothing else in the send
-// path needs to change: the markdown builder places each image in the
-// transcript timeline by `offset_seconds`, and the request carries them in
-// `images[]`.
-// ===========================================================================
-pub fn meeting_images(_app: &AppHandle, _meeting_id: i64) -> Vec<ImageAttachment> {
-    Vec::new()
+/// Most images the server accepts on one transcript.
+pub const MAX_IMAGES: usize = 50;
+
+/// Room kept in the transcript body for the markdown and the JSON envelope;
+/// images may use the rest of [`MAX_TRANSCRIPT_BODY_BYTES`].
+const BODY_RESERVE_BYTES: usize = 4 * 1024 * 1024;
+
+/// Bytes of the transcript body that images may use together.
+const IMAGE_BUDGET_BYTES: usize = MAX_TRANSCRIPT_BODY_BYTES - BODY_RESERVE_BYTES;
+
+/// Bytes an image adds to the JSON body: its base64 data plus its other
+/// fields and the JSON punctuation around them.
+fn wire_size(image: &ImageAttachment) -> usize {
+    let base64_len = image.bytes.len().div_ceil(3) * 4;
+    let caption_len = image.caption.as_ref().map_or(0, |c| c.len() * 2);
+    base64_len + caption_len + image.ref_id.len() + image.mime_type.len() + 128
+}
+
+/// Keep images in the order given, skipping any that would take the total
+/// over `budget` bytes, and stop after [`MAX_IMAGES`]. Lazy, so files past
+/// the cap are never read.
+pub fn take_within_limits(
+    images: impl IntoIterator<Item = ImageAttachment>,
+    budget: usize,
+) -> Vec<ImageAttachment> {
+    let mut kept = Vec::new();
+    let mut used = 0usize;
+    for image in images {
+        if kept.len() >= MAX_IMAGES {
+            break;
+        }
+        let size = wire_size(&image);
+        if used + size > budget {
+            log::warn!(
+                "Skipping image {}: the transcript would exceed the server's size limit",
+                image.ref_id
+            );
+            continue;
+        }
+        used += size;
+        kept.push(image);
+    }
+    kept
+}
+
+/// The screenshots of meeting `meeting_id` to attach when it is sent, in
+/// time order. Assets that are not screenshots, are not PNG/JPEG/WebP, or
+/// whose file cannot be read are skipped; at most [`MAX_IMAGES`] are kept
+/// and together they leave room for the markdown within the 30 MB body.
+/// Blocking (database and file reads).
+pub fn meeting_images(
+    app: &AppHandle,
+    history: &HistoryManager,
+    meeting_id: i64,
+) -> Vec<ImageAttachment> {
+    let listed = history
+        .open_connection()
+        .and_then(|conn| assets::list_assets(&conn, meeting_id));
+    let rows = match listed {
+        Ok(rows) => rows,
+        Err(e) => {
+            log::warn!("Could not list the screenshots of meeting {meeting_id}: {e}");
+            return Vec::new();
+        }
+    };
+    let attachments = rows
+        .into_iter()
+        .filter(|row| row.kind == assets::KIND_SCREENSHOT)
+        .filter_map(|row| {
+            let path = screenshot::row_file_path(app, &row, false).ok()?;
+            let bytes = match std::fs::read(&path) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    log::warn!("Skipping meeting asset {}: {e}", row.id);
+                    return None;
+                }
+            };
+            ImageAttachment::new(
+                &format!("asset-{}", row.id),
+                &row.mime,
+                bytes,
+                row.caption,
+                Some(row.offset_ms as f64 / 1000.0),
+            )
+        });
+    take_within_limits(attachments, IMAGE_BUDGET_BYTES)
 }
 
 #[cfg(test)]
@@ -160,5 +222,27 @@ mod tests {
         let long = ImageAttachment::new("b", "image/webp", vec![1], Some("c".repeat(900)), None);
         let caption = long.unwrap().caption.unwrap();
         assert_eq!(caption.chars().count(), MAX_CAPTION_CHARS);
+    }
+
+    fn png(i: usize, len: usize) -> ImageAttachment {
+        let id = format!("i{i}");
+        let image = ImageAttachment::new(&id, "image/png", vec![0; len], None, None);
+        image.expect("valid test image")
+    }
+
+    #[test]
+    fn images_are_capped_by_count_and_body_size() {
+        let many: Vec<_> = (0..80).map(|i| png(i, 3)).collect();
+        let kept = take_within_limits(many, usize::MAX);
+        assert_eq!(kept.len(), MAX_IMAGES);
+        assert_eq!(kept[0].ref_id, "i0");
+        assert_eq!(kept[MAX_IMAGES - 1].ref_id, format!("i{}", MAX_IMAGES - 1));
+
+        // A too-large image is skipped; later ones that fit are still kept.
+        let one = wire_size(&png(0, 300));
+        let images = vec![png(0, 300), png(1, 3000), png(2, 300)];
+        let kept = take_within_limits(images, one * 2);
+        let refs: Vec<_> = kept.iter().map(|i| i.ref_id.as_str()).collect();
+        assert_eq!(refs, ["i0", "i2"]);
     }
 }

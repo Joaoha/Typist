@@ -499,6 +499,19 @@ async fn load_dictation_draft(
     })
 }
 
+// The meeting's screenshots, read off the async runtime. A failed read
+// sends the meeting without images rather than failing the send.
+async fn load_meeting_images(
+    app: AppHandle,
+    history: Arc<HistoryManager>,
+    meeting_id: i64,
+) -> Vec<ImageAttachment> {
+    let task = move || meeting_images(&app, &history, meeting_id);
+    tauri::async_runtime::spawn_blocking(task)
+        .await
+        .unwrap_or_default()
+}
+
 // Send a meeting or dictation to a project. Re-sending the same item updates
 // the same server transcript (same externalKey).
 #[tauri::command]
@@ -523,8 +536,11 @@ pub async fn agent_system_send(
     if !draft.has_content() {
         return Err(AgentSystemError::EmptyTranscript);
     }
-    let images: Vec<ImageAttachment> = match kind {
-        AgentSystemTranscriptKind::Meeting => meeting_images(&app, local_id),
+    let images = match kind {
+        AgentSystemTranscriptKind::Meeting => {
+            let history = history_manager.inner().clone();
+            load_meeting_images(app.clone(), history, local_id).await
+        }
         AgentSystemTranscriptKind::Dictation => Vec::new(),
     };
     send_draft(&app, &endpoint, &credential, &draft, &project_id, &images).await

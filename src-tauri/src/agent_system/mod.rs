@@ -7,8 +7,8 @@
 //! - [`contract`]: request and response wire types.
 //! - [`client`]: HTTP transport (URL policy, no redirects, signed headers).
 //! - [`markdown`]: the transcript markdown body and `POST /transcripts` body.
-//! - [`images`]: image attachments, including the meeting-screenshot
-//!   integration point for `MeetingAsset`.
+//! - [`images`]: image attachments, read from the meeting's screenshot
+//!   assets.
 //! - [`state`]: install id, pairing metadata, sent records, and the device
 //!   secret in the OS credential store.
 //! - [`brand`]: the build-time brand profile (`TYPIST_BRAND`).
