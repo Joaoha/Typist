@@ -1,0 +1,539 @@
+import { test, expect, type Page } from "@playwright/test";
+import {
+  installTauriMock,
+  mockCalls,
+  mockEmit,
+  type MockMeeting,
+  type MockProject,
+  type MockSendPrompt,
+  type TauriMockOptions,
+} from "./support/tauriMock";
+
+/**
+ * The meeting screens, rendered in a browser against a stand-in for the Tauri
+ * bridge: the list, a saved meeting's timeline and notes, the live recording
+ * page, and the question asked when a recording stops.
+ */
+
+const MEETING: MockMeeting = {
+  id: 1,
+  title: "Release planning and Intune rollout",
+  started_at: 1_764_212_400,
+  duration_secs: 24 * 60 + 10,
+  summary:
+    "The warehouse update ships Thursday night once testing finishes on Wednesday.",
+  segments: [
+    { start_ms: 18_000, text: "Thanks for joining. Two things today." },
+    { start_ms: 64_000, text: "On the release, testing finishes Wednesday." },
+    { start_ms: 222_000, text: "I'm sharing the rollout board now." },
+    { start_ms: 310_000, text: "If the pilot is clean by Monday we push." },
+    { start_ms: 542_000, text: "Three issues open, none blocking." },
+  ],
+  notes: [
+    { id: 1, text: "Release Thursday night, not Friday.", offset_seconds: 80 },
+    { id: 2, text: "Priya owns staff comms.", offset_seconds: 326 },
+    { id: 3, text: "Follow up: label printer fix.", offset_seconds: 580 },
+  ],
+  screenshots: [
+    { id: 1, caption: "Rollout board: pilot group", offset_seconds: 231 },
+    { id: 2, caption: "Open issues before go-live", offset_seconds: 513 },
+  ],
+};
+
+const OLDER: MockMeeting = {
+  id: 2,
+  title: "Weekly delivery stand-up",
+  started_at: 1_764_109_800,
+  duration_secs: 17 * 60,
+  segments: [{ start_ms: 0, text: "Morning all." }],
+  notes: [{ id: 9, text: "Check the courier contract.", offset_seconds: 30 }],
+};
+
+const PROJECTS: MockProject[] = [
+  { id: "intune", name: "Intune rollout" },
+  { id: "typist", name: "Typist" },
+  { id: "wms", name: "Warehouse platform", project_knowledge_enabled: true },
+];
+
+const PROMPT: MockSendPrompt = {
+  meeting_id: 1,
+  title: MEETING.title,
+  duration_secs: MEETING.duration_secs,
+  note_count: 3,
+  screenshot_count: 2,
+};
+
+const CONNECTED: TauriMockOptions = {
+  brandName: "Agent X",
+  paired: true,
+  meetings: [MEETING, OLDER],
+  projects: PROJECTS,
+  lastProjectId: "wms",
+};
+
+const openMeetings = async (page: Page, options: TauriMockOptions) => {
+  await installTauriMock(page, options);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.getByTestId("nav-meetings").click();
+};
+
+const openMeeting = async (page: Page, options: TauriMockOptions) => {
+  await openMeetings(page, options);
+  await page.getByTestId("meeting-row").first().click();
+  await expect(page.getByTestId("page-title")).toHaveText(MEETING.title);
+};
+
+const timelineKinds = (page: Page) =>
+  page
+    .getByTestId("meeting-timeline")
+    .getByTestId("timeline-row")
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-kind")));
+
+/** Announce the after-meeting question until the app has opened it. */
+const askToSend = async (page: Page, prompt: MockSendPrompt = PROMPT) => {
+  await expect(page.getByTestId("nav-home")).toBeVisible();
+  await expect(async () => {
+    await mockEmit(page, "agent-system-send-prompt", prompt);
+    await expect(page.getByTestId("send-prompt")).toBeVisible({
+      timeout: 500,
+    });
+  }).toPass();
+};
+
+test.describe("Meetings list", () => {
+  test("the header records a meeting and rows count notes and screenshots", async ({
+    page,
+  }) => {
+    await openMeetings(page, { meetings: [MEETING, OLDER] });
+
+    await expect(page.getByTestId("page-title")).toHaveText("Meetings");
+    const record = page.getByTestId("meetings-record");
+    await expect(record).toHaveText("Record meeting");
+    // The one primary action sits in the page header.
+    await expect(
+      page.getByTestId("page").locator("header").getByTestId("meetings-record"),
+    ).toHaveCount(1);
+
+    const meta = page.getByTestId("meeting-row-meta");
+    await expect(meta).toHaveCount(2);
+    await expect(meta.nth(0)).toContainText("24 min · 3 notes · 2 screenshots");
+    await expect(meta.nth(1)).toContainText("17 min · 1 note · 0 screenshots");
+  });
+});
+
+test.describe("Meeting detail", () => {
+  test("one timeline interleaves transcript, notes and screenshots by time", async ({
+    page,
+  }) => {
+    await openMeeting(page, { meetings: [MEETING, OLDER] });
+
+    await expect(page.getByTestId("meeting-meta")).toContainText(
+      "24 min · 3 notes · 2 screenshots",
+    );
+    await expect(page.getByTestId("meeting-summary")).toContainText(
+      "ships Thursday night",
+    );
+    await expect
+      .poll(() => timelineKinds(page))
+      .toEqual([
+        "segment",
+        "segment",
+        "note",
+        "segment",
+        "asset",
+        "segment",
+        "note",
+        "asset",
+        "segment",
+        "note",
+      ]);
+    await expect(page.getByTestId("screenshot-thumbnail")).toHaveCount(2);
+  });
+
+  test("the filter shows the transcript, or the notes and screenshots", async ({
+    page,
+  }) => {
+    await openMeeting(page, { meetings: [MEETING, OLDER] });
+    await expect.poll(() => timelineKinds(page)).toHaveLength(10);
+    await expect(page.getByTestId("timeline-filter-all")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await page.getByTestId("timeline-filter-transcript").click();
+    await expect
+      .poll(() => timelineKinds(page))
+      .toEqual(["segment", "segment", "segment", "segment", "segment"]);
+    // A note lands in the notes, so there is nowhere to type one here.
+    await expect(page.getByTestId("note-input")).toHaveCount(0);
+
+    await page.getByTestId("timeline-filter-mine").click();
+    await expect
+      .poll(() => timelineKinds(page))
+      .toEqual(["note", "asset", "note", "asset", "note"]);
+    await expect(page.getByTestId("meeting-timeline")).not.toContainText(
+      "Thanks for joining",
+    );
+
+    await page.getByTestId("timeline-filter-all").click();
+    await expect.poll(() => timelineKinds(page)).toHaveLength(10);
+  });
+
+  test("a note can be added after the meeting, then edited and deleted", async ({
+    page,
+  }) => {
+    await openMeeting(page, { meetings: [MEETING, OLDER] });
+    await expect.poll(() => timelineKinds(page)).toHaveLength(10);
+
+    const input = page.getByTestId("note-input");
+    await input.fill("Send the rollout plan to Priya");
+    await input.press("Enter");
+
+    const rows = page
+      .getByTestId("meeting-timeline")
+      .getByTestId("timeline-row");
+    await expect(rows).toHaveCount(11);
+    // No offset is sent: the backend puts a late note at the end.
+    await expect(rows.last()).toHaveAttribute("data-kind", "note");
+    await expect(rows.last()).toContainText("Send the rollout plan to Priya");
+    await expect(input).toHaveValue("");
+    await expect(page.getByTestId("meeting-meta")).toContainText("4 notes");
+    expect(await mockCalls(page, "add_meeting_note")).toEqual([
+      {
+        cmd: "add_meeting_note",
+        args: {
+          meetingId: 1,
+          text: "Send the rollout plan to Priya",
+          offsetSeconds: null,
+        },
+      },
+    ]);
+
+    // Edit it in place.
+    await rows.last().hover();
+    await rows.last().getByRole("button", { name: "Edit note" }).click();
+    const editor = page.getByTestId("note-edit");
+    await expect(editor).toBeFocused();
+    await editor.fill("Send the rollout plan to Priya by Friday");
+    await editor.press("Enter");
+    await expect(editor).toHaveCount(0);
+    await expect(rows.last()).toContainText("by Friday");
+    const updates = await mockCalls(page, "update_meeting_note");
+    expect(updates).toHaveLength(1);
+    expect(updates[0].args.text).toBe(
+      "Send the rollout plan to Priya by Friday",
+    );
+
+    // Delete it (the confirmation is answered yes).
+    await rows.last().hover();
+    await rows.last().getByRole("button", { name: "Delete note" }).click();
+    await expect(rows).toHaveCount(10);
+    await expect(page.getByTestId("meeting-meta")).toContainText("3 notes");
+    expect(await mockCalls(page, "delete_meeting_note")).toHaveLength(1);
+  });
+
+  test("sending from the page header shows where the meeting went", async ({
+    page,
+  }) => {
+    await openMeeting(page, CONNECTED);
+
+    const send = page.getByTestId("meeting-send");
+    await expect(send).toHaveText("Send to Agent X");
+    await send.click();
+    await expect(page.getByTestId("send-prompt")).toBeVisible();
+    // Asked for, not offered: there is nothing to stop asking about.
+    await expect(page.getByTestId("send-prompt-never")).toHaveCount(0);
+
+    await page.getByTestId("send-prompt-send").click();
+    await page.getByTestId("send-prompt-done").click();
+    await expect(page.getByTestId("send-prompt")).toHaveCount(0);
+    await expect(page.getByTestId("meeting-sent")).toContainText(
+      "In Warehouse platform",
+    );
+    await expect(page.getByTestId("meeting-send")).toHaveCount(0);
+    // Closing a dialog the user opened dismisses no pending question.
+    expect(
+      await mockCalls(page, "agent_system_dismiss_send_prompt"),
+    ).toHaveLength(0);
+  });
+});
+
+test.describe("Live recording", () => {
+  test("shows the transcript beside the notes, and adds a note on Enter", async ({
+    page,
+  }) => {
+    await openMeetings(page, {
+      meetings: [MEETING],
+      recordingMeetingId: MEETING.id,
+    });
+
+    await expect(page.getByTestId("page-title")).toHaveText(MEETING.title);
+    await expect(page.getByTestId("live-status")).toContainText("Recording");
+    await expect(page.getByTestId("live-stop")).toHaveText("Stop and save");
+    await expect(page.getByTestId("live-screenshot")).toBeVisible();
+    await expect(page.getByTestId("live-capture-window")).toBeVisible();
+
+    const transcript = page.getByTestId("live-transcript");
+    await expect(transcript.getByTestId("timeline-row")).toHaveCount(5);
+    // Notes and screenshots taken so far sit in their own column.
+    const mine = page.locator(
+      "[data-testid='timeline-row']:not([data-kind='segment'])",
+    );
+    await expect(mine).toHaveCount(5);
+
+    const input = page.getByTestId("note-input");
+    await input.fill("Ask about the label printer");
+    await input.press("Enter");
+    await expect(mine).toHaveCount(6);
+    await expect(mine.last()).toContainText("Ask about the label printer");
+    // While recording the backend stamps the time itself.
+    const added = await mockCalls(page, "add_meeting_note");
+    expect(added).toHaveLength(1);
+    expect(added[0].args).toEqual({
+      meetingId: 1,
+      text: "Ask about the label printer",
+      offsetSeconds: null,
+    });
+
+    // The list stays reachable, and offers the way back to the recording.
+    await page.getByTestId("meeting-back").click();
+    await expect(page.getByTestId("page-title")).toHaveText("Meetings");
+    await expect(page.getByTestId("meetings-record")).toHaveCount(0);
+    await page.getByTestId("meetings-return-to-live").click();
+    await expect(page.getByTestId("live-stop")).toBeVisible();
+  });
+});
+
+test.describe("After-meeting prompt", () => {
+  test("the event opens it with the last project first and selected", async ({
+    page,
+  }) => {
+    await installTauriMock(page, CONNECTED);
+    await page.goto("/");
+    await askToSend(page);
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Send this meeting to Agent X?");
+    await expect(dialog).toContainText(
+      "Release planning and Intune rollout · 24 min",
+    );
+    const projects = page.getByTestId("send-prompt-project");
+    await expect(projects).toHaveCount(3);
+    await expect(projects.first()).toContainText("Warehouse platform");
+    await expect(projects.first()).toContainText("Last used");
+    await expect(projects.first()).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("send-prompt-send")).toHaveText(
+      "Send to Warehouse platform",
+    );
+    await expect(page.getByTestId("send-prompt-notes")).toHaveText("3 notes");
+    await expect(page.getByTestId("send-prompt-screenshots")).toHaveText(
+      "2 screenshots",
+    );
+    // Nothing is sent by asking.
+    expect(await mockCalls(page, "agent_system_send")).toHaveLength(0);
+  });
+
+  test("a question asked before the window opened is shown on start", async ({
+    page,
+  }) => {
+    await installTauriMock(page, { ...CONNECTED, pendingPrompt: PROMPT });
+    await page.goto("/");
+    await expect(page.getByTestId("send-prompt")).toBeVisible();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Send this meeting to Agent X?",
+    );
+  });
+
+  test("the chosen project and the include toggles reach the send", async ({
+    page,
+  }) => {
+    await installTauriMock(page, CONNECTED);
+    await page.goto("/");
+    await askToSend(page);
+
+    // Find a project by name, then choose it.
+    const search = page.getByTestId("send-prompt-search");
+    await expect(search).toBeFocused();
+    await search.fill("intune");
+    const projects = page.getByTestId("send-prompt-project");
+    await expect(projects).toHaveCount(1);
+    await projects.first().click();
+    await expect(projects.first()).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("send-prompt-send")).toHaveText(
+      "Send to Intune rollout",
+    );
+
+    // Leave the screenshots out; the notes stay in.
+    const screenshots = page.getByTestId("send-prompt-screenshots");
+    await expect(screenshots).toHaveAttribute("aria-checked", "true");
+    await screenshots.click();
+    await expect(screenshots).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByTestId("send-prompt-notes")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    await page.getByTestId("send-prompt-send").click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Sent to Intune rollout",
+    );
+    expect(await mockCalls(page, "agent_system_send")).toEqual([
+      {
+        cmd: "agent_system_send",
+        args: {
+          kind: "meeting",
+          localId: 1,
+          projectId: "intune",
+          options: { include_notes: true, include_screenshots: false },
+        },
+      },
+    ]);
+    await expect(page.getByTestId("send-prompt-open")).toBeVisible();
+
+    await page.getByTestId("send-prompt-done").click();
+    await expect(page.getByTestId("send-prompt")).toHaveCount(0);
+  });
+
+  test("the keyboard can choose a project, and focus stays in the dialog", async ({
+    page,
+  }) => {
+    await installTauriMock(page, CONNECTED);
+    await page.goto("/");
+    await askToSend(page);
+
+    const projects = page.getByTestId("send-prompt-project");
+    await expect(projects).toHaveCount(3);
+    await expect(page.getByTestId("send-prompt-search")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(projects.nth(0)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(projects.nth(1)).toBeFocused();
+    await expect(projects.nth(1)).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("send-prompt-notes")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByTestId("send-prompt-notes")).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+
+    // Tabbing on never leaves the dialog for the page behind it.
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(
+        () =>
+          document
+            .querySelector("[role='dialog']")
+            ?.contains(document.activeElement) ?? false,
+      );
+      expect(inside, `focus after ${i + 1} more tabs`).toBe(true);
+    }
+    await page.keyboard.press("Shift+Tab");
+    expect(
+      await page.evaluate(
+        () =>
+          document
+            .querySelector("[role='dialog']")
+            ?.contains(document.activeElement) ?? false,
+      ),
+    ).toBe(true);
+  });
+
+  test("Not now dismisses the question without sending", async ({ page }) => {
+    await installTauriMock(page, CONNECTED);
+    await page.goto("/");
+    await askToSend(page);
+
+    await page.getByTestId("send-prompt-not-now").click();
+    await expect(page.getByTestId("send-prompt")).toHaveCount(0);
+    expect(await mockCalls(page, "agent_system_dismiss_send_prompt")).toEqual([
+      { cmd: "agent_system_dismiss_send_prompt", args: { meetingId: 1 } },
+    ]);
+    expect(await mockCalls(page, "agent_system_send")).toHaveLength(0);
+    expect(
+      await mockCalls(page, "change_agent_system_after_meeting_setting"),
+    ).toHaveLength(0);
+  });
+
+  test("Escape is Not now", async ({ page }) => {
+    await installTauriMock(page, CONNECTED);
+    await page.goto("/");
+    await askToSend(page);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("send-prompt")).toHaveCount(0);
+    expect(
+      await mockCalls(page, "agent_system_dismiss_send_prompt"),
+    ).toHaveLength(1);
+    expect(await mockCalls(page, "agent_system_send")).toHaveLength(0);
+  });
+
+  test("Don't ask again turns the question off", async ({ page }) => {
+    await installTauriMock(page, CONNECTED);
+    await page.goto("/");
+    await askToSend(page);
+
+    await page.getByTestId("send-prompt-never").click();
+    await expect(page.getByTestId("send-prompt")).toHaveCount(0);
+    expect(
+      await mockCalls(page, "change_agent_system_after_meeting_setting"),
+    ).toEqual([
+      {
+        cmd: "change_agent_system_after_meeting_setting",
+        args: { mode: "never" },
+      },
+    ]);
+    expect(await mockCalls(page, "agent_system_send")).toHaveLength(0);
+
+    // The setting shows the choice, and can turn the question back on.
+    await page.getByTestId("nav-settings").click();
+    await page.getByTestId("settings-tab-agentSystem").click();
+    const setting = page.getByTestId("after-meeting-setting");
+    await expect(setting).toContainText("Don't ask");
+    await setting.getByRole("button").first().click();
+    await setting.getByRole("button", { name: "Ask where to send it" }).click();
+    await expect(setting).toContainText("Ask where to send it");
+    const changes = await mockCalls(
+      page,
+      "change_agent_system_after_meeting_setting",
+    );
+    expect(changes.map((call) => call.args.mode)).toEqual(["never", "ask"]);
+  });
+
+  test("a failed send keeps the dialog and can be retried", async ({
+    page,
+  }) => {
+    await installTauriMock(page, { ...CONNECTED, sendFailures: 1 });
+    await page.goto("/");
+    await askToSend(page);
+
+    await page.getByTestId("send-prompt-send").click();
+    const error = page.getByTestId("send-prompt-error");
+    await expect(error).toContainText("Could not reach Agent System.");
+    // Still open, still on the same project, and the question still stands.
+    await expect(page.getByTestId("send-prompt")).toBeVisible();
+    await expect(
+      page.getByTestId("send-prompt-project").first(),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      await mockCalls(page, "agent_system_dismiss_send_prompt"),
+    ).toHaveLength(0);
+    const pending = await page.evaluate(() =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__TAURI_INTERNALS__.invoke(
+        "agent_system_get_send_prompt",
+      ),
+    );
+    expect(pending).toMatchObject({ meeting_id: 1 });
+
+    const retry = page.getByTestId("send-prompt-send");
+    await expect(retry).toHaveText("Retry");
+    await retry.click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Sent to Warehouse platform",
+    );
+    await expect(error).toHaveCount(0);
+    expect(await mockCalls(page, "agent_system_send")).toHaveLength(2);
+  });
+});

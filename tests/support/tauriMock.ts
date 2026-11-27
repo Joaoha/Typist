@@ -1,10 +1,46 @@
 import type { Page } from "@playwright/test";
 
+/** A finished (or running) meeting held by the mocked backend. */
+export type MockMeeting = {
+  id: number;
+  title: string;
+  /** Unix seconds. */
+  started_at: number;
+  duration_secs: number;
+  summary?: string | null;
+  segments?: { start_ms: number; text: string }[];
+  notes?: { id: number; text: string; offset_seconds: number }[];
+  screenshots?: {
+    id: number;
+    caption: string | null;
+    offset_seconds: number;
+  }[];
+};
+
+export type MockProject = {
+  id: string;
+  name: string;
+  project_knowledge_enabled?: boolean;
+};
+
+/** The after-meeting question, as `agent_system_get_send_prompt` returns it. */
+export type MockSendPrompt = {
+  meeting_id: number;
+  title: string;
+  duration_secs: number;
+  note_count: number;
+  screenshot_count: number;
+};
+
+/** One recorded IPC call. */
+export type MockCall = { cmd: string; args: Record<string, unknown> };
+
 /**
  * A small stand-in for the Tauri IPC bridge, so the real frontend can render
- * in a plain browser. Commands listed in `responses` resolve with canned
- * data; anything else rejects the way a missing backend would, which the app
- * already handles.
+ * in a plain browser. Meetings, notes and the Agent System send flow are
+ * answered from a little in-memory state; commands listed in `responses`
+ * resolve with canned data; anything else rejects the way a missing backend
+ * would, which the app already handles.
  */
 export type TauriMockOptions = {
   /** `accent_theme` returned by `get_app_settings`. */
@@ -13,6 +49,18 @@ export type TauriMockOptions = {
   brandName?: string | null;
   /** Whether this device is connected to Agent System. */
   paired?: boolean;
+  /** Meetings the backend holds, in any order. */
+  meetings?: MockMeeting[];
+  /** Id of a meeting in `meetings` that is being recorded right now. */
+  recordingMeetingId?: number;
+  /** Projects the paired account can send to. */
+  projects?: MockProject[];
+  /** The project used for the last send. */
+  lastProjectId?: string | null;
+  /** A send prompt already waiting when the app starts. */
+  pendingPrompt?: MockSendPrompt | null;
+  /** How many `agent_system_send` calls fail before one succeeds. */
+  sendFailures?: number;
   /** Extra or replacement command responses, keyed by command name. */
   responses?: Record<string, unknown>;
 };
@@ -22,7 +70,7 @@ export const installTauriMock = async (
   options: TauriMockOptions = {},
 ): Promise<void> => {
   await page.addInitScript((opts) => {
-    const settings = {
+    const settings: Record<string, unknown> = {
       bindings: {},
       push_to_talk: true,
       audio_feedback: false,
@@ -30,6 +78,7 @@ export const installTauriMock = async (
       post_process_enabled: false,
       app_language: "en",
       accent_theme: opts.accentTheme ?? "garnet",
+      agent_system_after_meeting: "ask",
     };
     const server = opts.brandName ? "https://agent.example.com" : null;
     const agentSystemStatus = {
@@ -43,9 +92,59 @@ export const installTauriMock = async (
         : null,
       device_name: null,
       paired_at: null,
-      last_project_id: null,
+      last_project_id: opts.lastProjectId ?? null,
       blocked_by_policy: false,
     };
+
+    // In-memory backend state for meetings and the send flow.
+    const meetings = (opts.meetings ?? []).map((m) => ({
+      id: m.id,
+      title: m.title,
+      started_at: m.started_at,
+      duration_secs: m.duration_secs,
+      system_audio: false,
+      summary: m.summary ?? null,
+      segments: (m.segments ?? []).map((s) => ({
+        meeting_id: m.id,
+        start_ms: s.start_ms,
+        end_ms: s.start_ms + 5000,
+        text: s.text,
+      })),
+      notes: (m.notes ?? []).map((n) => ({
+        id: n.id,
+        meeting_id: m.id,
+        text: n.text,
+        offset_seconds: n.offset_seconds,
+        created_at: m.started_at,
+        updated_at: m.started_at,
+      })),
+      assets: (m.screenshots ?? []).map((a) => ({
+        id: a.id,
+        meeting_id: m.id,
+        kind: "screenshot",
+        file_path: `/meetings/${m.id}/${a.id}.png`,
+        mime: "image/png",
+        caption: a.caption,
+        offset_seconds: a.offset_seconds,
+        created_at: m.started_at,
+      })),
+    }));
+    const projects = (opts.projects ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      project_knowledge_enabled: p.project_knowledge_enabled ?? false,
+    }));
+    const sentItems: Record<string, unknown>[] = [];
+    let pendingPrompt = opts.pendingPrompt ?? null;
+    let sendFailures = opts.sendFailures ?? 0;
+    let nextNoteId = 1000;
+    const recordingId = opts.recordingMeetingId ?? null;
+    const recording = meetings.find((m) => m.id === recordingId);
+
+    // A 1x1 PNG stands in for every screenshot.
+    const PIXEL =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
     const responses: Record<string, unknown> = {
       get_app_settings: settings,
       get_default_settings: settings,
@@ -55,28 +154,174 @@ export const installTauriMock = async (
         overall_access: "allowed",
       },
       get_history_entries: { entries: [], has_more: false },
-      list_meetings: [],
-      get_meeting_status: {
-        state: "idle",
-        meeting_id: null,
-        started_at: null,
-        elapsed_secs: 0,
-        system_audio: false,
-        segments_transcribed: 0,
-      },
+      get_meeting_status: recording
+        ? {
+            state: "recording",
+            meeting_id: recording.id,
+            started_at: null,
+            elapsed_secs: recording.duration_secs,
+            system_audio: true,
+            segments_transcribed: recording.segments.length,
+          }
+        : {
+            state: "idle",
+            meeting_id: null,
+            started_at: null,
+            elapsed_secs: 0,
+            system_audio: false,
+            segments_transcribed: 0,
+          },
       is_system_audio_capture_supported: false,
       agent_system_get_status: agentSystemStatus,
-      agent_system_get_sent_items: [],
-      agent_system_list_projects: [],
+      agent_system_list_projects: projects,
       get_available_models: [],
       get_transforms: [],
       "plugin:app|version": "0.0.0",
       "plugin:os|locale": "en-AU",
+      // Confirmation dialogs are answered "yes" (`ask` goes through the
+      // message command and compares the button label).
+      "plugin:dialog|ask": true,
+      "plugin:dialog|message": "Yes",
       ...(opts.responses ?? {}),
+    };
+
+    type Args = Record<string, unknown>;
+    const findMeeting = (id: unknown) => meetings.find((m) => m.id === id);
+    const findNote = (id: unknown) => {
+      for (const meeting of meetings) {
+        const note = meeting.notes.find((n) => n.id === id);
+        if (note) return { meeting, note };
+      }
+      return null;
+    };
+    const assetData = (id: unknown) => {
+      for (const meeting of meetings) {
+        const asset = meeting.assets.find((a) => a.id === id);
+        if (asset) return { asset, data_base64: PIXEL };
+      }
+      throw "asset not found";
+    };
+
+    const handlers: Record<string, (args: Args) => unknown> = {
+      list_meetings: () =>
+        [...meetings]
+          .sort((a, b) => b.started_at - a.started_at)
+          .map((m) => ({
+            id: m.id,
+            title: m.title,
+            started_at: m.started_at,
+            duration_secs: m.duration_secs,
+            preview: m.segments
+              .slice(0, 3)
+              .map((s) => s.text)
+              .join(" "),
+            has_summary: Boolean(m.summary),
+            note_count: m.notes.length,
+            screenshot_count: m.assets.length,
+          })),
+      get_meeting: ({ id }) => {
+        const m = findMeeting(id);
+        if (!m) return null;
+        return {
+          id: m.id,
+          title: m.title,
+          started_at: m.started_at,
+          duration_secs: m.duration_secs,
+          system_audio: m.system_audio,
+          segments: m.segments,
+          summary: m.summary,
+        };
+      },
+      list_meeting_assets: ({ meetingId }) =>
+        findMeeting(meetingId)?.assets ?? [],
+      read_meeting_asset: ({ assetId }) => assetData(assetId),
+      read_meeting_asset_thumbnail: ({ assetId }) => assetData(assetId),
+      list_meeting_notes: ({ meetingId }) =>
+        findMeeting(meetingId)?.notes ?? [],
+      add_meeting_note: ({ meetingId, text, offsetSeconds }) => {
+        const m = findMeeting(meetingId);
+        if (!m) throw "meeting not found";
+        if (typeof text !== "string" || text.trim() === "") throw "empty note";
+        const note = {
+          id: nextNoteId++,
+          meeting_id: m.id,
+          text: text.trim(),
+          // Like the backend: no offset means "now" while recording, and
+          // the end of the meeting afterwards.
+          offset_seconds:
+            typeof offsetSeconds === "number" ? offsetSeconds : m.duration_secs,
+          created_at: m.started_at,
+          updated_at: m.started_at,
+        };
+        m.notes.push(note);
+        emit("meeting-note-added", note);
+        return note;
+      },
+      update_meeting_note: ({ noteId, text }) => {
+        const found = findNote(noteId);
+        if (!found) throw "note not found";
+        found.note.text = String(text).trim();
+        return found.note;
+      },
+      delete_meeting_note: ({ noteId }) => {
+        const found = findNote(noteId);
+        if (!found) throw "note not found";
+        found.meeting.notes = found.meeting.notes.filter(
+          (n) => n.id !== noteId,
+        );
+        return null;
+      },
+      agent_system_get_sent_items: () => sentItems,
+      agent_system_get_send_prompt: () =>
+        settings.agent_system_after_meeting === "ask" ? pendingPrompt : null,
+      agent_system_dismiss_send_prompt: ({ meetingId }) => {
+        if (pendingPrompt?.meeting_id === meetingId) pendingPrompt = null;
+        return null;
+      },
+      agent_system_send: ({ kind, localId, projectId }) => {
+        if (sendFailures > 0) {
+          // A failed send keeps the prompt, as the backend does.
+          sendFailures -= 1;
+          throw "network";
+        }
+        const project = projects.find((p) => p.id === projectId);
+        if (!project) throw "project_not_found";
+        const item = {
+          kind,
+          local_id: localId,
+          project_id: projectId,
+          transcript_id: `t-${localId}`,
+          url: `https://agent.example.com/projects/${projectId}/transcripts/t-${localId}`,
+          status: "stored",
+          project_knowledge: project.project_knowledge_enabled,
+          sent_at: 0,
+        };
+        sentItems.push(item);
+        agentSystemStatus.last_project_id = projectId as string;
+        if (kind === "meeting" && pendingPrompt?.meeting_id === localId) {
+          pendingPrompt = null;
+        }
+        return item;
+      },
+      change_agent_system_after_meeting_setting: ({ mode }) => {
+        settings.agent_system_after_meeting = mode;
+        if (mode === "never") pendingPrompt = null;
+        return null;
+      },
     };
 
     let nextId = 1;
     const callbacks = new Map<number, (payload: unknown) => void>();
+    const listeners = new Map<string, number[]>();
+    const calls: { cmd: string; args: Args }[] = [];
+
+    /** Deliver a backend event to every `listen`er, as Tauri would. */
+    function emit(event: string, payload: unknown) {
+      for (const handler of listeners.get(event) ?? []) {
+        callbacks.get(handler)?.({ event, id: handler, payload });
+      }
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const target = window as any;
     target.__TAURI_INTERNALS__ = {
@@ -91,12 +336,27 @@ export const installTauriMock = async (
       },
       unregisterCallback: (id: number) => callbacks.delete(id),
       convertFileSrc: (path: string) => path,
-      invoke: async (cmd: string) => {
+      invoke: async (cmd: string, args: Args = {}) => {
+        if (!cmd.startsWith("plugin:event|")) calls.push({ cmd, args });
         // Real IPC answers on a later task, never synchronously.
         await new Promise((resolve) => setTimeout(resolve, 1));
-        if (cmd === "plugin:event|listen") return nextId++;
+        if (cmd === "plugin:event|listen") {
+          const event = String(args.event);
+          const handler = Number(args.handler);
+          listeners.set(event, [...(listeners.get(event) ?? []), handler]);
+          return handler;
+        }
+        if (cmd === "plugin:event|unlisten") {
+          const event = String(args.event);
+          listeners.set(
+            event,
+            (listeners.get(event) ?? []).filter((id) => id !== args.eventId),
+          );
+          return null;
+        }
         if (cmd.startsWith("plugin:event|")) return null;
         if (cmd in responses) return responses[cmd];
+        if (cmd in handlers) return handlers[cmd](args);
         throw `not mocked: ${cmd}`;
       },
     };
@@ -112,5 +372,42 @@ export const installTauriMock = async (
       eol: "\r\n",
       exe_extension: "exe",
     };
+    // For the tests: what the app asked the backend, and a way to make the
+    // backend speak first.
+    target.__TAURI_MOCK__ = {
+      calls,
+      emit,
+      setPendingPrompt: (prompt: typeof pendingPrompt) => {
+        pendingPrompt = prompt;
+      },
+    };
   }, options);
 };
+
+/** Every call the app made to `cmd`, oldest first. */
+export const mockCalls = (page: Page, cmd: string): Promise<MockCall[]> =>
+  page.evaluate(
+    (name) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ((window as any).__TAURI_MOCK__.calls as MockCall[]).filter(
+        (call) => call.cmd === name,
+      ),
+    cmd,
+  );
+
+/** Emit a backend event (e.g. `agent-system-send-prompt`) to the app. */
+export const mockEmit = (
+  page: Page,
+  event: string,
+  payload: unknown,
+): Promise<void> =>
+  page.evaluate(
+    ([name, data]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const mock = (window as any).__TAURI_MOCK__;
+      // The backend records the question before it announces it.
+      if (name === "agent-system-send-prompt") mock.setPendingPrompt(data);
+      mock.emit(name, data);
+    },
+    [event, payload] as const,
+  );

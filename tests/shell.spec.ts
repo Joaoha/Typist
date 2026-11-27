@@ -70,6 +70,8 @@ test.describe("App shell", () => {
   }) => {
     await installTauriMock(page);
     await page.goto("/");
+    // The sidebar renders once the start-up checks have answered.
+    await expect(page.getByTestId("nav-home")).toBeVisible();
 
     const items = await page
       .getByRole("navigation")
