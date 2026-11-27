@@ -65,3 +65,41 @@ pub struct MeetingDetail {
     pub segments: Vec<MeetingSegment>,
     pub summary: Option<String>,
 }
+
+/// A file captured during a meeting (currently only screenshots), stored in
+/// the meeting's directory beside its other files. Shared with the Agent
+/// System send path, which attaches these as transcript images.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingAsset {
+    pub id: i64,
+    pub meeting_id: i64,
+    /// Asset kind. Always `"screenshot"` for now.
+    pub kind: String,
+    /// Absolute path of the asset file.
+    pub file_path: String,
+    /// MIME type of the file, e.g. `image/png`.
+    pub mime: String,
+    pub caption: Option<String>,
+    /// Time from the start of the meeting to the capture, in seconds.
+    pub offset_seconds: f64,
+    /// Unix seconds.
+    pub created_at: i64,
+}
+
+/// A [`MeetingAsset`] together with its file contents.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingAssetData {
+    pub asset: MeetingAsset,
+    /// The file's bytes, standard base64 with padding.
+    pub data_base64: String,
+}
+
+// What a meeting screenshot captures: the whole monitor the active window
+// is on (or the primary monitor), or only the active window of another app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum MeetingScreenshotTarget {
+    #[default]
+    Screen,
+    ActiveWindow,
+}

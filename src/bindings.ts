@@ -922,6 +922,125 @@ async isSystemAudioCaptureSupported() : Promise<boolean> {
     return await TAURI_INVOKE("is_system_audio_capture_supported");
 },
 /**
+ * Take a screenshot for the meeting being recorded and add it to its
+ * timeline at the current offset. `target` defaults to the
+ * `meeting_screenshot_target` setting.
+ */
+async captureMeetingScreenshot(target: MeetingScreenshotTarget | null, caption: string | null) : Promise<Result<MeetingAsset, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("capture_meeting_screenshot", { target, caption }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Assets of a meeting (screenshots), in time order.
+ */
+async listMeetingAssets(meetingId: number) : Promise<Result<MeetingAsset[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_meeting_assets", { meetingId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One asset with its full file contents as base64.
+ */
+async readMeetingAsset(assetId: number) : Promise<Result<MeetingAssetData, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_meeting_asset", { assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * One asset with a small PNG thumbnail as base64 (the full image when no
+ * thumbnail exists).
+ */
+async readMeetingAssetThumbnail(assetId: number) : Promise<Result<MeetingAssetData, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_meeting_asset_thumbnail", { assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateMeetingAssetCaption(assetId: number, caption: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_meeting_asset_caption", { assetId, caption }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteMeetingAsset(assetId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_meeting_asset", { assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Meetings whose title, transcript or screenshot captions contain `query`.
+ */
+async searchMeetings(query: string) : Promise<Result<MeetingSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("search_meetings", { query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Export a meeting as a folder inside `dest_dir` holding `meeting.md` and an
+ * `images/` folder with its screenshots, linked relatively from the
+ * markdown. Returns the new folder's path.
+ */
+async exportMeetingMarkdown(id: number, destDir: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_meeting_markdown", { id, destDir }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingAutoRecordSetting(mode: MeetingAutoRecordMode) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_auto_record_setting", { mode }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingAutoRecordAppsSetting(apps: MeetingAutoRecordApps) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_auto_record_apps_setting", { apps }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingAutoStopGraceSetting(secs: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_auto_stop_grace_setting", { secs }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async changeMeetingScreenshotTargetSetting(target: MeetingScreenshotTarget) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_screenshot_target_setting", { target }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Checks if the Mac is a laptop by detecting battery presence
  * 
  * This uses pmset to check for battery information.
@@ -1205,7 +1324,7 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget }
 export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
@@ -1277,7 +1396,50 @@ export type KeyboardImplementation = "tauri" | "handy_keys"
 export type LLMPrompt = { id: string; name: string; prompt: string }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type ManagedPolicy = { source: PolicySource; disable_external_processing: boolean; allowed_post_process_providers: string[] | null; allow_custom_provider_endpoint: boolean; disable_update_checks: boolean; disable_model_downloads: boolean; recording_retention: RecordingRetentionPeriod | null; max_history_entries: number | null; max_log_level: LogLevel | null; disable_debug_mode: boolean; force_launch_at_login: boolean; invalid_reason: string | null }
+/**
+ * A file captured during a meeting (currently only screenshots), stored in
+ * the meeting's directory beside its other files. Shared with the Agent
+ * System send path, which attaches these as transcript images.
+ */
+export type MeetingAsset = { id: number; meeting_id: number;
+/**
+ * Asset kind. Always `"screenshot"` for now.
+ */
+kind: string;
+/**
+ * Absolute path of the asset file.
+ */
+file_path: string;
+/**
+ * MIME type of the file, e.g. `image/png`.
+ */
+mime: string; caption: string | null;
+/**
+ * Time from the start of the meeting to the capture, in seconds.
+ */
+offset_seconds: number;
+/**
+ * Unix seconds.
+ */
+created_at: number }
+/**
+ * A [`MeetingAsset`] together with its file contents.
+ */
+export type MeetingAssetData = { asset: MeetingAsset;
+/**
+ * The file's bytes, standard base64 with padding.
+ */
+data_base64: string }
+/**
+ * Which meeting apps may trigger auto-record.
+ */
+export type MeetingAutoRecordApps = { teams: boolean; zoom: boolean; meet: boolean; webex: boolean; slack: boolean }
+/**
+ * What to do when a call is detected.
+ */
+export type MeetingAutoRecordMode = "off" | "ask" | "always"
 export type MeetingDetail = { id: number; title: string; started_at: number; duration_secs: number; system_audio: boolean; segments: MeetingSegment[]; summary: string | null }
+export type MeetingScreenshotTarget = "screen" | "active_window"
 export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string }
 export type MeetingState = "idle" | "recording" | "finalising"
 export type MeetingStatus = { state: MeetingState; meeting_id: number | null; started_at: number | null; elapsed_secs: number; system_audio: boolean; segments_transcribed: number }

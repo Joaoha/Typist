@@ -66,6 +66,8 @@ static MIGRATIONS: &[M] = &[
             DELETE FROM dictation_app_context WHERE history_id = OLD.id;
         END;",
     ),
+    // Meeting mode: screenshots and other files captured during a meeting.
+    M::up(crate::managers::meeting::assets::MEETING_ASSETS_MIGRATION),
 ];
 
 /// Per-dictation statistics (counts only, never text), keyed by the history

@@ -11,6 +11,10 @@ export interface RecordingErrorEvent {
 }
 
 export interface MeetingErrorEvent {
-  kind: "start_failed" | "stop_failed" | "transcription_failed";
+  kind:
+    | "start_failed"
+    | "stop_failed"
+    | "transcription_failed"
+    | "screenshot_failed";
   detail: string;
 }

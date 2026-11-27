@@ -483,6 +483,15 @@ pub struct AppSettings {
     // Command Mode is off by default; its shortcut is only registered when on.
     #[serde(default)]
     pub command_mode_enabled: bool,
+    // Meetings: auto-record on detected calls, and screenshots.
+    #[serde(default)]
+    pub meeting_auto_record: crate::managers::call_detect::MeetingAutoRecordMode,
+    #[serde(default)]
+    pub meeting_auto_record_apps: crate::managers::call_detect::MeetingAutoRecordApps,
+    #[serde(default = "crate::managers::call_detect::default_auto_stop_grace_secs")]
+    pub meeting_auto_stop_grace_secs: u32,
+    #[serde(default)]
+    pub meeting_screenshot_target: crate::managers::meeting::types::MeetingScreenshotTarget,
 }
 
 fn default_model() -> String {
@@ -929,6 +938,33 @@ pub fn get_default_settings() -> AppSettings {
             current_binding: scratchpad_shortcut.to_string(),
         },
     );
+    // Meetings. Not ctrl+alt+shift+s off macOS: the scratchpad owns it.
+    #[cfg(target_os = "macos")]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("option+shift+command+m", "option+shift+command+s");
+    #[cfg(not(target_os = "macos"))]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("ctrl+alt+shift+m", "ctrl+alt+shift+p");
+    bindings.insert(
+        "toggle_meeting".to_string(),
+        ShortcutBinding {
+            id: "toggle_meeting".to_string(),
+            name: "Toggle Meeting Recording".to_string(),
+            description: "Starts or stops recording a meeting.".to_string(),
+            default_binding: default_meeting_shortcut.to_string(),
+            current_binding: default_meeting_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "meeting_screenshot".to_string(),
+        ShortcutBinding {
+            id: "meeting_screenshot".to_string(),
+            name: "Meeting Screenshot".to_string(),
+            description: "Adds a screenshot to the meeting being recorded.".to_string(),
+            default_binding: default_screenshot_shortcut.to_string(),
+            current_binding: default_screenshot_shortcut.to_string(),
+        },
+    );
 
     AppSettings {
         bindings,
@@ -993,6 +1029,10 @@ pub fn get_default_settings() -> AppSettings {
         custom_transforms: Vec::new(),
         transform_after_dictation_id: None,
         command_mode_enabled: false,
+        meeting_auto_record: Default::default(),
+        meeting_auto_record_apps: Default::default(),
+        meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
+        meeting_screenshot_target: Default::default(),
     }
 }
 

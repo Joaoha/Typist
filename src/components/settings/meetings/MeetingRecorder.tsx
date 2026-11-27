@@ -1,15 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Circle, Loader2, Square } from "lucide-react";
-import type { MeetingSegment, MeetingStatus } from "@/bindings";
-import {
-  computeElapsedSecs,
-  formatDuration,
-  formatOffsetMs,
-} from "@/utils/meetingFormat";
+import { AppWindow, Camera, Circle, Loader2, Square } from "lucide-react";
+import type {
+  MeetingAsset,
+  MeetingScreenshotTarget,
+  MeetingSegment,
+  MeetingStatus,
+} from "@/bindings";
+import { computeElapsedSecs, formatDuration } from "@/utils/meetingFormat";
 import { Button } from "../../ui/Button";
+import { Input } from "../../ui/Input";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { ToggleSwitch } from "../../ui/ToggleSwitch";
+import { MeetingTimeline } from "./MeetingScreenshots";
 
 interface MeetingRecorderProps {
   status: MeetingStatus | null;
@@ -21,6 +24,13 @@ interface MeetingRecorderProps {
   busy: boolean;
   onStart: () => void;
   onStop: () => void;
+  liveAssets: MeetingAsset[];
+  onAssetChanged: (asset: MeetingAsset | null, id: number) => void;
+  capturing: boolean;
+  onScreenshot: (
+    target: MeetingScreenshotTarget,
+    caption: string | null,
+  ) => Promise<boolean>;
 }
 
 export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
@@ -33,6 +43,10 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
   busy,
   onStart,
   onStop,
+  liveAssets,
+  onAssetChanged,
+  capturing,
+  onScreenshot,
 }) => {
   const { t } = useTranslation();
   const state = status?.state ?? "idle";
@@ -65,9 +79,15 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [liveSegments.length]);
+  }, [liveSegments.length, liveAssets.length]);
 
   const unsupported = systemAudioSupported === false;
+
+  const [caption, setCaption] = useState("");
+  const takeScreenshot = async (target: MeetingScreenshotTarget) => {
+    const ok = await onScreenshot(target, caption.trim() || null);
+    if (ok) setCaption("");
+  };
 
   return (
     <SettingsGroup
@@ -161,26 +181,65 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
         </div>
       </div>
 
+      {isRecording && (
+        <div className="px-4 py-3 flex flex-wrap items-center gap-2">
+          <Input
+            type="text"
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                takeScreenshot("screen");
+              }
+            }}
+            placeholder={t("settings.meetings.screenshots.captionPlaceholder")}
+            variant="compact"
+            className="flex-1 min-w-40"
+            disabled={capturing}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => takeScreenshot("screen")}
+            disabled={capturing}
+            className="flex items-center gap-1"
+          >
+            {capturing ? (
+              <Loader2 width={14} height={14} className="animate-spin" />
+            ) : (
+              <Camera width={14} height={14} />
+            )}
+            <span>{t("settings.meetings.screenshots.takeScreen")}</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => takeScreenshot("active_window")}
+            disabled={capturing}
+            className="flex items-center gap-1"
+          >
+            <AppWindow width={14} height={14} />
+            <span>{t("settings.meetings.screenshots.takeWindow")}</span>
+          </Button>
+        </div>
+      )}
+
       {isActive && (
         <div
           ref={scrollRef}
           className="px-4 py-3 max-h-64 overflow-y-auto flex flex-col gap-2"
         >
-          {liveSegments.length === 0 ? (
+          {liveSegments.length === 0 && liveAssets.length === 0 ? (
             <p className="text-sm text-text/50 italic">
               {t("settings.meetings.recorder.waitingForSegments")}
             </p>
           ) : (
-            liveSegments.map((seg) => (
-              <div key={seg.start_ms} className="flex gap-3 text-sm">
-                <span className="font-mono text-xs text-mid-gray pt-0.5 shrink-0 tabular-nums">
-                  {formatOffsetMs(seg.start_ms)}
-                </span>
-                <p className="text-text/90 select-text whitespace-pre-wrap break-words">
-                  {seg.text}
-                </p>
-              </div>
-            ))
+            <MeetingTimeline
+              segments={liveSegments}
+              assets={liveAssets}
+              onAssetChanged={onAssetChanged}
+            />
           )}
         </div>
       )}

@@ -81,6 +81,9 @@ specta = "=2.0.0-rc.22"
 specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
 tauri-plugin-dialog = "2.8.3"
+# Meeting screenshots, and window titles for call detection.
+xcap = "0.9.10"
+base64 = "0.22"
 
 [target.'cfg(unix)'.dependencies]
 signal-hook = "0.3"
@@ -99,6 +102,8 @@ windows = { version = "0.61.3", features = [
   "Win32_System_Variant",
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
+  # Process snapshots for meeting call detection.
+  "Win32_System_Diagnostics_ToolHelp",
   # Frontmost app process image (per-app style, insights).
   "Win32_System_Threading",
 ] }
