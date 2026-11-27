@@ -99,6 +99,17 @@ bun run tauri build
 
 This compiles a release binary and generates platform-specific bundles (deb, rpm, AppImage on Linux; dmg on macOS; msi on Windows).
 
+### Brand builds (Agent System)
+
+Two branded builds connect to an Agent System deployment out of the box:
+
+```bash
+bun run tauri:build:agent-purple   # Agent Purple Typist (agent.bashai.io)
+bun run tauri:build:agentx         # AgentX Typist (agentx.xenonapps.net)
+```
+
+Each script sets `TYPIST_BRAND` (compiled in with `option_env!`, selecting the default server and its display name) and merges `src-tauri/tauri.<brand>.conf.json` (product name, identifier, icons under `src-tauri/icons/<brand>/`). Set `TYPIST_API_BASE` to point a build at another deployment. The unbranded `bun run tauri build` has no default server; the user enters it under Advanced settings.
+
 ## Linux Install (from source)
 
 The raw binary (`src-tauri/target/release/typist`) cannot run standalone — it needs Tauri resource files (tray icons, sounds, VAD model) to be co-located at the expected path.
