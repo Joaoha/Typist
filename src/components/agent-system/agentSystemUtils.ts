@@ -1,6 +1,22 @@
 import type { TFunction } from "i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import type { AgentSystemError, AgentSystemStatus } from "@/bindings";
+import type {
+  AgentSystemError,
+  AgentSystemSentItem,
+  AgentSystemStatus,
+} from "@/bindings";
+import { STATUS_INGEST_FAILED } from "@/stores/agentSystemStore";
+
+/** What became of a sent transcript on the server, in the reader's words. */
+export const sentOutcomeText = (
+  t: TFunction,
+  sent: AgentSystemSentItem,
+): string =>
+  sent.status === STATUS_INGEST_FAILED
+    ? t("agentSystem.send.ingestFailed")
+    : sent.project_knowledge
+      ? t("agentSystem.send.addedToKnowledge")
+      : t("agentSystem.send.storedAsTranscript");
 
 const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 

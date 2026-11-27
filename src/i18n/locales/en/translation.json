@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Couldn't add the note: {{error}}",
+        "saveError": "Couldn't save the note: {{error}}",
+        "deleteError": "Couldn't delete the note: {{error}}",
+        "edit": "Edit note",
+        "delete": "Delete note",
+        "deleteTitle": "Delete note",
+        "deleteConfirm": "Delete this note? This can't be undone."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "Recorded on this device. Nothing leaves it until you send it.",
     "inProject": "In {{project}}",
-    "sent": "Sent"
+    "sent": "Sent",
+    "export": "Export",
+    "noteCount_one": "{{count}} note",
+    "noteCount": "{{count}} notes",
+    "screenshotCount_one": "{{count}} screenshot",
+    "screenshotCount": "{{count}} screenshots",
+    "live": {
+      "recording": "Recording",
+      "stopAndSave": "Stop and save",
+      "transcript": "Live transcript",
+      "yourNotes": "Your notes",
+      "notePlaceholder": "Type a note and press Enter",
+      "noteHint": "Notes and screenshots are stamped with the time, so they sit in the transcript where they happened."
+    },
+    "timeline": {
+      "title": "Timeline",
+      "all": "Everything",
+      "transcript": "Transcript",
+      "mine": "Notes and screenshots",
+      "addNote": "Add a note and press Enter",
+      "emptyMine": "No notes or screenshots yet."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Send this meeting to {{name}}?",
+      "description": "{{title}} · {{duration}}. It is added to the project you choose, where your agents can use it.",
+      "findProject": "Find a project",
+      "projects": "Projects",
+      "lastUsed": "Last used",
+      "knowledge": "Project Knowledge",
+      "noMatch": "No projects match \"{{query}}\".",
+      "dontAskAgain": "Don't ask again",
+      "notNow": "Not now",
+      "sendTo": "Send to {{name}}",
+      "openIn": "Open in {{name}}",
+      "done": "Done"
+    },
+    "afterMeeting": {
+      "title": "After a meeting",
+      "description": "What happens when a recording stops.",
+      "ask": "Ask where to send it",
+      "never": "Don't ask"
     }
   }
 }

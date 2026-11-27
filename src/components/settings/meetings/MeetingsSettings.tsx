@@ -1,30 +1,43 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Check, Search, Sparkles, X } from "lucide-react";
+import { Check, Mic, Search, Sparkles, X } from "lucide-react";
 import {
   commands,
   type MeetingAsset,
+  type MeetingNote,
   type MeetingScreenshotTarget,
   type MeetingSegment,
   type MeetingStatus,
   type MeetingSummary,
 } from "@/bindings";
-import { formatDateTime } from "@/utils/dateFormat";
-import { formatDuration } from "@/utils/meetingFormat";
+import { formatDurationShort, formatMeetingWhen } from "@/utils/meetingFormat";
 import { MeetingDetailView } from "./MeetingDetailView";
 import { MeetingRecorder } from "./MeetingRecorder";
 import { MeetingAutoRecordSettings } from "./MeetingAutoRecordSettings";
+import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
+import { SettingsGroup } from "../../ui/SettingsGroup";
+import { ToggleSwitch } from "../../ui/ToggleSwitch";
 import { Page } from "../../shell/Page";
 import { sentKey, useAgentSystemStore } from "@/stores/agentSystemStore";
 import {
   listenMeetingAsset,
+  listenMeetingNote,
   listenMeetingSegment,
   listenMeetingStatus,
   mergeAsset,
+  mergeNote,
   mergeSegment,
 } from "./meetingEvents";
+
+/** Which of the three meeting screens is showing. */
+type View =
+  | { kind: "list" }
+  | { kind: "live" }
+  | { kind: "detail"; id: number };
+
+const LIST: View = { kind: "list" };
 
 export const MeetingsSettings: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -39,8 +52,10 @@ export const MeetingsSettings: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [view, setView] = useState<View>(LIST);
   const [liveAssets, setLiveAssets] = useState<MeetingAsset[]>([]);
+  const [liveNotes, setLiveNotes] = useState<MeetingNote[]>([]);
+  const [liveTitle, setLiveTitle] = useState("");
   const [capturing, setCapturing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<MeetingSummary[] | null>(
@@ -67,21 +82,26 @@ export const MeetingsSettings: React.FC = () => {
     }
   }, []);
 
-  // Pull already-stored segments when attaching to a meeting that is already
+  // Pull what is already stored when attaching to a meeting that is already
   // running (window reopened mid-meeting, or started from the tray).
-  const backfillSegments = useCallback(async (meetingId: number) => {
+  const backfillLive = useCallback(async (meetingId: number) => {
     try {
       const result = await commands.getMeeting(meetingId);
       if (result.status === "ok" && result.data) {
         const stored = result.data.segments;
+        setLiveTitle(result.data.title);
         setLiveSegments((prev) => stored.reduce(mergeSegment, prev));
       }
       const assets = await commands.listMeetingAssets(meetingId);
       if (assets.status === "ok") {
         setLiveAssets((prev) => assets.data.reduce(mergeAsset, prev));
       }
+      const notes = await commands.listMeetingNotes(meetingId);
+      if (notes.status === "ok") {
+        setLiveNotes((prev) => notes.data.reduce(mergeNote, prev));
+      }
     } catch (error) {
-      console.error("Failed to load meeting segments:", error);
+      console.error("Failed to load the running meeting:", error);
     }
   }, []);
 
@@ -97,17 +117,32 @@ export const MeetingsSettings: React.FC = () => {
         liveMeetingIdRef.current = next.meeting_id;
         setLiveSegments([]);
         setLiveAssets([]);
-        if (next.state !== "idle") backfillSegments(next.meeting_id);
+        setLiveNotes([]);
+        setLiveTitle("");
+        if (next.state !== "idle") backfillLive(next.meeting_id);
       }
 
       const prev = prevStateRef.current;
       prevStateRef.current = next.state;
+      if ((prev === null || prev === "idle") && next.state !== "idle") {
+        // A recording is running (started here, from Home, the tray, the
+        // CLI or auto-record): show it.
+        setView({ kind: "live" });
+      }
       // A meeting just finished (stopped here, from the tray, or the CLI).
       if (prev !== null && prev !== "idle" && next.state === "idle") {
         loadMeetings();
+        const finished = liveMeetingIdRef.current;
+        setView((current) =>
+          current.kind !== "live"
+            ? current
+            : finished !== null
+              ? { kind: "detail", id: finished }
+              : LIST,
+        );
       }
     },
-    [backfillSegments, loadMeetings],
+    [backfillLive, loadMeetings],
   );
 
   useEffect(() => {
@@ -134,30 +169,28 @@ export const MeetingsSettings: React.FC = () => {
   }, [applyStatus, loadMeetings]);
 
   useEffect(() => {
+    const isOther = (meetingId: number) =>
+      liveMeetingIdRef.current !== null &&
+      meetingId !== liveMeetingIdRef.current;
     const unlistenStatus = listenMeetingStatus(applyStatus);
     const unlistenSegment = listenMeetingSegment((segment) => {
-      if (
-        liveMeetingIdRef.current !== null &&
-        segment.meeting_id !== liveMeetingIdRef.current
-      ) {
-        return;
-      }
+      if (isOther(segment.meeting_id)) return;
       liveMeetingIdRef.current = segment.meeting_id;
       setLiveSegments((prev) => mergeSegment(prev, segment));
     });
     const unlistenAsset = listenMeetingAsset((asset) => {
-      if (
-        liveMeetingIdRef.current !== null &&
-        asset.meeting_id !== liveMeetingIdRef.current
-      ) {
-        return;
-      }
+      if (isOther(asset.meeting_id)) return;
       setLiveAssets((prev) => mergeAsset(prev, asset));
+    });
+    const unlistenNote = listenMeetingNote((note) => {
+      if (isOther(note.meeting_id)) return;
+      setLiveNotes((prev) => mergeNote(prev, note));
     });
     return () => {
       unlistenStatus.then((fn) => fn());
       unlistenSegment.then((fn) => fn());
       unlistenAsset.then((fn) => fn());
+      unlistenNote.then((fn) => fn());
     };
   }, [applyStatus]);
 
@@ -194,21 +227,19 @@ export const MeetingsSettings: React.FC = () => {
     };
   }, [searchQuery, meetings, t]);
 
-  const handleScreenshot = async (
-    target: MeetingScreenshotTarget,
-    caption: string | null,
-  ): Promise<boolean> => {
+  const handleScreenshot = async (target: MeetingScreenshotTarget) => {
     setCapturing(true);
     try {
-      const result = await commands.captureMeetingScreenshot(target, caption);
+      // A caption is added afterwards, on the screenshot itself.
+      const result = await commands.captureMeetingScreenshot(target, null);
       if (result.status === "ok") {
         setLiveAssets((prev) => mergeAsset(prev, result.data));
         toast.success(t("settings.meetings.screenshots.added"));
-        return true;
+      } else {
+        toast.error(
+          t("settings.meetings.screenshots.error", { error: result.error }),
+        );
       }
-      toast.error(
-        t("settings.meetings.screenshots.error", { error: result.error }),
-      );
     } catch (error) {
       toast.error(
         t("settings.meetings.screenshots.error", { error: String(error) }),
@@ -216,7 +247,6 @@ export const MeetingsSettings: React.FC = () => {
     } finally {
       setCapturing(false);
     }
-    return false;
   };
 
   const handleLiveAssetChanged = (asset: MeetingAsset | null, id: number) => {
@@ -224,6 +254,14 @@ export const MeetingsSettings: React.FC = () => {
       asset
         ? prev.map((a) => (a.id === id ? asset : a))
         : prev.filter((a) => a.id !== id),
+    );
+  };
+
+  const handleLiveNoteChanged = (note: MeetingNote | null, id: number) => {
+    setLiveNotes((prev) =>
+      note
+        ? prev.map((n) => (n.id === id ? note : n))
+        : prev.filter((n) => n.id !== id),
     );
   };
 
@@ -262,7 +300,7 @@ export const MeetingsSettings: React.FC = () => {
       } else {
         applyStatus(await commands.getMeetingStatus());
         await loadMeetings();
-        setSelectedId(result.data);
+        setView({ kind: "detail", id: result.data });
       }
     } catch (error) {
       console.error("Failed to stop meeting:", error);
@@ -297,6 +335,40 @@ export const MeetingsSettings: React.FC = () => {
       : t("meetingsPage.sent");
   };
 
+  const isActive = status !== null && status.state !== "idle";
+
+  if (view.kind === "live" && status && isActive) {
+    return (
+      <MeetingRecorder
+        status={status}
+        statusReceivedAt={statusReceivedAt}
+        title={liveTitle}
+        segments={liveSegments}
+        assets={liveAssets}
+        notes={liveNotes}
+        busy={busy}
+        capturing={capturing}
+        onStop={handleStop}
+        onScreenshot={handleScreenshot}
+        onAssetChanged={handleLiveAssetChanged}
+        onNoteAdded={(note) => setLiveNotes((prev) => mergeNote(prev, note))}
+        onNoteChanged={handleLiveNoteChanged}
+        onBack={() => setView(LIST)}
+      />
+    );
+  }
+
+  if (view.kind === "detail") {
+    return (
+      <MeetingDetailView
+        key={view.id}
+        meetingId={view.id}
+        onBack={() => setView(LIST)}
+        onChanged={loadMeetings}
+      />
+    );
+  }
+
   let listContent: React.ReactNode;
   if (loadingList) {
     listContent = (
@@ -326,7 +398,7 @@ export const MeetingsSettings: React.FC = () => {
               key={m.id}
               type="button"
               data-testid="meeting-row"
-              onClick={() => setSelectedId(m.id)}
+              onClick={() => setView({ kind: "detail", id: m.id })}
               className="ty-row-hover -mx-3 flex w-[calc(100%+1.5rem)] cursor-pointer items-center justify-between gap-6 px-3 py-4 text-start"
             >
               <div className="min-w-0">
@@ -343,14 +415,21 @@ export const MeetingsSettings: React.FC = () => {
                     />
                   )}
                 </div>
-                <div className="mt-0.5 text-[13px] text-muted">
-                  {formatDateTime(String(m.started_at), i18n.language)}
-                  {" · "}
-                  <span className="tabular-nums">
-                    {formatDuration(m.duration_secs)}
-                  </span>
+                <div
+                  data-testid="meeting-row-meta"
+                  className="mt-0.5 truncate text-[13px] text-muted"
+                >
+                  {[
+                    formatMeetingWhen(m.started_at, i18n.language),
+                    formatDurationShort(m.duration_secs, i18n.language),
+                    t("meetingsPage.noteCount", { count: m.note_count }),
+                    t("meetingsPage.screenshotCount", {
+                      count: m.screenshot_count,
+                    }),
+                  ].join(" · ")}
                 </div>
-                {m.preview.trim() && (
+                {/* While searching, the excerpt shows why a meeting matched. */}
+                {searchResults !== null && m.preview.trim() && (
                   <div className="mt-0.5 truncate text-[13px] text-muted">
                     {m.preview}
                   </div>
@@ -369,12 +448,14 @@ export const MeetingsSettings: React.FC = () => {
     );
   }
 
+  const unsupported = systemAudioSupported === false;
+
   return (
     <Page
       title={t("sidebar.meetings")}
       sub={t("meetingsPage.subtitle")}
       actions={
-        selectedId === null ? (
+        <>
           <div className="relative w-56">
             <Search
               width={14}
@@ -405,41 +486,48 @@ export const MeetingsSettings: React.FC = () => {
               </button>
             )}
           </div>
-        ) : undefined
+          {isActive ? (
+            // A recording is already running: the way back to it.
+            <Button
+              variant="secondary"
+              data-testid="meetings-return-to-live"
+              onClick={() => setView({ kind: "live" })}
+            >
+              <span className="ty-rec-dot" aria-hidden="true" />
+              {t("settings.meetings.recorder.recording")}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              data-testid="meetings-record"
+              onClick={handleStart}
+              disabled={busy || status === null}
+            >
+              <Mic width={15} height={15} />
+              {t("home.recordMeeting")}
+            </Button>
+          )}
+        </>
       }
     >
       <div className="flex flex-col gap-9">
-        <MeetingRecorder
-          status={status}
-          statusReceivedAt={statusReceivedAt}
-          systemAudioSupported={systemAudioSupported}
-          includeSystemAudio={includeSystemAudio}
-          onIncludeSystemAudioChange={setIncludeSystemAudio}
-          liveSegments={liveSegments}
-          busy={busy}
-          onStart={handleStart}
-          onStop={handleStop}
-          liveAssets={liveAssets}
-          onAssetChanged={handleLiveAssetChanged}
-          capturing={capturing}
-          onScreenshot={handleScreenshot}
-        />
+        <section>{listContent}</section>
 
-        {selectedId !== null ? (
-          <MeetingDetailView
-            key={selectedId}
-            meetingId={selectedId}
-            onBack={() => setSelectedId(null)}
-            onChanged={loadMeetings}
+        <SettingsGroup title={t("settings.meetings.recorder.title")}>
+          <ToggleSwitch
+            checked={!unsupported && includeSystemAudio}
+            onChange={setIncludeSystemAudio}
+            disabled={unsupported || isActive || systemAudioSupported === null}
+            label={t("settings.meetings.systemAudio.label")}
+            description={
+              unsupported
+                ? t("settings.meetings.systemAudio.unsupported")
+                : t("settings.meetings.systemAudio.description")
+            }
+            descriptionMode="inline"
+            grouped
           />
-        ) : (
-          <section>
-            <h2 className="ty-eyebrow mb-2">
-              {t("settings.meetings.list.title")}
-            </h2>
-            {listContent}
-          </section>
-        )}
+        </SettingsGroup>
 
         <MeetingAutoRecordSettings />
       </div>

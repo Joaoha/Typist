@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Det gick inte att lägga till anteckningen: {{error}}",
+        "saveError": "Det gick inte att spara anteckningen: {{error}}",
+        "deleteError": "Det gick inte att ta bort anteckningen: {{error}}",
+        "edit": "Redigera anteckning",
+        "delete": "Ta bort anteckning",
+        "deleteTitle": "Ta bort anteckning",
+        "deleteConfirm": "Ta bort den här anteckningen? Det går inte att ångra."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "Inspelat på den här enheten. Inget lämnar den förrän du skickar det.",
     "inProject": "I {{project}}",
-    "sent": "Skickat"
+    "sent": "Skickat",
+    "export": "Exportera",
+    "noteCount_one": "{{count}} anteckning",
+    "noteCount": "{{count}} anteckningar",
+    "screenshotCount_one": "{{count}} skärmbild",
+    "screenshotCount": "{{count}} skärmbilder",
+    "live": {
+      "recording": "Spelar in",
+      "stopAndSave": "Stoppa och spara",
+      "transcript": "Livetranskription",
+      "yourNotes": "Dina anteckningar",
+      "notePlaceholder": "Skriv en anteckning och tryck på Enter",
+      "noteHint": "Anteckningar och skärmbilder tidsstämplas, så de hamnar i transkriptionen där de gjordes."
+    },
+    "timeline": {
+      "title": "Tidslinje",
+      "all": "Allt",
+      "transcript": "Transkription",
+      "mine": "Anteckningar och skärmbilder",
+      "addNote": "Lägg till en anteckning och tryck på Enter",
+      "emptyMine": "Inga anteckningar eller skärmbilder ännu."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Skicka det här mötet till {{name}}?",
+      "description": "{{title}} · {{duration}}. Det läggs till i projektet du väljer, där dina agenter kan använda det.",
+      "findProject": "Hitta ett projekt",
+      "projects": "Projekt",
+      "lastUsed": "Senast använt",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Inga projekt matchar ”{{query}}”.",
+      "dontAskAgain": "Fråga inte igen",
+      "notNow": "Inte nu",
+      "sendTo": "Skicka till {{name}}",
+      "openIn": "Öppna i {{name}}",
+      "done": "Klar"
+    },
+    "afterMeeting": {
+      "title": "Efter ett möte",
+      "description": "Vad som händer när en inspelning stoppas.",
+      "ask": "Fråga vart det ska skickas",
+      "never": "Fråga inte"
     }
   }
 }

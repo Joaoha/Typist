@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Die Notiz konnte nicht hinzugefügt werden: {{error}}",
+        "saveError": "Die Notiz konnte nicht gespeichert werden: {{error}}",
+        "deleteError": "Die Notiz konnte nicht gelöscht werden: {{error}}",
+        "edit": "Notiz bearbeiten",
+        "delete": "Notiz löschen",
+        "deleteTitle": "Notiz löschen",
+        "deleteConfirm": "Diese Notiz löschen? Das kann nicht rückgängig gemacht werden."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "Auf diesem Gerät aufgezeichnet. Nichts verlässt es, bis du es sendest.",
     "inProject": "In {{project}}",
-    "sent": "Gesendet"
+    "sent": "Gesendet",
+    "export": "Exportieren",
+    "noteCount_one": "{{count}} Notiz",
+    "noteCount": "{{count}} Notizen",
+    "screenshotCount_one": "{{count}} Screenshot",
+    "screenshotCount": "{{count}} Screenshots",
+    "live": {
+      "recording": "Aufnahme läuft",
+      "stopAndSave": "Stoppen und speichern",
+      "transcript": "Live-Transkript",
+      "yourNotes": "Deine Notizen",
+      "notePlaceholder": "Notiz eingeben und Enter drücken",
+      "noteHint": "Notizen und Screenshots erhalten einen Zeitstempel und stehen im Transkript dort, wo sie entstanden sind."
+    },
+    "timeline": {
+      "title": "Zeitachse",
+      "all": "Alles",
+      "transcript": "Transkript",
+      "mine": "Notizen und Screenshots",
+      "addNote": "Notiz hinzufügen und Enter drücken",
+      "emptyMine": "Noch keine Notizen oder Screenshots."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Dieses Meeting an {{name}} senden?",
+      "description": "{{title}} · {{duration}}. Es wird dem gewählten Projekt hinzugefügt, wo deine Agenten es nutzen können.",
+      "findProject": "Projekt suchen",
+      "projects": "Projekte",
+      "lastUsed": "Zuletzt verwendet",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Kein Projekt passt zu „{{query}}“.",
+      "dontAskAgain": "Nicht mehr fragen",
+      "notNow": "Nicht jetzt",
+      "sendTo": "An {{name}} senden",
+      "openIn": "In {{name}} öffnen",
+      "done": "Fertig"
+    },
+    "afterMeeting": {
+      "title": "Nach einem Meeting",
+      "description": "Was passiert, wenn eine Aufnahme endet.",
+      "ask": "Fragen, wohin es gesendet wird",
+      "never": "Nicht fragen"
     }
   }
 }

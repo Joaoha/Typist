@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "无法添加笔记：{{error}}",
+        "saveError": "无法保存笔记：{{error}}",
+        "deleteError": "无法删除笔记：{{error}}",
+        "edit": "编辑笔记",
+        "delete": "删除笔记",
+        "deleteTitle": "删除笔记",
+        "deleteConfirm": "要删除这条笔记吗？此操作无法撤销。"
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "在此设备上录制。在你发送之前，任何内容都不会离开此设备。",
     "inProject": "已在 {{project}} 中",
-    "sent": "已发送"
+    "sent": "已发送",
+    "export": "导出",
+    "noteCount_one": "{{count}} 条笔记",
+    "noteCount": "{{count}} 条笔记",
+    "screenshotCount_one": "{{count}} 张截图",
+    "screenshotCount": "{{count}} 张截图",
+    "live": {
+      "recording": "正在录制",
+      "stopAndSave": "停止并保存",
+      "transcript": "实时转录",
+      "yourNotes": "你的笔记",
+      "notePlaceholder": "输入笔记后按 Enter",
+      "noteHint": "笔记和截图会标上时间，因此会出现在转录中对应的位置。"
+    },
+    "timeline": {
+      "title": "时间线",
+      "all": "全部",
+      "transcript": "转录",
+      "mine": "笔记和截图",
+      "addNote": "添加笔记后按 Enter",
+      "emptyMine": "还没有笔记或截图。"
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "要将此会议发送到 {{name}} 吗？",
+      "description": "{{title}} · {{duration}}。它会添加到你选择的项目中，供你的智能体使用。",
+      "findProject": "查找项目",
+      "projects": "项目",
+      "lastUsed": "上次使用",
+      "knowledge": "Project Knowledge",
+      "noMatch": "没有与“{{query}}”匹配的项目。",
+      "dontAskAgain": "不再询问",
+      "notNow": "暂不",
+      "sendTo": "发送到 {{name}}",
+      "openIn": "在 {{name}} 中打开",
+      "done": "完成"
+    },
+    "afterMeeting": {
+      "title": "会议结束后",
+      "description": "录制停止时的处理方式。",
+      "ask": "询问发送到哪里",
+      "never": "不询问"
     }
   }
 }

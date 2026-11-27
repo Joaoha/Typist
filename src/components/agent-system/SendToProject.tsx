@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertTriangle,
@@ -11,18 +11,15 @@ import {
   X,
 } from "lucide-react";
 import type { AgentSystemTranscriptKind } from "@/bindings";
-import {
-  STATUS_INGEST_FAILED,
-  sentKey,
-  useAgentSystemStore,
-} from "@/stores/agentSystemStore";
 import { Button } from "../ui/Button";
 import { Dropdown } from "../ui/Dropdown";
 import {
   agentSystemErrorText,
   isOpenableUrl,
   openExternalUrl,
+  sentOutcomeText,
 } from "./agentSystemUtils";
+import { useSendTarget } from "./useSendTarget";
 
 interface SendToProjectProps {
   kind: AgentSystemTranscriptKind;
@@ -41,27 +38,23 @@ export const SendToProject: React.FC<SendToProjectProps> = ({
   disabled = false,
 }) => {
   const { t } = useTranslation();
-  const key = sentKey(kind, localId);
-  const status = useAgentSystemStore((s) => s.status);
-  const projects = useAgentSystemStore((s) => s.projects);
-  const projectsLoading = useAgentSystemStore((s) => s.projectsLoading);
-  const projectsError = useAgentSystemStore((s) => s.projectsError);
-  const sentLoaded = useAgentSystemStore((s) => s.sentLoaded);
-  const sent = useAgentSystemStore((s) => s.sent[key]);
-  const sending = useAgentSystemStore((s) => s.sending[key]);
-  const refreshStatus = useAgentSystemStore((s) => s.refreshStatus);
-  const loadSent = useAgentSystemStore((s) => s.loadSent);
-  const loadProjects = useAgentSystemStore((s) => s.loadProjects);
-  const send = useAgentSystemStore((s) => s.send);
+  const target = useSendTarget(kind, localId);
+  const {
+    status,
+    projects,
+    projectsLoading,
+    projectsError,
+    loadProjects,
+    preferredProjectId,
+    sent,
+    isSending,
+    failed,
+    ingestFailed,
+    notReady,
+  } = target;
 
   const [open, setOpen] = useState(false);
   const [projectId, setProjectId] = useState<string | null>(null);
-
-  // Status and sent records are shared by every entry; load them once.
-  useEffect(() => {
-    if (useAgentSystemStore.getState().status === null) refreshStatus();
-    if (!useAgentSystemStore.getState().sentLoaded) loadSent();
-  }, [refreshStatus, loadSent]);
 
   useEffect(() => {
     if (open) loadProjects();
@@ -69,19 +62,16 @@ export const SendToProject: React.FC<SendToProjectProps> = ({
 
   // Default to this item's last project, then the last project used.
   useEffect(() => {
-    if (projectId !== null || !projects) return;
-    const preferred = [sent?.project_id, status?.last_project_id].find(
-      (id) => id && projects.some((p) => p.id === id),
-    );
-    if (preferred) setProjectId(preferred);
-  }, [projects, projectId, sent?.project_id, status?.last_project_id]);
+    if (projectId === null && preferredProjectId) {
+      setProjectId(preferredProjectId);
+    }
+  }, [projectId, preferredProjectId]);
 
-  const projectName = useMemo(() => {
-    const id = sending?.projectId ?? sent?.project_id;
-    return projects?.find((p) => p.id === id)?.name ?? id ?? "";
-  }, [projects, sending?.projectId, sent?.project_id]);
+  if (!status || !target.loaded) return null;
 
-  if (!status || !sentLoaded) return null;
+  const projectName = target.projectName(
+    target.sendingProjectId ?? sent?.project_id,
+  );
 
   const options = (projects ?? []).map((p) => ({
     value: p.id,
@@ -90,16 +80,10 @@ export const SendToProject: React.FC<SendToProjectProps> = ({
       : p.name,
   }));
 
-  const isSending = sending?.state === "sending";
-  const failed = sending?.state === "failed" ? sending : null;
-  const ingestFailed = sent?.status === STATUS_INGEST_FAILED;
-
   const doSend = async (id: string) => {
-    const ok = await send(kind, localId, id);
+    const ok = await target.send(id);
     if (ok) setOpen(false);
   };
-
-  const notReady = !status.paired || status.blocked_by_policy;
 
   return (
     <div className="flex flex-col gap-2 text-xs">
@@ -141,11 +125,7 @@ export const SendToProject: React.FC<SendToProjectProps> = ({
               {t("agentSystem.send.sentTo", { project: projectName })}
             </span>
             <span className={ingestFailed ? "text-amber-400" : "text-mid-gray"}>
-              {ingestFailed
-                ? t("agentSystem.send.ingestFailed")
-                : sent.project_knowledge
-                  ? t("agentSystem.send.addedToKnowledge")
-                  : t("agentSystem.send.storedAsTranscript")}
+              {sentOutcomeText(t, sent)}
             </span>
             {isOpenableUrl(sent.url) && (
               <Button

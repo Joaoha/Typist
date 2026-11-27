@@ -1,5 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
-import type { MeetingAsset, MeetingSegment, MeetingStatus } from "@/bindings";
+import type {
+  MeetingAsset,
+  MeetingNote,
+  MeetingSegment,
+  MeetingStatus,
+} from "@/bindings";
 
 // Emitted with plain `app.emit` by the backend (not tauri-specta events), so
 // they are not part of the generated `events` object in bindings.ts.
@@ -27,4 +32,11 @@ export const MEETING_ASSET_EVENT = "meeting-asset-added";
 export const listenMeetingAsset = (cb: (asset: MeetingAsset) => void) =>
   listen<MeetingAsset>(MEETING_ASSET_EVENT, (event) => cb(event.payload));
 
-export { mergeAsset } from "@/utils/meetingTimeline";
+// A note the user typed. Fires on add only: edits and deletions are applied
+// by the view that made them.
+export const MEETING_NOTE_EVENT = "meeting-note-added";
+
+export const listenMeetingNote = (cb: (note: MeetingNote) => void) =>
+  listen<MeetingNote>(MEETING_NOTE_EVENT, (event) => cb(event.payload));
+
+export { mergeAsset, mergeNote } from "@/utils/meetingTimeline";

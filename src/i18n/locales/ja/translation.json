@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "メモを追加できませんでした: {{error}}",
+        "saveError": "メモを保存できませんでした: {{error}}",
+        "deleteError": "メモを削除できませんでした: {{error}}",
+        "edit": "メモを編集",
+        "delete": "メモを削除",
+        "deleteTitle": "メモを削除",
+        "deleteConfirm": "このメモを削除しますか？この操作は取り消せません。"
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "このデバイスで録音されます。送信するまで外部には出ません。",
     "inProject": "{{project}} に追加済み",
-    "sent": "送信済み"
+    "sent": "送信済み",
+    "export": "エクスポート",
+    "noteCount_one": "メモ {{count}} 件",
+    "noteCount": "メモ {{count}} 件",
+    "screenshotCount_one": "スクリーンショット {{count}} 枚",
+    "screenshotCount": "スクリーンショット {{count}} 枚",
+    "live": {
+      "recording": "録音中",
+      "stopAndSave": "停止して保存",
+      "transcript": "ライブ文字起こし",
+      "yourNotes": "あなたのメモ",
+      "notePlaceholder": "メモを入力して Enter を押す",
+      "noteHint": "メモとスクリーンショットには時刻が記録され、文字起こしのその時点に表示されます。"
+    },
+    "timeline": {
+      "title": "タイムライン",
+      "all": "すべて",
+      "transcript": "文字起こし",
+      "mine": "メモとスクリーンショット",
+      "addNote": "メモを追加して Enter を押す",
+      "emptyMine": "メモやスクリーンショットはまだありません。"
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "この会議を {{name}} に送信しますか？",
+      "description": "{{title}} · {{duration}}。選択したプロジェクトに追加され、エージェントが利用できます。",
+      "findProject": "プロジェクトを検索",
+      "projects": "プロジェクト",
+      "lastUsed": "前回使用",
+      "knowledge": "Project Knowledge",
+      "noMatch": "「{{query}}」に一致するプロジェクトはありません。",
+      "dontAskAgain": "今後は確認しない",
+      "notNow": "今はしない",
+      "sendTo": "{{name}} に送信",
+      "openIn": "{{name}} で開く",
+      "done": "完了"
+    },
+    "afterMeeting": {
+      "title": "会議の後",
+      "description": "録音が停止したときの動作です。",
+      "ask": "送信先を確認する",
+      "never": "確認しない"
     }
   }
 }

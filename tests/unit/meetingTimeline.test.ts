@@ -1,6 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import type { MeetingAsset, MeetingSegment } from "../../src/bindings";
-import { buildTimeline, mergeAsset } from "../../src/utils/meetingTimeline";
+import type {
+  MeetingAsset,
+  MeetingNote,
+  MeetingSegment,
+} from "../../src/bindings";
+import {
+  buildTimeline,
+  filterTimeline,
+  mergeAsset,
+  mergeNote,
+  type TimelineItem,
+} from "../../src/utils/meetingTimeline";
 
 const seg = (start_ms: number, text: string): MeetingSegment => ({
   meeting_id: 1,
@@ -20,12 +30,38 @@ const shot = (id: number, offset_seconds: number): MeetingAsset => ({
   created_at: 0,
 });
 
+const note = (id: number, offset_seconds: number): MeetingNote => ({
+  id,
+  meeting_id: 1,
+  text: `note ${id}`,
+  offset_seconds,
+  created_at: 0,
+  updated_at: 0,
+});
+
+const label = (i: TimelineItem): string =>
+  i.kind === "segment"
+    ? `s${i.atMs}`
+    : i.kind === "note"
+      ? `n${i.note.id}@${i.atMs}`
+      : `a${i.asset.id}@${i.atMs}`;
+
 describe("mergeAsset", () => {
   test("keeps time order and ignores duplicates", () => {
     const a = mergeAsset([], shot(2, 30));
     const b = mergeAsset(a, shot(1, 5));
     expect(b.map((x) => x.id)).toEqual([1, 2]);
     expect(mergeAsset(b, shot(2, 30))).toBe(b);
+  });
+});
+
+describe("mergeNote", () => {
+  test("keeps time order and ignores duplicates", () => {
+    const a = mergeNote([], note(2, 30));
+    const b = mergeNote(a, note(1, 5));
+    const c = mergeNote(b, note(3, 30));
+    expect(c.map((x) => x.id)).toEqual([1, 2, 3]);
+    expect(mergeNote(c, note(2, 30))).toBe(c);
   });
 });
 
@@ -37,12 +73,68 @@ describe("buildTimeline", () => {
     );
     expect(
       items.map((i) =>
-        i.kind === "segment" ? `s${i.atMs}` : `a${i.asset.id}@${i.atMs}`,
+        i.kind === "segment"
+          ? `s${i.atMs}`
+          : i.kind === "asset"
+            ? `a${i.asset.id}@${i.atMs}`
+            : "unexpected",
       ),
     ).toEqual(["s0", "a7@30400", "s60000", "a8@60000"]);
   });
 
+  test("interleaves notes with segments and screenshots by offset", () => {
+    const items = buildTimeline(
+      [seg(0, "hello"), seg(60_000, "bye")],
+      [shot(7, 30.4), shot(8, 60)],
+      [note(3, 80), note(1, 12.5), note(4, 60), note(2, 60)],
+    );
+    // At the same offset: what was said, then notes (oldest first), then
+    // the screenshot.
+    expect(items.map(label)).toEqual([
+      "s0",
+      "n1@12500",
+      "a7@30400",
+      "s60000",
+      "n2@60000",
+      "n4@60000",
+      "a8@60000",
+      "n3@80000",
+    ]);
+  });
+
+  test("notes are optional and can stand alone", () => {
+    expect(buildTimeline([seg(0, "hello")], []).map(label)).toEqual(["s0"]);
+    expect(buildTimeline([], [], [note(1, 2)]).map(label)).toEqual(["n1@2000"]);
+  });
+
   test("is empty without content", () => {
     expect(buildTimeline([], [])).toEqual([]);
+    expect(buildTimeline([], [], [])).toEqual([]);
+  });
+});
+
+describe("filterTimeline", () => {
+  const items = buildTimeline(
+    [seg(0, "hello"), seg(60_000, "bye")],
+    [shot(7, 30)],
+    [note(1, 10)],
+  );
+
+  test("everything keeps every item", () => {
+    expect(filterTimeline(items, "all")).toBe(items);
+  });
+
+  test("transcript keeps only what was said", () => {
+    expect(filterTimeline(items, "transcript").map(label)).toEqual([
+      "s0",
+      "s60000",
+    ]);
+  });
+
+  test("notes and screenshots keeps what the user added, in order", () => {
+    expect(filterTimeline(items, "mine").map(label)).toEqual([
+      "n1@10000",
+      "a7@30000",
+    ]);
   });
 });

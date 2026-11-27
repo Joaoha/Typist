@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Không thể thêm ghi chú: {{error}}",
+        "saveError": "Không thể lưu ghi chú: {{error}}",
+        "deleteError": "Không thể xóa ghi chú: {{error}}",
+        "edit": "Sửa ghi chú",
+        "delete": "Xóa ghi chú",
+        "deleteTitle": "Xóa ghi chú",
+        "deleteConfirm": "Xóa ghi chú này? Không thể hoàn tác thao tác này."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "Được ghi trên thiết bị này. Không có gì rời khỏi thiết bị cho đến khi bạn gửi đi.",
     "inProject": "Trong {{project}}",
-    "sent": "Đã gửi"
+    "sent": "Đã gửi",
+    "export": "Xuất",
+    "noteCount_one": "{{count}} ghi chú",
+    "noteCount": "{{count}} ghi chú",
+    "screenshotCount_one": "{{count}} ảnh chụp màn hình",
+    "screenshotCount": "{{count}} ảnh chụp màn hình",
+    "live": {
+      "recording": "Đang ghi",
+      "stopAndSave": "Dừng và lưu",
+      "transcript": "Bản chép lời trực tiếp",
+      "yourNotes": "Ghi chú của bạn",
+      "notePlaceholder": "Nhập ghi chú rồi nhấn Enter",
+      "noteHint": "Ghi chú và ảnh chụp màn hình được gắn thời gian, nên chúng nằm trong bản chép lời đúng lúc chúng diễn ra."
+    },
+    "timeline": {
+      "title": "Dòng thời gian",
+      "all": "Tất cả",
+      "transcript": "Bản chép lời",
+      "mine": "Ghi chú và ảnh chụp màn hình",
+      "addNote": "Thêm ghi chú rồi nhấn Enter",
+      "emptyMine": "Chưa có ghi chú hay ảnh chụp màn hình nào."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Gửi cuộc họp này tới {{name}}?",
+      "description": "{{title}} · {{duration}}. Cuộc họp được thêm vào dự án bạn chọn, nơi các tác nhân của bạn có thể dùng nó.",
+      "findProject": "Tìm dự án",
+      "projects": "Dự án",
+      "lastUsed": "Dùng gần đây nhất",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Không có dự án nào khớp với “{{query}}”.",
+      "dontAskAgain": "Đừng hỏi lại",
+      "notNow": "Để sau",
+      "sendTo": "Gửi tới {{name}}",
+      "openIn": "Mở trong {{name}}",
+      "done": "Xong"
+    },
+    "afterMeeting": {
+      "title": "Sau cuộc họp",
+      "description": "Điều gì xảy ra khi bản ghi dừng lại.",
+      "ask": "Hỏi nơi gửi",
+      "never": "Không hỏi"
     }
   }
 }

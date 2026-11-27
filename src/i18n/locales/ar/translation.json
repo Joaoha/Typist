@@ -642,6 +642,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "تعذّرت إضافة الملاحظة: {{error}}",
+        "saveError": "تعذّر حفظ الملاحظة: {{error}}",
+        "deleteError": "تعذّر حذف الملاحظة: {{error}}",
+        "edit": "تعديل الملاحظة",
+        "delete": "حذف الملاحظة",
+        "deleteTitle": "حذف الملاحظة",
+        "deleteConfirm": "هل تريد حذف هذه الملاحظة؟ لا يمكن التراجع عن ذلك."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "مسجَّل على هذا الجهاز. لا شيء يغادره حتى ترسله.",
     "inProject": "في {{project}}",
-    "sent": "تم الإرسال"
+    "sent": "تم الإرسال",
+    "export": "تصدير",
+    "noteCount_one": "الملاحظات: {{count}}",
+    "noteCount": "الملاحظات: {{count}}",
+    "screenshotCount_one": "لقطات الشاشة: {{count}}",
+    "screenshotCount": "لقطات الشاشة: {{count}}",
+    "live": {
+      "recording": "جارٍ التسجيل",
+      "stopAndSave": "إيقاف وحفظ",
+      "transcript": "النص المباشر",
+      "yourNotes": "ملاحظاتك",
+      "notePlaceholder": "اكتب ملاحظة واضغط Enter",
+      "noteHint": "تُختم الملاحظات ولقطات الشاشة بالوقت، فتظهر في النص حيث حدثت."
+    },
+    "timeline": {
+      "title": "الخط الزمني",
+      "all": "الكل",
+      "transcript": "النص",
+      "mine": "الملاحظات ولقطات الشاشة",
+      "addNote": "أضف ملاحظة واضغط Enter",
+      "emptyMine": "لا توجد ملاحظات أو لقطات شاشة بعد."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "هل تريد إرسال هذا الاجتماع إلى {{name}}؟",
+      "description": "{{title}} · {{duration}}. يُضاف إلى المشروع الذي تختاره، حيث يمكن لوكلائك استخدامه.",
+      "findProject": "ابحث عن مشروع",
+      "projects": "المشاريع",
+      "lastUsed": "آخر استخدام",
+      "knowledge": "Project Knowledge",
+      "noMatch": "لا توجد مشاريع تطابق «{{query}}».",
+      "dontAskAgain": "لا تسألني مجددًا",
+      "notNow": "ليس الآن",
+      "sendTo": "إرسال إلى {{name}}",
+      "openIn": "فتح في {{name}}",
+      "done": "تم"
+    },
+    "afterMeeting": {
+      "title": "بعد الاجتماع",
+      "description": "ما يحدث عند توقف التسجيل.",
+      "ask": "اسألني أين أرسله",
+      "never": "لا تسأل"
     }
   }
 }

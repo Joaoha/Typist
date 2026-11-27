@@ -16,12 +16,19 @@ import {
   commands,
   type MeetingAsset,
   type MeetingAssetData,
+  type MeetingNote,
   type MeetingSegment,
 } from "@/bindings";
 import { formatOffsetMs } from "@/utils/meetingFormat";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
-import { buildTimeline } from "@/utils/meetingTimeline";
+import {
+  buildTimeline,
+  filterTimeline,
+  type TimelineFilter,
+  type TimelineItem,
+} from "@/utils/meetingTimeline";
+import { MeetingNoteRow, type NoteChangeHandler } from "./MeetingNotes";
 
 const toDataUrl = (data: MeetingAssetData) =>
   `data:${data.asset.mime};base64,${data.data_base64}`;
@@ -106,13 +113,14 @@ export const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
       type="button"
       onClick={onOpen}
       title={t("settings.meetings.screenshots.open")}
-      className="flex flex-col items-start gap-1 text-start cursor-pointer group"
+      data-testid="screenshot-thumbnail"
+      className="group flex w-[300px] max-w-full cursor-pointer flex-col items-stretch text-start"
     >
-      <span className="block w-48 h-28 rounded-md overflow-hidden border border-mid-gray/30 bg-mid-gray/10 group-hover:border-logo-primary transition-colors">
+      <span className="block aspect-video w-full overflow-hidden rounded-lg border border-line bg-paper transition-colors group-hover:border-ink/30 group-focus-visible:border-accent-ink">
         {src ? (
-          <img src={src} alt={alt} className="w-full h-full object-cover" />
+          <img src={src} alt={alt} className="h-full w-full object-cover" />
         ) : (
-          <span className="w-full h-full flex items-center justify-center text-mid-gray">
+          <span className="flex h-full w-full items-center justify-center text-muted">
             {failed ? (
               <ImageOff width={18} height={18} />
             ) : (
@@ -122,7 +130,7 @@ export const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
         )}
       </span>
       {asset.caption?.trim() && (
-        <span className="text-xs text-text/80 max-w-48 break-words">
+        <span className="mt-1.5 break-words text-[12.5px] text-muted">
           {asset.caption}
         </span>
       )}
@@ -425,48 +433,75 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
 interface MeetingTimelineProps {
   segments: MeetingSegment[];
   assets: MeetingAsset[];
+  notes?: MeetingNote[];
+  /** Which kinds of row to show. Defaults to all of them. */
+  filter?: TimelineFilter;
+  /** Hairlines between rows, as on the meeting page. */
+  divided?: boolean;
   /** Enables caption editing and deletion in the lightbox. */
   onAssetChanged?: (asset: MeetingAsset | null, id: number) => void;
+  /** Enables editing and deleting notes in place. */
+  onNoteChanged?: NoteChangeHandler;
 }
 
-/** The transcript with screenshots placed at their time offsets. */
+const itemKey = (item: TimelineItem): string =>
+  item.kind === "segment"
+    ? `s-${item.segment.start_ms}`
+    : item.kind === "note"
+      ? `n-${item.note.id}`
+      : `a-${item.asset.id}`;
+
+/**
+ * What was said, the user's notes and their screenshots in one list, each at
+ * its time: a mono timestamp column, then the row.
+ */
 export const MeetingTimeline: React.FC<MeetingTimelineProps> = ({
   segments,
   assets,
+  notes = [],
+  filter = "all",
+  divided = false,
   onAssetChanged,
+  onNoteChanged,
 }) => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const timeline = buildTimeline(segments, assets);
+  const timeline = filterTimeline(
+    buildTimeline(segments, assets, notes),
+    filter,
+  );
 
   return (
     <>
-      {timeline.map((item) =>
-        item.kind === "segment" ? (
-          <div
-            key={`s-${item.segment.start_ms}`}
-            className="flex gap-3 text-sm"
-          >
-            <span className="font-mono text-xs text-mid-gray pt-0.5 shrink-0 tabular-nums">
-              {formatOffsetMs(item.atMs)}
-            </span>
-            <p className="text-text/90 select-text whitespace-pre-wrap break-words">
+      {timeline.map((item) => (
+        <div
+          key={itemKey(item)}
+          data-testid="timeline-row"
+          data-kind={item.kind}
+          className={`grid grid-cols-[64px_minmax(0,1fr)] gap-2 py-3 ${
+            divided ? "border-b border-line" : ""
+          }`}
+        >
+          <span className="ty-mono pt-0.5 text-muted">
+            {formatOffsetMs(item.atMs)}
+          </span>
+          {item.kind === "segment" && (
+            <p className="max-w-[66ch] select-text whitespace-pre-wrap break-words">
               {item.segment.text}
             </p>
-          </div>
-        ) : (
-          <div key={`a-${item.asset.id}`} className="flex gap-3 text-sm">
-            <span className="font-mono text-xs text-mid-gray pt-0.5 shrink-0 tabular-nums">
-              {formatOffsetMs(item.atMs)}
-            </span>
+          )}
+          {item.kind === "note" && (
+            <MeetingNoteRow note={item.note} onChanged={onNoteChanged} />
+          )}
+          {item.kind === "asset" && (
             <AssetThumbnail
               asset={item.asset}
               onOpen={() =>
                 setOpenIndex(assets.findIndex((a) => a.id === item.asset.id))
               }
             />
-          </div>
-        ),
-      )}
+          )}
+        </div>
+      ))}
       {openIndex !== null && openIndex >= 0 && openIndex < assets.length && (
         <ScreenshotLightbox
           assets={assets}

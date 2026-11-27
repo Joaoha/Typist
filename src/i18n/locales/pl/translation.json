@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Nie udało się dodać notatki: {{error}}",
+        "saveError": "Nie udało się zapisać notatki: {{error}}",
+        "deleteError": "Nie udało się usunąć notatki: {{error}}",
+        "edit": "Edytuj notatkę",
+        "delete": "Usuń notatkę",
+        "deleteTitle": "Usuń notatkę",
+        "deleteConfirm": "Usunąć tę notatkę? Tej operacji nie można cofnąć."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "Nagrane na tym urządzeniu. Nic go nie opuszcza, dopóki tego nie wyślesz.",
     "inProject": "W projekcie {{project}}",
-    "sent": "Wysłano"
+    "sent": "Wysłano",
+    "export": "Eksportuj",
+    "noteCount_one": "Notatki: {{count}}",
+    "noteCount": "Notatki: {{count}}",
+    "screenshotCount_one": "Zrzuty ekranu: {{count}}",
+    "screenshotCount": "Zrzuty ekranu: {{count}}",
+    "live": {
+      "recording": "Nagrywanie",
+      "stopAndSave": "Zatrzymaj i zapisz",
+      "transcript": "Transkrypcja na żywo",
+      "yourNotes": "Twoje notatki",
+      "notePlaceholder": "Wpisz notatkę i naciśnij Enter",
+      "noteHint": "Notatki i zrzuty ekranu są oznaczane czasem, więc trafiają w transkrypcji tam, gdzie powstały."
+    },
+    "timeline": {
+      "title": "Oś czasu",
+      "all": "Wszystko",
+      "transcript": "Transkrypcja",
+      "mine": "Notatki i zrzuty ekranu",
+      "addNote": "Dodaj notatkę i naciśnij Enter",
+      "emptyMine": "Nie ma jeszcze notatek ani zrzutów ekranu."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Wysłać to spotkanie do {{name}}?",
+      "description": "{{title}} · {{duration}}. Zostanie dodane do wybranego projektu, gdzie mogą z niego korzystać Twoi agenci.",
+      "findProject": "Znajdź projekt",
+      "projects": "Projekty",
+      "lastUsed": "Ostatnio używany",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Żaden projekt nie pasuje do „{{query}}”.",
+      "dontAskAgain": "Nie pytaj ponownie",
+      "notNow": "Nie teraz",
+      "sendTo": "Wyślij do {{name}}",
+      "openIn": "Otwórz w {{name}}",
+      "done": "Gotowe"
+    },
+    "afterMeeting": {
+      "title": "Po spotkaniu",
+      "description": "Co się dzieje po zatrzymaniu nagrywania.",
+      "ask": "Zapytaj, dokąd wysłać",
+      "never": "Nie pytaj"
     }
   }
 }

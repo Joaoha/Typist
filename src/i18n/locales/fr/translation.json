@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Impossible d'ajouter la note : {{error}}",
+        "saveError": "Impossible d'enregistrer la note : {{error}}",
+        "deleteError": "Impossible de supprimer la note : {{error}}",
+        "edit": "Modifier la note",
+        "delete": "Supprimer la note",
+        "deleteTitle": "Supprimer la note",
+        "deleteConfirm": "Supprimer cette note ? Cette action est irréversible."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "Enregistré sur cet appareil. Rien ne le quitte tant que vous ne l'envoyez pas.",
     "inProject": "Dans {{project}}",
-    "sent": "Envoyé"
+    "sent": "Envoyé",
+    "export": "Exporter",
+    "noteCount_one": "{{count}} note",
+    "noteCount": "{{count}} notes",
+    "screenshotCount_one": "{{count}} capture d'écran",
+    "screenshotCount": "{{count}} captures d'écran",
+    "live": {
+      "recording": "Enregistrement",
+      "stopAndSave": "Arrêter et enregistrer",
+      "transcript": "Transcription en direct",
+      "yourNotes": "Vos notes",
+      "notePlaceholder": "Saisissez une note et appuyez sur Entrée",
+      "noteHint": "Les notes et les captures d'écran sont horodatées : elles apparaissent dans la transcription au moment où elles ont été prises."
+    },
+    "timeline": {
+      "title": "Chronologie",
+      "all": "Tout",
+      "transcript": "Transcription",
+      "mine": "Notes et captures d'écran",
+      "addNote": "Ajoutez une note et appuyez sur Entrée",
+      "emptyMine": "Pas encore de notes ni de captures d'écran."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Envoyer cette réunion à {{name}} ?",
+      "description": "{{title}} · {{duration}}. Elle est ajoutée au projet de votre choix, où vos agents peuvent l'utiliser.",
+      "findProject": "Rechercher un projet",
+      "projects": "Projets",
+      "lastUsed": "Dernier utilisé",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Aucun projet ne correspond à « {{query}} ».",
+      "dontAskAgain": "Ne plus demander",
+      "notNow": "Pas maintenant",
+      "sendTo": "Envoyer à {{name}}",
+      "openIn": "Ouvrir dans {{name}}",
+      "done": "Terminé"
+    },
+    "afterMeeting": {
+      "title": "Après une réunion",
+      "description": "Ce qui se passe lorsqu'un enregistrement s'arrête.",
+      "ask": "Demander où l'envoyer",
+      "never": "Ne pas demander"
     }
   }
 }

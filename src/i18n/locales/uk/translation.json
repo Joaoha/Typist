@@ -664,6 +664,15 @@
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
         "activeWindow": "The active window"
+      },
+      "notes": {
+        "addError": "Не вдалося додати нотатку: {{error}}",
+        "saveError": "Не вдалося зберегти нотатку: {{error}}",
+        "deleteError": "Не вдалося видалити нотатку: {{error}}",
+        "edit": "Редагувати нотатку",
+        "delete": "Видалити нотатку",
+        "deleteTitle": "Видалити нотатку",
+        "deleteConfirm": "Видалити цю нотатку? Цю дію не можна скасувати."
       }
     },
     "debug": {
@@ -1025,7 +1034,28 @@
   "meetingsPage": {
     "subtitle": "Записано на цьому пристрої. Ніщо не залишає його, доки ви не надішлете.",
     "inProject": "У проєкті {{project}}",
-    "sent": "Надіслано"
+    "sent": "Надіслано",
+    "export": "Експорт",
+    "noteCount_one": "Нотатки: {{count}}",
+    "noteCount": "Нотатки: {{count}}",
+    "screenshotCount_one": "Знімки екрана: {{count}}",
+    "screenshotCount": "Знімки екрана: {{count}}",
+    "live": {
+      "recording": "Триває запис",
+      "stopAndSave": "Зупинити та зберегти",
+      "transcript": "Транскрипція наживо",
+      "yourNotes": "Ваші нотатки",
+      "notePlaceholder": "Введіть нотатку й натисніть Enter",
+      "noteHint": "Нотатки та знімки екрана позначаються часом, тому стоять у транскрипції там, де були зроблені."
+    },
+    "timeline": {
+      "title": "Хронологія",
+      "all": "Усе",
+      "transcript": "Транскрипція",
+      "mine": "Нотатки та знімки екрана",
+      "addNote": "Додайте нотатку й натисніть Enter",
+      "emptyMine": "Поки немає нотаток чи знімків екрана."
+    }
   },
   "insights": {
     "title": "Insights",
@@ -1262,6 +1292,26 @@
       "project_not_found": "That project no longer exists. Choose another project.",
       "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
       "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Надіслати цю зустріч до {{name}}?",
+      "description": "{{title}} · {{duration}}. Її буде додано до вибраного проєкту, де нею зможуть користуватися ваші агенти.",
+      "findProject": "Знайти проєкт",
+      "projects": "Проєкти",
+      "lastUsed": "Останній використаний",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Немає проєктів, що відповідають «{{query}}».",
+      "dontAskAgain": "Більше не питати",
+      "notNow": "Не зараз",
+      "sendTo": "Надіслати до {{name}}",
+      "openIn": "Відкрити в {{name}}",
+      "done": "Готово"
+    },
+    "afterMeeting": {
+      "title": "Після зустрічі",
+      "description": "Що відбувається, коли запис зупиняється.",
+      "ask": "Питати, куди надіслати",
+      "never": "Не питати"
     }
   }
 }
