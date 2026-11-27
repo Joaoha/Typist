@@ -16,6 +16,7 @@ import {
   Palette,
   WandSparkles,
   NotebookPen,
+  Send,
 } from "lucide-react";
 import TypistTextLogo from "./icons/TypistTextLogo";
 import TypistMark from "./icons/TypistMark";
@@ -37,6 +38,7 @@ import {
 import { HomeView } from "./home/HomeView";
 import { InsightsView } from "./insights/InsightsView";
 import { DictionaryView } from "./dictionary/DictionaryView";
+import { AgentSystemSettings } from "./agent-system/AgentSystemSettings";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -186,6 +188,13 @@ export const SECTIONS_CONFIG = {
     component: ScratchpadSettings,
     enabled: () => true,
     placement: "main",
+  },
+  agentSystem: {
+    labelKey: "agentSystem.sidebar",
+    icon: Send,
+    component: AgentSystemSettings,
+    enabled: () => true,
+    placement: "settings",
   },
 } as const satisfies Record<string, SectionConfig>;
 

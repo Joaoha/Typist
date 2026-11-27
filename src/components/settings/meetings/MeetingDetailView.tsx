@@ -26,6 +26,7 @@ import {
   mergeSegment,
 } from "./meetingEvents";
 import { MeetingTimeline } from "./MeetingScreenshots";
+import { SendToProject } from "../../agent-system/SendToProject";
 
 interface MeetingDetailViewProps {
   meetingId: number;
@@ -395,6 +396,11 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
                 : t("settings.meetings.recorder.micOnly")}
             </span>
           </div>
+          <SendToProject
+            kind="meeting"
+            localId={meeting.id}
+            disabled={!hasTranscript}
+          />
         </div>
 
         <div className="px-4 py-3 flex flex-col gap-2 border-b border-mid-gray/20">

@@ -1277,6 +1277,79 @@ async restoreScratchpadVersion(noteId: string, versionId: string) : Promise<Resu
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async agentSystemGetStatus() : Promise<AgentSystemStatus> {
+    return await TAURI_INVOKE("agent_system_get_status");
+},
+async agentSystemSetServerUrl(url: string | null) : Promise<Result<AgentSystemStatus, AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_set_server_url", { url }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemStartPairing() : Promise<Result<AgentSystemPairing, AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_start_pairing") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemPollPairing() : Promise<Result<AgentSystemPairingPoll, AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_poll_pairing") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemCancelPairing() : Promise<void> {
+    await TAURI_INVOKE("agent_system_cancel_pairing");
+},
+async agentSystemRefresh() : Promise<Result<AgentSystemStatus, AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_refresh") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemUnpair() : Promise<Result<AgentSystemStatus, AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_unpair") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemListProjects() : Promise<Result<AgentSystemProject[], AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_list_projects") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemGetSentItems() : Promise<AgentSystemSentItem[]> {
+    return await TAURI_INVOKE("agent_system_get_sent_items");
+},
+async agentSystemSend(kind: AgentSystemTranscriptKind, localId: number, projectId: string) : Promise<Result<AgentSystemSentItem, AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_send", { kind, localId, projectId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async agentSystemCalendarUpcoming(hours: number) : Promise<Result<AgentSystemCalendar, AgentSystemError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("agent_system_calendar_upcoming", { hours }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1295,6 +1368,17 @@ historyUpdatePayload: "history-update-payload"
 
 /** user-defined types **/
 
+export type AgentSystemCalendar = { connected: boolean; events: AgentSystemCalendarEvent[] }
+export type AgentSystemCalendarEvent = { id: string; title: string; start: string; end: string; join_url: string | null; provider: string }
+export type AgentSystemError = "not_configured" | "invalid_server_url" | "unpair_first" | "not_paired" | "device_revoked" | "unauthorized" | "no_pairing_in_progress" | "blocked_by_policy" | "credential_store_unavailable" | "network" | "timeout" | "rate_limited" | "payload_too_large" | "rejected" | "server_error" | "invalid_response" | "item_not_found" | "empty_transcript" | "internal" | "invalid_transcript" | "project_not_found" | "invalid_signature" | "image_store_failed"
+export type AgentSystemPairing = { user_code: string; verification_url: string; expires_at: number; poll_interval_ms: number }
+export type AgentSystemPairingPoll = { state: AgentSystemPairingState; status: AgentSystemStatus | null }
+export type AgentSystemPairingState = "pending" | "approved" | "expired" | "denied"
+export type AgentSystemProject = { id: string; name: string; project_knowledge_enabled: boolean }
+export type AgentSystemSentItem = { kind: AgentSystemTranscriptKind; local_id: number; project_id: string; transcript_id: string; url: string; status: string; project_knowledge: boolean; sent_at: number }
+export type AgentSystemStatus = { brand_name: string | null; default_server_url: string | null; server_url: string | null; server_url_overridden: boolean; paired: boolean; user: AgentSystemUser | null; device_name: string | null; paired_at: number | null; last_project_id: string | null; blocked_by_policy: boolean }
+export type AgentSystemTranscriptKind = "meeting" | "dictation"
+export type AgentSystemUser = { display_name: string; email: string }
 export type ApiKeyStatus = { provider_id: string; 
 /**
  * A key is stored for this provider's current endpoint.

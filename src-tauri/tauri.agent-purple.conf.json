@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Agent Purple Typist",
+  "identifier": "io.bashai.agentpurple.typist",
+  "bundle": {
+    "icon": [
+      "icons/agent-purple/32x32.png",
+      "icons/agent-purple/128x128.png",
+      "icons/agent-purple/128x128@2x.png",
+      "icons/agent-purple/icon.icns",
+      "icons/agent-purple/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": []
+    }
+  }
+}

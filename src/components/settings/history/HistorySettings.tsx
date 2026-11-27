@@ -28,6 +28,7 @@ import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
 import { HistoryEntryEditor } from "./HistoryEntryEditor";
+import { SendToProject } from "../../agent-system/SendToProject";
 
 const IconButton: React.FC<{
   onClick: () => void;
@@ -620,6 +621,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       )}
 
       <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
+
+      <SendToProject
+        kind="dictation"
+        localId={entry.id}
+        disabled={!hasTranscription || retrying}
+      />
     </div>
   );
 };

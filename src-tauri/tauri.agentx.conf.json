@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AgentX Typist",
+  "identifier": "net.xenonapps.agentx.typist",
+  "bundle": {
+    "icon": [
+      "icons/agentx/32x32.png",
+      "icons/agentx/128x128.png",
+      "icons/agentx/128x128@2x.png",
+      "icons/agentx/icon.icns",
+      "icons/agentx/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": []
+    }
+  }
+}
