@@ -160,6 +160,19 @@ const settingUpdaters: {
     commands.changeWhisperGpuDevice(value as number),
   extra_recording_buffer_ms: (value) =>
     commands.changeExtraRecordingBufferSetting(value as number),
+  // Transforms and Command Mode (S6). Errors throw so the store rolls back.
+  command_mode_enabled: async (value) => {
+    const result = await commands.changeCommandModeEnabledSetting(
+      value as boolean,
+    );
+    if (result.status === "error") throw new Error(result.error);
+  },
+  transform_after_dictation_id: async (value) => {
+    const result = await commands.setTransformAfterDictation(
+      (value as string | null) ?? null,
+    );
+    if (result.status === "error") throw new Error(result.error);
+  },
 };
 
 export const useSettingsStore = create<SettingsStore>()(

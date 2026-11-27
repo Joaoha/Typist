@@ -22,6 +22,7 @@ import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 import ErrorBoundary from "@/lib/errorBoundary";
+import { useTransformErrorToasts } from "./components/settings/transforms/useTransformErrorToasts";
 
 type OnboardingStep = "accessibility" | "model" | "done";
 
@@ -50,6 +51,7 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
+  useTransformErrorToasts();
 
   useEffect(() => {
     checkOnboardingStatus();

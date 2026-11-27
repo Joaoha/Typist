@@ -8,6 +8,8 @@ import {
   Sparkles,
   Cpu,
   Users,
+  WandSparkles,
+  NotebookPen,
 } from "lucide-react";
 import TypistTextLogo from "./icons/TypistTextLogo";
 import TypistMark from "./icons/TypistMark";
@@ -21,6 +23,8 @@ import {
   AboutSettings,
   PostProcessingSettings,
   ModelsSettings,
+  TransformsSettings,
+  ScratchpadSettings,
 } from "./settings";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
@@ -87,6 +91,18 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.about",
     icon: Info,
     component: AboutSettings,
+    enabled: () => true,
+  },
+  transforms: {
+    labelKey: "sidebar.transforms",
+    icon: WandSparkles,
+    component: TransformsSettings,
+    enabled: () => true,
+  },
+  scratchpad: {
+    labelKey: "sidebar.scratchpad",
+    icon: NotebookPen,
+    component: ScratchpadSettings,
     enabled: () => true,
   },
 } as const satisfies Record<string, SectionConfig>;
