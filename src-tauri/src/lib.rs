@@ -181,6 +181,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // activity (it also retries deletions that failed earlier).
     history_manager.start_retention_worker();
 
+    // Meeting auto-record: watches for calls while the setting is on.
+    managers::call_detect::start_call_detector(app_handle);
+
     // The webview may load recordings for playback, and nothing else: the
     // static asset/fs scopes cover the default data directory, and the exact
     // recordings directory is added here so portable installs work too
@@ -672,6 +675,18 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::rename_meeting,
             commands::meeting::summarise_meeting,
             commands::meeting::is_system_audio_capture_supported,
+            commands::meeting::capture_meeting_screenshot,
+            commands::meeting::list_meeting_assets,
+            commands::meeting::read_meeting_asset,
+            commands::meeting::read_meeting_asset_thumbnail,
+            commands::meeting::update_meeting_asset_caption,
+            commands::meeting::delete_meeting_asset,
+            commands::meeting::search_meetings,
+            commands::meeting::export_meeting_markdown,
+            commands::meeting::change_meeting_auto_record_setting,
+            commands::meeting::change_meeting_auto_record_apps_setting,
+            commands::meeting::change_meeting_auto_stop_grace_setting,
+            commands::meeting::change_meeting_screenshot_target_setting,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 

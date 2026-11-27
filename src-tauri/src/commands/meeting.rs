@@ -2,16 +2,20 @@
 //! contract with the frontend (see plans/meeting-mode.md).
 
 use crate::audio_toolkit::audio::capture;
+use crate::managers::call_detect::{
+    MeetingAutoRecordApps, MeetingAutoRecordMode, MAX_AUTO_STOP_GRACE_SECS,
+};
 use crate::managers::history::HistoryManager;
+use crate::managers::meeting::types::{MeetingAsset, MeetingAssetData, MeetingScreenshotTarget};
 use crate::managers::meeting::{
-    store, MeetingDetail, MeetingManager, MeetingStatus, MeetingSummary,
+    assets, screenshot, store, MeetingDetail, MeetingManager, MeetingStatus, MeetingSummary,
 };
 use crate::security::external_gate::{
     authorize_external_request, check_processing_allowed, Purpose,
 };
 use crate::security::managed_policy;
 use crate::security::secret_store::KeyringBackend;
-use crate::settings::{get_settings, APPLE_INTELLIGENCE_PROVIDER_ID};
+use crate::settings::{get_settings, write_settings, APPLE_INTELLIGENCE_PROVIDER_ID};
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 
@@ -79,6 +83,7 @@ pub async fn get_meeting(
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_meeting(
+    app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
     meeting_manager: State<'_, Arc<MeetingManager>>,
     id: i64,
@@ -91,6 +96,7 @@ pub async fn delete_meeting(
     blocking(move || {
         let mut conn = hm.open_connection().map_err(|e| e.to_string())?;
         store::delete_meeting(&mut conn, id).map_err(|e| e.to_string())?;
+        screenshot::remove_meeting_dir(&app, id);
         Ok(())
     })
     .await
@@ -238,4 +244,283 @@ fn summarise_with_apple_intelligence(_model: &str, _transcript: &str) -> Result<
 #[specta::specta]
 pub fn is_system_audio_capture_supported() -> bool {
     capture::is_system_audio_capture_supported()
+}
+
+// ---- Screenshots and other meeting assets -------------------------------
+
+/// Take a screenshot for the meeting being recorded and add it to its
+/// timeline at the current offset. `target` defaults to the
+/// `meeting_screenshot_target` setting.
+#[tauri::command]
+#[specta::specta]
+pub async fn capture_meeting_screenshot(
+    app: AppHandle,
+    target: Option<MeetingScreenshotTarget>,
+    caption: Option<String>,
+) -> Result<MeetingAsset, String> {
+    let target = target.unwrap_or_else(|| get_settings(&app).meeting_screenshot_target);
+    blocking(move || screenshot::capture_for_live_meeting(&app, target, caption.as_deref())).await
+}
+
+/// Assets of a meeting (screenshots), in time order.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_meeting_assets(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    meeting_id: i64,
+) -> Result<Vec<MeetingAsset>, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        let rows = assets::list_assets(&conn, meeting_id).map_err(|e| e.to_string())?;
+        screenshot::resolve_assets(&app, rows)
+    })
+    .await
+}
+
+fn read_asset(
+    app: &AppHandle,
+    hm: &HistoryManager,
+    asset_id: i64,
+    thumbnail: bool,
+) -> Result<MeetingAssetData, String> {
+    use base64::Engine;
+
+    let conn = hm.open_connection().map_err(|e| e.to_string())?;
+    let row = assets::get_asset(&conn, asset_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("Meeting asset {asset_id} not found"))?;
+    let full = screenshot::row_file_path(app, &row, false)?;
+    let bytes = if thumbnail {
+        let thumb = screenshot::row_file_path(app, &row, true)?;
+        // Missing thumbnails fall back to the full image.
+        std::fs::read(&thumb).or_else(|_| std::fs::read(&full))
+    } else {
+        std::fs::read(&full)
+    }
+    .map_err(|e| format!("Could not read the meeting asset: {e}"))?;
+    let asset = screenshot::resolve_assets(app, vec![row])?
+        .pop()
+        .ok_or_else(|| "Meeting asset could not be resolved".to_string())?;
+    Ok(MeetingAssetData {
+        asset,
+        data_base64: base64::engine::general_purpose::STANDARD.encode(bytes),
+    })
+}
+
+/// One asset with its full file contents as base64.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_meeting_asset(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    asset_id: i64,
+) -> Result<MeetingAssetData, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || read_asset(&app, &hm, asset_id, false)).await
+}
+
+/// One asset with a small PNG thumbnail as base64 (the full image when no
+/// thumbnail exists).
+#[tauri::command]
+#[specta::specta]
+pub async fn read_meeting_asset_thumbnail(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    asset_id: i64,
+) -> Result<MeetingAssetData, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || read_asset(&app, &hm, asset_id, true)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_meeting_asset_caption(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    asset_id: i64,
+    caption: Option<String>,
+) -> Result<(), String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        assets::set_caption(&conn, asset_id, caption.as_deref()).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_meeting_asset(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    asset_id: i64,
+) -> Result<(), String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        if let Some(row) = assets::delete_asset(&conn, asset_id).map_err(|e| e.to_string())? {
+            screenshot::remove_asset_files(&app, &row);
+        }
+        Ok(())
+    })
+    .await
+}
+
+// ---- Search and export --------------------------------------------------
+
+/// Meetings whose title, transcript or screenshot captions contain `query`.
+#[tauri::command]
+#[specta::specta]
+pub async fn search_meetings(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    query: String,
+) -> Result<Vec<MeetingSummary>, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        store::search_meetings(&conn, &query).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Export a meeting as a folder inside `dest_dir` holding `meeting.md` and an
+/// `images/` folder with its screenshots, linked relatively from the
+/// markdown. Returns the new folder's path.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_meeting_markdown(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    id: i64,
+    dest_dir: String,
+) -> Result<String, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        let meeting = store::get_meeting(&conn, id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Meeting {id} not found"))?;
+        let rows = assets::list_assets(&conn, id).map_err(|e| e.to_string())?;
+        drop(conn);
+        export_to_folder(&app, &meeting, rows, std::path::Path::new(&dest_dir))
+    })
+    .await
+}
+
+fn export_to_folder(
+    app: &AppHandle,
+    meeting: &MeetingDetail,
+    rows: Vec<assets::AssetRow>,
+    dest_dir: &std::path::Path,
+) -> Result<String, String> {
+    use std::collections::HashMap;
+
+    if !dest_dir.is_dir() {
+        return Err("The export destination is not a folder".to_string());
+    }
+    let started = chrono::DateTime::from_timestamp(meeting.started_at, 0)
+        .map(|utc| utc.with_timezone(&chrono::Local));
+    let date = started
+        .map(|t| t.format("%Y-%m-%d").to_string())
+        .unwrap_or_else(|| meeting.started_at.to_string());
+    let date_label = started
+        .map(|t| t.format("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_else(|| meeting.started_at.to_string());
+
+    let base = assets::export_folder_name(&meeting.title, &date);
+    let folder = (1..1000)
+        .map(|n| {
+            if n == 1 {
+                dest_dir.join(&base)
+            } else {
+                dest_dir.join(format!("{base}-{n}"))
+            }
+        })
+        .find(|p| !p.exists())
+        .ok_or_else(|| "Could not pick a free folder name for the export".to_string())?;
+    std::fs::create_dir_all(&folder)
+        .map_err(|e| format!("Could not create the export folder: {e}"))?;
+
+    // Copy the screenshots that still exist; missing files are left out.
+    let mut links: HashMap<i64, String> = HashMap::new();
+    let mut exported: Vec<MeetingAsset> = Vec::new();
+    let resolved = screenshot::resolve_assets(app, rows.clone())?;
+    for (row, asset) in rows.iter().zip(resolved) {
+        let Ok(src) = screenshot::row_file_path(app, row, false) else {
+            continue;
+        };
+        if !src.is_file() {
+            log::warn!("Skipping missing meeting asset {:?} in export", src);
+            continue;
+        }
+        if links.is_empty() {
+            std::fs::create_dir_all(folder.join("images"))
+                .map_err(|e| format!("Could not create the images folder: {e}"))?;
+        }
+        let ext = src
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("png")
+            .to_string();
+        let name = format!("screenshot-{:02}.{ext}", links.len() + 1);
+        std::fs::copy(&src, folder.join("images").join(&name))
+            .map_err(|e| format!("Could not copy a screenshot: {e}"))?;
+        links.insert(asset.id, format!("images/{name}"));
+        exported.push(asset);
+    }
+
+    let markdown = assets::build_meeting_markdown(meeting, &date_label, &exported, |a| {
+        links.get(&a.id).cloned().unwrap_or_default()
+    });
+    std::fs::write(folder.join("meeting.md"), markdown)
+        .map_err(|e| format!("Could not write the markdown file: {e}"))?;
+    Ok(folder.to_string_lossy().to_string())
+}
+
+// ---- Auto-record and screenshot settings --------------------------------
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_auto_record_setting(
+    app: AppHandle,
+    mode: MeetingAutoRecordMode,
+) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_auto_record = mode;
+    write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_auto_record_apps_setting(
+    app: AppHandle,
+    apps: MeetingAutoRecordApps,
+) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_auto_record_apps = apps;
+    write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_auto_stop_grace_setting(app: AppHandle, secs: u32) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_auto_stop_grace_secs = secs.min(MAX_AUTO_STOP_GRACE_SECS);
+    write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_screenshot_target_setting(
+    app: AppHandle,
+    target: MeetingScreenshotTarget,
+) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_screenshot_target = target;
+    write_settings(&app, settings);
+    Ok(())
 }

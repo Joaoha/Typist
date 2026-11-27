@@ -44,6 +44,8 @@ static MIGRATIONS: &[M] = &[
     ),
     // Meeting mode: meetings and their transcribed segments.
     M::up(crate::managers::meeting::store::MEETINGS_MIGRATION),
+    // Meeting mode: screenshots and other files captured during a meeting.
+    M::up(crate::managers::meeting::assets::MEETING_ASSETS_MIGRATION),
 ];
 
 /// How often the background worker re-applies retention.

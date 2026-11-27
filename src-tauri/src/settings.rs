@@ -446,6 +446,15 @@ pub struct AppSettings {
     /// Bumped by one-time default migrations (see `migrate_defaults`).
     #[serde(default)]
     pub defaults_version: u32,
+    // Meetings: auto-record on detected calls, and screenshots.
+    #[serde(default)]
+    pub meeting_auto_record: crate::managers::call_detect::MeetingAutoRecordMode,
+    #[serde(default)]
+    pub meeting_auto_record_apps: crate::managers::call_detect::MeetingAutoRecordApps,
+    #[serde(default = "crate::managers::call_detect::default_auto_stop_grace_secs")]
+    pub meeting_auto_stop_grace_secs: u32,
+    #[serde(default)]
+    pub meeting_screenshot_target: crate::managers::meeting::types::MeetingScreenshotTarget,
 }
 
 fn default_model() -> String {
@@ -855,6 +864,33 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
 
+    #[cfg(target_os = "macos")]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("option+shift+command+m", "option+shift+command+s");
+    #[cfg(not(target_os = "macos"))]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("ctrl+alt+shift+m", "ctrl+alt+shift+s");
+    bindings.insert(
+        "toggle_meeting".to_string(),
+        ShortcutBinding {
+            id: "toggle_meeting".to_string(),
+            name: "Toggle Meeting Recording".to_string(),
+            description: "Starts or stops recording a meeting.".to_string(),
+            default_binding: default_meeting_shortcut.to_string(),
+            current_binding: default_meeting_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "meeting_screenshot".to_string(),
+        ShortcutBinding {
+            id: "meeting_screenshot".to_string(),
+            name: "Meeting Screenshot".to_string(),
+            description: "Adds a screenshot to the meeting being recorded.".to_string(),
+            default_binding: default_screenshot_shortcut.to_string(),
+            current_binding: default_screenshot_shortcut.to_string(),
+        },
+    );
+
     AppSettings {
         bindings,
         push_to_talk: true,
@@ -907,6 +943,10 @@ pub fn get_default_settings() -> AppSettings {
         whisper_gpu_device: default_whisper_gpu_device(),
         extra_recording_buffer_ms: 0,
         defaults_version: CURRENT_DEFAULTS_VERSION,
+        meeting_auto_record: Default::default(),
+        meeting_auto_record_apps: Default::default(),
+        meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
+        meeting_screenshot_target: Default::default(),
     }
 }
 

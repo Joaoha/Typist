@@ -938,6 +938,38 @@ impl ShortcutAction for CancelAction {
     }
 }
 
+// Meeting actions: start/stop a meeting, and add a screenshot to it. Both
+// act on key press only.
+struct ToggleMeetingAction;
+
+impl ShortcutAction for ToggleMeetingAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        crate::managers::meeting::toggle_meeting(app, "shortcut");
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
+struct MeetingScreenshotAction;
+
+impl ShortcutAction for MeetingScreenshotAction {
+    fn start(&self, app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {
+        let app = app.clone();
+        // Capturing and encoding take a moment; keep the shortcut thread free.
+        std::thread::spawn(move || {
+            let target = get_settings(&app).meeting_screenshot_target;
+            if let Err(e) =
+                crate::managers::meeting::screenshot::capture_for_live_meeting(&app, target, None)
+            {
+                warn!("Meeting screenshot failed: {}", e);
+                crate::managers::meeting::emit_error(&app, "screenshot_failed", e);
+            }
+        });
+    }
+
+    fn stop(&self, _app: &AppHandle, _binding_id: &str, _shortcut_str: &str) {}
+}
+
 // Test Action
 struct TestAction;
 
@@ -981,6 +1013,14 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "test".to_string(),
         Arc::new(TestAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "toggle_meeting".to_string(),
+        Arc::new(ToggleMeetingAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "meeting_screenshot".to_string(),
+        Arc::new(MeetingScreenshotAction) as Arc<dyn ShortcutAction>,
     );
     map
 });
