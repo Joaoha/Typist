@@ -657,6 +657,10 @@ pub(crate) struct ProcessedTranscription {
     /// HTML version of `final_text` when a formatted snippet was expanded,
     /// for pasting rich text alongside the plain text.
     pub rich_html: Option<String>,
+    /// A snippet (whole-utterance or embedded) was expanded. Expansions are
+    /// user-authored text that no LLM step may rewrite, so the
+    /// after-dictation transform skips these dictations.
+    pub snippet_expanded: bool,
     /// Category of the app the dictation was made in (stored for retries).
     pub app_category: AppCategory,
 }
@@ -809,6 +813,7 @@ pub(crate) async fn process_transcription_output_with(
     };
 
     let mut rich_html: Option<String> = None;
+    let snippet_expanded = snippet_markdown.is_some();
     if let Some(md) = snippet_markdown {
         if markdown::has_formatting(&md) {
             rich_html = Some(markdown::to_html(&md));
@@ -831,8 +836,24 @@ pub(crate) async fn process_transcription_output_with(
         post_processed_text,
         post_process_prompt,
         rich_html,
+        snippet_expanded,
         app_category,
     }
+}
+
+/// Prepare a spoken Command Mode instruction for the LLM. Only the steps that
+/// fix what was said apply (Chinese variant, backtrack): the instruction is
+/// not dictated text, so cleanup, the style tone, snippets and dictionary
+/// counts are left out, and no extra LLM call is made before the command.
+pub(crate) async fn prepare_spoken_instruction(app: &AppHandle, transcript: &str) -> String {
+    let settings = get_settings(app);
+    let mut text = maybe_convert_chinese_variant(&settings, transcript)
+        .await
+        .unwrap_or_else(|| transcript.to_string());
+    if settings.backtrack_enabled {
+        text = crate::text_pipeline::backtrack::apply_backtrack(&text);
+    }
+    text
 }
 
 impl ShortcutAction for TranscribeAction {
@@ -1053,6 +1074,7 @@ impl ShortcutAction for TranscribeAction {
                             let processed =
                                 process_transcription_output(&ah, &transcription, post_process)
                                     .await;
+                            let processed = crate::transforms::on_dictation(&ah, processed).await;
 
                             // Save to history if WAV was saved
                             if wav_saved {
@@ -1181,6 +1203,49 @@ impl ShortcutAction for TestAction {
     }
 }
 
+// Command Mode Action: records like a dictation, but the transcript is an
+// instruction applied to the selected text (or used to write new text).
+struct CommandModeAction;
+
+impl ShortcutAction for CommandModeAction {
+    fn start(&self, app: &AppHandle, binding_id: &str, shortcut_str: &str) {
+        let recorder = TranscribeAction { post_process: true };
+        recorder.start(app, binding_id, shortcut_str);
+    }
+
+    fn stop(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str) {
+        shortcut::unregister_cancel_shortcut(app);
+
+        let ah = app.clone();
+        let rm = Arc::clone(&app.state::<Arc<AudioRecordingManager>>());
+        let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
+
+        change_tray_icon(app, TrayIconState::Transcribing);
+        show_transcribing_overlay(app, true);
+        rm.remove_mute();
+        play_feedback_sound(app, SoundType::Stop);
+
+        let binding_id = binding_id.to_string();
+        tauri::async_runtime::spawn(async move {
+            let _guard = FinishGuard(ah.clone());
+            let samples = rm.stop_recording(&binding_id).unwrap_or_default();
+            // The instruction is not a dictation: it is not saved to history.
+            let spoken = if samples.is_empty() {
+                String::new()
+            } else {
+                match tm.transcribe(samples) {
+                    Ok(text) => text,
+                    Err(err) => {
+                        debug!("Command Mode transcription error: {}", err);
+                        String::new()
+                    }
+                }
+            };
+            crate::transforms::run_command_mode(&ah, spoken).await;
+        });
+    }
+}
+
 // Static Action Map
 pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::new(|| {
     let mut map = HashMap::new();
@@ -1201,6 +1266,10 @@ pub static ACTION_MAP: Lazy<HashMap<String, Arc<dyn ShortcutAction>>> = Lazy::ne
     map.insert(
         "test".to_string(),
         Arc::new(TestAction) as Arc<dyn ShortcutAction>,
+    );
+    map.insert(
+        "command_mode".to_string(),
+        Arc::new(CommandModeAction) as Arc<dyn ShortcutAction>,
     );
     map
 });

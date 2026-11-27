@@ -25,7 +25,9 @@
     "dictionary": "Dictionary",
     "style": "Style",
     "settings": "Settings",
-    "navigation": "Main navigation"
+    "navigation": "Main navigation",
+    "transforms": "Transforms",
+    "scratchpad": "Scratchpad"
   },
   "onboarding": {
     "subtitle": "開始するには、文字起こしモデルを選択してください",
@@ -209,6 +211,18 @@
           "transcribe_with_post_process": {
             "name": "後処理ホットキー",
             "description": "オプション：文字起こしに常にAI後処理を適用する専用ホットキー。"
+          },
+          "transform_picker": {
+            "name": "Transform Selection",
+            "description": "Opens the transform picker for the text you have selected."
+          },
+          "command_mode": {
+            "name": "Command Mode",
+            "description": "Hold, speak an instruction, then release to apply it to the selected text."
+          },
+          "scratchpad_toggle": {
+            "name": "Scratchpad",
+            "description": "Shows or hides the floating scratchpad."
           }
         },
         "errors": {
@@ -741,7 +755,20 @@
   },
   "overlay": {
     "transcribing": "文字起こし中...",
-    "processing": "処理中..."
+    "processing": "処理中...",
+    "errors": {
+      "not_configured": "Set up AI post-processing",
+      "request_failed": "AI request failed",
+      "empty_response": "No text returned",
+      "no_selection": "Select text first",
+      "capture_failed": "Could not read selection",
+      "paste_failed": "Could not paste",
+      "busy": "Transform already running",
+      "unknown_transform": "Transform not found",
+      "picker_failed": "Could not open picker",
+      "no_instruction": "No instruction heard",
+      "generic": "Transform failed"
+    }
   },
   "dictation": {
     "snippets": {
@@ -946,5 +973,91 @@
   "settingsShell": {
     "title": "Settings",
     "tabsLabel": "Settings sections"
+  },
+  "transforms": {
+    "title": "Transforms",
+    "howTo": "Select text in any app, then press the Transform Selection shortcut and choose a transform. A transform with its own shortcut runs straight away.",
+    "setupNeeded": "Transforms and Command Mode use your AI post-processing provider. Turn on post-processing and choose a provider and model first.",
+    "shortcutGroup": "Shortcut",
+    "listGroup": "Transforms",
+    "builtInBadge": "Built-in",
+    "builtIn": {
+      "polish": {
+        "name": "Polish",
+        "description": "Fixes grammar, spelling and flow without changing the meaning."
+      },
+      "prompt_engineer": {
+        "name": "Prompt Engineer",
+        "description": "Turns rough notes into a clear, structured prompt for an AI assistant."
+      }
+    },
+    "addShortcut": "Add shortcut",
+    "removeShortcut": "Remove shortcut",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Confirm delete",
+    "create": "New transform",
+    "save": "Save",
+    "cancel": "Cancel",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Make it shorter",
+    "promptLabel": "Instructions",
+    "promptPlaceholder": "Describe how the selected text should be rewritten",
+    "afterDictation": {
+      "title": "Transform every dictation",
+      "description": "Runs the chosen transform on each dictation before it is pasted.",
+      "none": "Off"
+    },
+    "commandMode": {
+      "groupTitle": "Command Mode",
+      "toggleLabel": "Command Mode",
+      "toggleDescription": "Hold the Command Mode shortcut and speak an instruction. With text selected it edits the selection; with nothing selected it writes new text at the cursor."
+    },
+    "picker": {
+      "title": "Transform selection",
+      "hint": "Press 1-9 or Enter to choose, Esc to cancel",
+      "empty": "No transforms yet"
+    },
+    "errors": {
+      "not_configured": "Transforms need AI post-processing: {{detail}}",
+      "request_failed": "The AI provider request failed: {{detail}}",
+      "empty_response": "The AI provider returned no text.",
+      "no_selection": "Select some text first, then press the shortcut again.",
+      "capture_failed": "Could not read the selected text: {{detail}}",
+      "paste_failed": "Could not paste the result: {{detail}}",
+      "busy": "A transform is already running.",
+      "unknown_transform": "That transform no longer exists.",
+      "picker_failed": "Could not open the transform picker: {{detail}}",
+      "no_instruction": "No instruction was heard. Hold the shortcut and speak.",
+      "generic": "The transform did not complete.",
+      "saveFailed": "Could not save the transform: {{error}}",
+      "shortcutFailed": "Could not change the shortcut: {{error}}"
+    }
+  },
+  "scratchpad": {
+    "title": "Scratchpad",
+    "settingsDescription": "A floating notepad that stays on top of other windows. Dictation goes straight into it while it is focused, and each note keeps a version history.",
+    "open": "Open scratchpad",
+    "openDescription": "Shows the scratchpad window.",
+    "openButton": "Open",
+    "untitled": "Untitled",
+    "newNote": "New note",
+    "deleteNote": "Delete note",
+    "confirmDelete": "Delete this note?",
+    "confirm": "Delete",
+    "cancel": "Cancel",
+    "renameHint": "Double-click to rename",
+    "placeholder": "Start typing, or dictate while this window is focused",
+    "history": "History",
+    "hideHistory": "Close history",
+    "noVersions": "A version is saved each time you pause typing.",
+    "restore": "Restore",
+    "current": "Current",
+    "saving": "Saving",
+    "saved": "Saved",
+    "errors": {
+      "load": "Could not load the scratchpad: {{error}}",
+      "save": "Could not save the note: {{error}}"
+    }
   }
 }

@@ -14,6 +14,8 @@ import {
   Users,
   TextQuote,
   Palette,
+  WandSparkles,
+  NotebookPen,
 } from "lucide-react";
 import TypistTextLogo from "./icons/TypistTextLogo";
 import TypistMark from "./icons/TypistMark";
@@ -29,6 +31,8 @@ import {
   ModelsSettings,
   SnippetsSettings,
   StyleSettings,
+  TransformsSettings,
+  ScratchpadSettings,
 } from "./settings";
 import { HomeView } from "./home/HomeView";
 import { InsightsView } from "./insights/InsightsView";
@@ -166,6 +170,20 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.style",
     icon: Palette,
     component: StyleSettings,
+    enabled: () => true,
+    placement: "main",
+  },
+  transforms: {
+    labelKey: "sidebar.transforms",
+    icon: WandSparkles,
+    component: TransformsSettings,
+    enabled: () => true,
+    placement: "main",
+  },
+  scratchpad: {
+    labelKey: "sidebar.scratchpad",
+    icon: NotebookPen,
+    component: ScratchpadSettings,
     enabled: () => true,
     placement: "main",
   },

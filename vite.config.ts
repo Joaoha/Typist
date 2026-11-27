@@ -17,12 +17,14 @@ export default defineConfig(async () => ({
     },
   },
 
-  // Multiple entry points for main app and overlay
+  // Multiple entry points: main app, overlay, scratchpad, transform picker
   build: {
     rollupOptions: {
       input: {
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "src/overlay/index.html"),
+        scratchpad: resolve(__dirname, "src/scratchpad/index.html"),
+        transformPicker: resolve(__dirname, "src/transform-picker/index.html"),
       },
     },
   },

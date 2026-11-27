@@ -11,13 +11,14 @@ import { commands } from "@/bindings";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 
-type OverlayState = "recording" | "transcribing" | "processing";
+type OverlayState = "recording" | "transcribing" | "processing" | "error";
 
 const RecordingOverlay: React.FC = () => {
   const { t } = useTranslation();
   const [isVisible, setIsVisible] = useState(false);
   const [state, setState] = useState<OverlayState>("recording");
   const [postProcess, setPostProcess] = useState(false);
+  const [errorKind, setErrorKind] = useState("");
   const [levels, setLevels] = useState<number[]>(Array(16).fill(0));
   const smoothedLevelsRef = useRef<number[]>(Array(16).fill(0));
   const direction = getLanguageDirection(i18n.language);
@@ -36,6 +37,17 @@ const RecordingOverlay: React.FC = () => {
         setPostProcess(payload.post_process);
         setIsVisible(true);
       });
+
+      // Transform / Command Mode failures (S6)
+      const unlistenError = await listen<string>(
+        "overlay-error",
+        async (event) => {
+          await syncLanguageFromSettings();
+          setErrorKind(event.payload);
+          setState("error");
+          setIsVisible(true);
+        },
+      );
 
       // Listen for hide-overlay event from Rust
       const unlistenHide = await listen("hide-overlay", () => {
@@ -59,6 +71,7 @@ const RecordingOverlay: React.FC = () => {
       // Cleanup function
       return () => {
         unlistenShow();
+        unlistenError();
         unlistenHide();
         unlistenLevel();
       };
@@ -105,6 +118,13 @@ const RecordingOverlay: React.FC = () => {
         )}
         {state === "processing" && (
           <div className="transcribing-text">{t("overlay.processing")}</div>
+        )}
+        {state === "error" && (
+          <div className="transcribing-text" title={errorKind}>
+            {t(`overlay.errors.${errorKind}`, {
+              defaultValue: t("overlay.errors.generic"),
+            })}
+          </div>
         )}
       </div>
 

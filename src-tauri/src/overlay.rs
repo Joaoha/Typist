@@ -1,7 +1,7 @@
 use crate::input;
 use crate::settings;
 use crate::settings::OverlayPosition;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
 #[cfg(not(target_os = "macos"))]
@@ -340,6 +340,8 @@ struct OverlayPayload {
 }
 
 fn show_overlay_state(app_handle: &AppHandle, state: &'static str, post_process: bool) {
+    // A new state supersedes any error still waiting to be hidden.
+    OVERLAY_GENERATION.fetch_add(1, Ordering::SeqCst);
     // Check if overlay should be shown based on position setting
     let settings = settings::get_settings(app_handle);
     if settings.overlay_position == OverlayPosition::None {
@@ -448,4 +450,38 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
     // eval_script call per callback, cutting the per-callback WebKit
     // dispatch work in half.
     let _ = app_handle.emit_to("recording_overlay", "mic-level", levels);
+}
+
+/// Bumped whenever the overlay is shown, so a delayed hide only applies if
+/// nothing else has used the overlay in the meantime.
+static OVERLAY_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+const OVERLAY_ERROR_MS: u64 = 2500;
+
+/// Briefly show an error on the overlay (for example a transform that could
+/// not run), then hide it. `kind` is a stable error identifier the overlay
+/// translates.
+pub fn show_overlay_error(app_handle: &AppHandle, kind: &'static str) {
+    let settings = settings::get_settings(app_handle);
+    if settings.overlay_position == OverlayPosition::None {
+        return;
+    }
+    let generation = OVERLAY_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+
+    update_overlay_position(app_handle);
+    let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") else {
+        return;
+    };
+    let _ = overlay_window.show();
+    #[cfg(target_os = "windows")]
+    force_overlay_topmost(&overlay_window);
+    let _ = overlay_window.emit("overlay-error", kind);
+
+    let app = app_handle.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(OVERLAY_ERROR_MS));
+        if OVERLAY_GENERATION.load(Ordering::SeqCst) == generation {
+            hide_recording_overlay(&app);
+        }
+    });
 }

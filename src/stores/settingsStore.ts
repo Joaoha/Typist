@@ -175,6 +175,19 @@ const settingUpdaters: {
   style_tones: (value) => commands.updateStyleTones(value as StyleTones),
   app_category_rules: (value) =>
     commands.updateAppCategoryRules(value as AppCategoryRule[]),
+  // Transforms and Command Mode (S6). Errors throw so the store rolls back.
+  command_mode_enabled: async (value) => {
+    const result = await commands.changeCommandModeEnabledSetting(
+      value as boolean,
+    );
+    if (result.status === "error") throw new Error(result.error);
+  },
+  transform_after_dictation_id: async (value) => {
+    const result = await commands.setTransformAfterDictation(
+      (value as string | null) ?? null,
+    );
+    if (result.status === "error") throw new Error(result.error);
+  },
 };
 
 export const useSettingsStore = create<SettingsStore>()(

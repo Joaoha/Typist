@@ -34,3 +34,7 @@ export { HistoryLimit } from "./HistoryLimit";
 export { RecordingRetentionPeriodSelector } from "./RecordingRetentionPeriod";
 export { AutostartToggle } from "./AutostartToggle";
 export { UpdateChecksToggle } from "./UpdateChecksToggle";
+
+// Transforms and Scratchpad (S6)
+export { TransformsSettings } from "./transforms/TransformsSettings";
+export { ScratchpadSettings } from "./scratchpad/ScratchpadSettings";
