@@ -184,8 +184,8 @@ pub fn get_meeting(conn: &Connection, id: i64) -> Result<Option<MeetingDetail>> 
     }))
 }
 
-/// Delete a meeting, its segments and its asset rows (the caller removes the
-/// asset files). Returns `false` if it did not exist.
+/// Delete a meeting, its segments, its notes and its asset rows (the caller
+/// removes the asset files). Returns `false` if it did not exist.
 /// Segments are deleted explicitly rather than relying on `ON DELETE
 /// CASCADE`, which SQLite only honours when foreign keys are enabled on the
 /// connection (a build-time default that this code should not depend on).
@@ -197,6 +197,10 @@ pub fn delete_meeting(conn: &mut Connection, id: i64) -> Result<bool> {
     )?;
     tx.execute(
         "DELETE FROM meeting_assets WHERE meeting_id = ?1",
+        params![id],
+    )?;
+    tx.execute(
+        "DELETE FROM meeting_notes WHERE meeting_id = ?1",
         params![id],
     )?;
     let removed = tx.execute("DELETE FROM meetings WHERE id = ?1", params![id])?;
@@ -277,10 +281,10 @@ pub fn search_snippet(text: &str, query: &str) -> Option<String> {
     Some(out)
 }
 
-/// Meetings whose title, transcript or screenshot captions contain `query`
-/// (case-insensitive for ASCII), newest first. The preview of each result is
-/// an excerpt around the first transcript match when there is one. A blank
-/// query lists every meeting.
+/// Meetings whose title, transcript, screenshot captions or notes contain
+/// `query` (case-insensitive for ASCII), newest first. The preview of each
+/// result is an excerpt around the first transcript match when there is one,
+/// else around the first matching note. A blank query lists every meeting.
 pub fn search_meetings(conn: &Connection, query: &str) -> Result<Vec<MeetingSummary>> {
     let query = query.trim();
     if query.is_empty() {
@@ -293,7 +297,9 @@ pub fn search_meetings(conn: &Connection, query: &str) -> Result<Vec<MeetingSumm
             OR EXISTS (SELECT 1 FROM meeting_segments s
                        WHERE s.meeting_id = m.id AND s.text LIKE ?1 ESCAPE '\\')
             OR EXISTS (SELECT 1 FROM meeting_assets a
-                       WHERE a.meeting_id = m.id AND a.caption LIKE ?1 ESCAPE '\\')",
+                       WHERE a.meeting_id = m.id AND a.caption LIKE ?1 ESCAPE '\\')
+            OR EXISTS (SELECT 1 FROM meeting_notes n
+                       WHERE n.meeting_id = m.id AND n.text LIKE ?1 ESCAPE '\\')",
     )?;
     let ids = stmt
         .query_map(params![pattern], |row| row.get::<_, i64>(0))?
@@ -307,9 +313,14 @@ pub fn search_meetings(conn: &Connection, query: &str) -> Result<Vec<MeetingSumm
         if !ids.contains(&summary.id) {
             continue;
         }
-        let snippet = get_segments(conn, summary.id)?
+        let mut snippet = get_segments(conn, summary.id)?
             .iter()
             .find_map(|seg| search_snippet(&seg.text, query));
+        if snippet.is_none() {
+            snippet = super::notes::list_notes(conn, summary.id)?
+                .iter()
+                .find_map(|note| search_snippet(&note.text, query));
+        }
         if let Some(snippet) = snippet {
             summary.preview = snippet;
         }
@@ -327,6 +338,8 @@ mod tests {
         conn.execute_batch(MEETINGS_MIGRATION).expect("migrate");
         conn.execute_batch(super::super::assets::MEETING_ASSETS_MIGRATION)
             .expect("migrate assets");
+        conn.execute_batch(super::super::notes::MEETING_NOTES_MIGRATION)
+            .expect("migrate notes");
         conn
     }
 
@@ -460,6 +473,52 @@ mod tests {
         // LIKE wildcards in the query are literal.
         assert!(search_meetings(&c, "%").unwrap().is_empty());
         assert!(search_meetings(&c, "_").unwrap().is_empty());
+    }
+
+    #[test]
+    fn search_matches_notes() {
+        use super::super::notes::{add_note, NoteOffset};
+
+        let mut c = conn();
+        let a = create_meeting(&c, "Standup", 100, false).unwrap();
+        let b = create_meeting(&c, "Retro", 200, false).unwrap();
+        let other = create_meeting(&c, "Planning", 300, false).unwrap();
+        let note = "Ask Priya about the ROLLOUT date";
+        insert_segment(&mut c, &seg(a, 0, 1000, "nothing relevant here")).unwrap();
+        add_note(&c, a, note, NoteOffset::End, 0).unwrap();
+        insert_segment(&mut c, &seg(b, 0, 1000, "the rollout went well")).unwrap();
+        add_note(&c, b, "rollout follow-up", NoteOffset::End, 0).unwrap();
+        add_note(&c, other, "unrelated", NoteOffset::End, 0).unwrap();
+
+        let hits = search_meetings(&c, "rollout").unwrap();
+        let ids: Vec<_> = hits.iter().map(|m| m.id).collect();
+        assert_eq!(ids, [b, a], "newest first, only matching meetings");
+        // A transcript match is preferred for the preview; otherwise the note.
+        assert_eq!(hits[0].preview, "the rollout went well");
+        assert_eq!(hits[1].preview, note);
+
+        // A deleted meeting's notes no longer match.
+        assert!(delete_meeting(&mut c, a).unwrap());
+        assert!(search_meetings(&c, "priya").unwrap().is_empty());
+    }
+
+    #[test]
+    fn delete_removes_note_rows() {
+        use super::super::notes::{add_note, NoteOffset};
+
+        let mut c = conn();
+        let a = create_meeting(&c, "A", 1, false).unwrap();
+        let b = create_meeting(&c, "B", 2, false).unwrap();
+        add_note(&c, a, "one", NoteOffset::End, 0).unwrap();
+        add_note(&c, a, "two", NoteOffset::End, 0).unwrap();
+        add_note(&c, b, "kept", NoteOffset::End, 0).unwrap();
+        assert!(delete_meeting(&mut c, a).unwrap());
+        let left: i64 = c
+            .query_row("SELECT COUNT(*) FROM meeting_notes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 1);
+        let kept = super::super::notes::list_notes(&c, b).unwrap();
+        assert_eq!(kept.len(), 1, "the other meeting keeps its note");
     }
 
     #[test]

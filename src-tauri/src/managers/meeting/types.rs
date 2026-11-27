@@ -94,6 +94,21 @@ pub struct MeetingAssetData {
     pub data_base64: String,
 }
 
+/// A note the user typed during or after a meeting. It sits in the meeting's
+/// timeline at its offset, between transcript segments and screenshots.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct MeetingNote {
+    pub id: i64,
+    pub meeting_id: i64,
+    pub text: String,
+    /// Time from the start of the meeting to the note, in seconds.
+    pub offset_seconds: f64,
+    /// Unix seconds.
+    pub created_at: i64,
+    /// Unix seconds.
+    pub updated_at: i64,
+}
+
 // What a meeting screenshot captures: the whole monitor the active window
 // is on (or the primary monitor), or only the active window of another app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]

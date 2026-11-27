@@ -492,6 +492,9 @@ pub struct AppSettings {
     pub meeting_auto_stop_grace_secs: u32,
     #[serde(default)]
     pub meeting_screenshot_target: crate::managers::meeting::types::MeetingScreenshotTarget,
+    // Agent System: offer to send a meeting when its recording stops.
+    #[serde(default)]
+    pub agent_system_after_meeting: crate::agent_system::types::AgentSystemAfterMeeting,
 }
 
 fn default_model() -> String {
@@ -1033,6 +1036,7 @@ pub fn get_default_settings() -> AppSettings {
         meeting_auto_record_apps: Default::default(),
         meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
         meeting_screenshot_target: Default::default(),
+        agent_system_after_meeting: Default::default(),
     }
 }
 
@@ -1359,6 +1363,37 @@ mod tests {
         assert_eq!(settings.cleanup_level, CleanupLevel::None);
         assert_eq!(settings.style_tones, StyleTones::default());
         assert_eq!(settings.app_category_rules, default_app_category_rules());
+    }
+
+    #[test]
+    fn after_meeting_setting_defaults_to_ask_for_old_stores() {
+        use crate::agent_system::types::AgentSystemAfterMeeting;
+
+        assert_eq!(
+            get_default_settings().agent_system_after_meeting,
+            AgentSystemAfterMeeting::Ask
+        );
+
+        // A store written before the field existed still loads, and asks.
+        let mut value = serde_json::to_value(get_default_settings()).unwrap();
+        let object = value.as_object_mut().unwrap();
+        assert!(object.remove("agent_system_after_meeting").is_some());
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            settings.agent_system_after_meeting,
+            AgentSystemAfterMeeting::Ask
+        );
+
+        // The user's choice survives a round trip.
+        let mut chosen = get_default_settings();
+        chosen.agent_system_after_meeting = AgentSystemAfterMeeting::Never;
+        let value = serde_json::to_value(chosen).unwrap();
+        assert_eq!(value["agent_system_after_meeting"], "never");
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            settings.agent_system_after_meeting,
+            AgentSystemAfterMeeting::Never
+        );
     }
 
     #[test]
