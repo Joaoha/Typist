@@ -3,7 +3,7 @@
 
 use crate::audio_toolkit::audio::capture;
 use crate::managers::call_detect::{
-    MeetingAutoRecordApps, MeetingAutoRecordMode, MAX_AUTO_STOP_GRACE_SECS,
+    clamp_auto_stop_grace_secs, MeetingAutoRecordApps, MeetingAutoRecordMode,
 };
 use crate::managers::history::HistoryManager;
 use crate::managers::meeting::types::{MeetingAsset, MeetingAssetData, MeetingScreenshotTarget};
@@ -508,7 +508,8 @@ pub fn change_meeting_auto_record_apps_setting(
 #[specta::specta]
 pub fn change_meeting_auto_stop_grace_setting(app: AppHandle, secs: u32) -> Result<(), String> {
     let mut settings = get_settings(&app);
-    settings.meeting_auto_stop_grace_secs = secs.min(MAX_AUTO_STOP_GRACE_SECS);
+    // A grace shorter than two polls would end a call on one missed poll.
+    settings.meeting_auto_stop_grace_secs = clamp_auto_stop_grace_secs(secs);
     write_settings(&app, settings);
     Ok(())
 }

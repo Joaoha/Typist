@@ -42,6 +42,10 @@ export const MeetingAutoRecordSettings: React.FC = () => {
   const target: MeetingScreenshotTarget =
     getSetting("meeting_screenshot_target") ?? "screen";
   const off = mode === "off";
+  // Google Meet is only detected on Windows, from the browser's microphone
+  // session; elsewhere a tab title alone is not trusted.
+  const appKeys =
+    osType === "windows" ? APP_KEYS : APP_KEYS.filter((key) => key !== "meet");
 
   const graceOptions = (
     GRACE_OPTIONS.includes(grace) ? GRACE_OPTIONS : [...GRACE_OPTIONS, grace]
@@ -80,7 +84,7 @@ export const MeetingAutoRecordSettings: React.FC = () => {
         />
       </SettingContainer>
 
-      {APP_KEYS.map((key) => (
+      {appKeys.map((key) => (
         <ToggleSwitch
           key={key}
           checked={apps[key]}
