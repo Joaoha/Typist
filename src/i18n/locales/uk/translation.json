@@ -613,8 +613,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -625,7 +623,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Вибрати область екрана",
+        "annotate": "Додати назву й позначки",
+        "titlePlaceholder": "Назва",
+        "editDetails": "Змінити назву й підпис",
+        "saveDetails": "Зберегти",
+        "titleError": "Не вдалося зберегти назву: {{error}}",
+        "editorError": "Не вдалося відкрити редактор знімків екрана: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -670,7 +675,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Область, яку я виберу"
       },
       "notes": {
         "addError": "Не вдалося додати нотатку: {{error}}",
@@ -680,6 +686,10 @@
         "delete": "Видалити нотатку",
         "deleteTitle": "Видалити нотатку",
         "deleteConfirm": "Видалити цю нотатку? Цю дію не можна скасувати."
+      },
+      "screenshotEditor": {
+        "label": "Додавати позначки після знімка екрана",
+        "description": "Після кожного знімка екрана зустрічі відкривати редактор, щоб дати йому назву й малювати на ньому."
       }
     },
     "debug": {
@@ -1063,6 +1073,45 @@
       "addNote": "Додайте нотатку й натисніть Enter",
       "emptyMine": "Поки немає нотаток чи знімків екрана."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Назва",
+    "titlePlaceholder": "Що показано на цьому знімку екрана?",
+    "titleHint": "Назва зберігається разом зі знімком екрана на часовій шкалі, в експорті та в тому, що надсилається агентам.",
+    "takenAt": "Зроблено на {{time}} зустрічі",
+    "tools": {
+      "label": "Інструменти для позначок",
+      "select": "Вибір і переміщення",
+      "pen": "Перо",
+      "arrow": "Стрілка",
+      "box": "Прямокутник",
+      "highlighter": "Маркер",
+      "text": "Текст"
+    },
+    "colourOption": "Колір {{number}}",
+    "undo": "Скасувати",
+    "redo": "Повторити",
+    "deleteSelected": "Видалити вибрану позначку",
+    "clear": "Очистити все",
+    "textPlaceholder": "Введіть текст і натисніть Enter",
+    "canvasLabel": "Знімок екрана. Малюйте на ньому вибраним інструментом.",
+    "save": "Зберегти",
+    "saving": "Збереження...",
+    "discard": "Видалити знімок екрана",
+    "discardConfirm": "Видалити цей знімок екрана?",
+    "discardYes": "Видалити",
+    "discardNo": "Залишити",
+    "empty": "Немає знімка екрана для редагування.",
+    "loadError": "Не вдалося завантажити знімок екрана: {{error}}",
+    "saveError": "Не вдалося зберегти знімок екрана: {{error}}",
+    "deleteError": "Не вдалося видалити знімок екрана: {{error}}",
+    "annotationCount_one": "{{count}} позначка",
+    "annotationCount": "{{count}} позначок"
+  },
+  "snip": {
+    "hint": "Перетягніть, щоб вибрати область",
+    "keys": "Enter — знімок усього екрана · Esc — скасувати",
+    "error": "Не вдалося зберегти знімок екрана: {{error}}"
   },
   "insights": {
     "title": "Insights",

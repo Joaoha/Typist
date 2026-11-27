@@ -7,10 +7,12 @@ use crate::managers::call_detect::{
 };
 use crate::managers::history::HistoryManager;
 use crate::managers::meeting::types::{
-    MeetingAsset, MeetingAssetData, MeetingNote, MeetingScreenshotTarget,
+    MeetingAsset, MeetingAssetData, MeetingNote, MeetingScreenshotTarget, ScreenshotEditorData,
+    SnipFrame, SnipSelection,
 };
 use crate::managers::meeting::{
-    assets, notes, screenshot, store, MeetingDetail, MeetingManager, MeetingStatus, MeetingSummary,
+    assets, editor, notes, screenshot, snip, store, MeetingDetail, MeetingManager, MeetingStatus,
+    MeetingSummary,
 };
 use crate::security::external_gate::{
     authorize_external_request, check_processing_allowed, Purpose,
@@ -252,18 +254,146 @@ pub fn is_system_audio_capture_supported() -> bool {
 
 // ---- Screenshots and other meeting assets -------------------------------
 
-/// Take a screenshot for the meeting being recorded and add it to its
-/// timeline at the current offset. `target` defaults to the
-/// `meeting_screenshot_target` setting.
+/// Take a screenshot for the meeting being recorded. `target` defaults to
+/// the `meeting_screenshot_target` setting.
+///
+/// A region opens the snip overlay and returns `null`: the screenshot arrives
+/// as a `meeting-asset-added` event once the user has dragged the region.
+/// The screen and the active window are captured straight away and returned.
+/// Either way the screenshot editor opens afterwards when
+/// `meeting_screenshot_editor` is on.
 #[tauri::command]
 #[specta::specta]
 pub async fn capture_meeting_screenshot(
     app: AppHandle,
     target: Option<MeetingScreenshotTarget>,
     caption: Option<String>,
+) -> Result<Option<MeetingAsset>, String> {
+    blocking(move || screenshot::take_screenshot(&app, target, caption.as_deref())).await
+}
+
+// ---- The snip overlay ---------------------------------------------------
+
+/// The frozen frame of the snip in progress, for the overlay window to
+/// show. `null` when no snip is waiting for a region.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_snip_frame() -> Result<Option<SnipFrame>, String> {
+    blocking(snip::frame).await
+}
+
+/// Keep the dragged region of the snip `session_id` as a screenshot of the
+/// meeting (the whole frame when `selection` is `null`) and close the
+/// overlay. A selection that is too small is refused and the overlay stays.
+#[tauri::command]
+#[specta::specta]
+pub async fn finish_snip(
+    app: AppHandle,
+    session_id: u32,
+    selection: Option<SnipSelection>,
 ) -> Result<MeetingAsset, String> {
-    let target = target.unwrap_or_else(|| get_settings(&app).meeting_screenshot_target);
-    blocking(move || screenshot::capture_for_live_meeting(&app, target, caption.as_deref())).await
+    blocking(move || snip::finish(&app, session_id, selection)).await
+}
+
+/// Drop the snip in progress and close the overlay. Nothing is saved.
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_snip(app: AppHandle, session_id: Option<u32>) -> Result<(), String> {
+    blocking(move || {
+        snip::cancel(&app, session_id);
+        Ok(())
+    })
+    .await
+}
+
+// ---- The screenshot editor ----------------------------------------------
+
+/// Open the screenshot editor window on a screenshot, to title and annotate
+/// it.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_screenshot_editor(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    asset_id: i64,
+) -> Result<(), String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        let row = assets::get_asset(&conn, asset_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Meeting asset {asset_id} not found"))?;
+        if row.kind != assets::KIND_SCREENSHOT {
+            return Err("Only screenshots can be annotated".to_string());
+        }
+        drop(conn);
+        editor::open(&app, asset_id, false)
+    })
+    .await
+}
+
+/// What the screenshot editor window should show: the screenshot as it was
+/// captured and its stored annotations. `null` when it has nothing to show.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_screenshot_editor(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+) -> Result<Option<ScreenshotEditorData>, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || editor::current(&app, &hm)).await
+}
+
+/// Save what the screenshot editor holds: the title, the annotations (JSON,
+/// coordinates in image pixels) and the flattened image they were rendered
+/// to (`rendered_base64`: a PNG of the original's size, standard base64).
+/// `annotations` of `null` (or with no shapes) clears them. The captured
+/// file is never rewritten. Returns the updated asset, which is also
+/// announced as a `meeting-asset-updated` event.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_screenshot_edit(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    asset_id: i64,
+    title: Option<String>,
+    annotations: Option<String>,
+    rendered_base64: Option<String>,
+) -> Result<MeetingAsset, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        use base64::Engine;
+
+        let rendered = rendered_base64
+            .map(|data| {
+                base64::engine::general_purpose::STANDARD
+                    .decode(data.trim())
+                    .map_err(|_| "The annotated image is not valid base64".to_string())
+            })
+            .transpose()?;
+        editor::save(
+            &app,
+            &hm,
+            editor::EditorSave {
+                asset_id,
+                title,
+                annotations,
+                rendered,
+            },
+        )
+    })
+    .await
+}
+
+/// Hide the screenshot editor window.
+#[tauri::command]
+#[specta::specta]
+pub async fn close_screenshot_editor(app: AppHandle) -> Result<(), String> {
+    blocking(move || {
+        editor::close(&app);
+        Ok(())
+    })
+    .await
 }
 
 /// Assets of a meeting (screenshots), in time order.
@@ -338,9 +468,19 @@ pub async fn read_meeting_asset_thumbnail(
     blocking(move || read_asset(&app, &hm, asset_id, true)).await
 }
 
+/// Announce a changed asset to every window and return it.
+fn announce_asset_update(app: &AppHandle, row: assets::AssetRow) -> Result<MeetingAsset, String> {
+    let asset = row.into_asset(&screenshot::meetings_root(app)?);
+    if let Err(e) = app.emit(screenshot::ASSET_UPDATED_EVENT, &asset) {
+        log::warn!("Failed to emit {}: {}", screenshot::ASSET_UPDATED_EVENT, e);
+    }
+    Ok(asset)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn update_meeting_asset_caption(
+    app: AppHandle,
     history_manager: State<'_, Arc<HistoryManager>>,
     asset_id: i64,
     caption: Option<String>,
@@ -348,7 +488,34 @@ pub async fn update_meeting_asset_caption(
     let hm = history_manager.inner().clone();
     blocking(move || {
         let conn = hm.open_connection().map_err(|e| e.to_string())?;
-        assets::set_caption(&conn, asset_id, caption.as_deref()).map_err(|e| e.to_string())
+        assets::set_caption(&conn, asset_id, caption.as_deref()).map_err(|e| e.to_string())?;
+        if let Some(row) = assets::get_asset(&conn, asset_id).map_err(|e| e.to_string())? {
+            announce_asset_update(&app, row)?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Set (or with `null` or a blank string, clear) the title of a meeting
+/// asset. Returns the updated asset, which is also announced as a
+/// `meeting-asset-updated` event.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_meeting_asset_title(
+    app: AppHandle,
+    history_manager: State<'_, Arc<HistoryManager>>,
+    asset_id: i64,
+    title: Option<String>,
+) -> Result<MeetingAsset, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        assets::set_title(&conn, asset_id, title.as_deref()).map_err(|e| e.to_string())?;
+        let row = assets::get_asset(&conn, asset_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Meeting asset {asset_id} not found"))?;
+        announce_asset_update(&app, row)
     })
     .await
 }
@@ -365,6 +532,9 @@ pub async fn delete_meeting_asset(
         let conn = hm.open_connection().map_err(|e| e.to_string())?;
         if let Some(row) = assets::delete_asset(&conn, asset_id).map_err(|e| e.to_string())? {
             screenshot::remove_asset_files(&app, &row);
+            // An editor open on it has nothing left to edit.
+            editor::close_if_showing(&app, row.id);
+            screenshot::emit_asset_removed(&app, &row);
         }
         Ok(())
     })
@@ -609,6 +779,19 @@ pub fn change_meeting_screenshot_target_setting(
 ) -> Result<(), String> {
     let mut settings = get_settings(&app);
     settings.meeting_screenshot_target = target;
+    write_settings(&app, settings);
+    Ok(())
+}
+
+/// Whether the screenshot editor opens after each meeting screenshot.
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_screenshot_editor_setting(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_screenshot_editor = enabled;
     write_settings(&app, settings);
     Ok(())
 }

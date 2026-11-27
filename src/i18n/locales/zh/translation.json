@@ -613,8 +613,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -625,7 +623,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "选择屏幕区域",
+        "annotate": "添加标题和标注",
+        "titlePlaceholder": "标题",
+        "editDetails": "编辑标题和说明",
+        "saveDetails": "保存",
+        "titleError": "无法保存标题：{{error}}",
+        "editorError": "无法打开截图编辑器：{{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -670,7 +675,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "我选择的区域"
       },
       "notes": {
         "addError": "无法添加笔记：{{error}}",
@@ -680,6 +686,10 @@
         "delete": "删除笔记",
         "deleteTitle": "删除笔记",
         "deleteConfirm": "要删除这条笔记吗？此操作无法撤销。"
+      },
+      "screenshotEditor": {
+        "label": "截图后进行标注",
+        "description": "每次会议截图后打开编辑器，为截图添加标题并在上面绘制。"
       }
     },
     "debug": {
@@ -1063,6 +1073,45 @@
       "addNote": "添加笔记后按 Enter",
       "emptyMine": "还没有笔记或截图。"
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "标题",
+    "titlePlaceholder": "这张截图展示了什么？",
+    "titleHint": "标题会随截图一起出现在时间线、导出内容以及发送给智能体的内容中。",
+    "takenAt": "截取于会议开始后 {{time}}",
+    "tools": {
+      "label": "标注工具",
+      "select": "选择并移动",
+      "pen": "画笔",
+      "arrow": "箭头",
+      "box": "矩形",
+      "highlighter": "荧光笔",
+      "text": "文字"
+    },
+    "colourOption": "颜色 {{number}}",
+    "undo": "撤销",
+    "redo": "重做",
+    "deleteSelected": "删除所选标注",
+    "clear": "全部清除",
+    "textPlaceholder": "输入后按 Enter",
+    "canvasLabel": "截图。使用所选工具在上面绘制。",
+    "save": "保存",
+    "saving": "正在保存...",
+    "discard": "删除截图",
+    "discardConfirm": "删除这张截图？",
+    "discardYes": "删除",
+    "discardNo": "保留",
+    "empty": "没有可编辑的截图。",
+    "loadError": "无法加载截图：{{error}}",
+    "saveError": "无法保存截图：{{error}}",
+    "deleteError": "无法删除截图：{{error}}",
+    "annotationCount_one": "{{count}} 个标注",
+    "annotationCount": "{{count}} 个标注"
+  },
+  "snip": {
+    "hint": "拖动以选择区域",
+    "keys": "Enter 截取整个屏幕 · Esc 取消",
+    "error": "无法保存截图：{{error}}"
   },
   "insights": {
     "title": "Insights",

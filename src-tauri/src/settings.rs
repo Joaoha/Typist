@@ -507,6 +507,9 @@ pub struct AppSettings {
     pub meeting_auto_stop_grace_secs: u32,
     #[serde(default)]
     pub meeting_screenshot_target: crate::managers::meeting::types::MeetingScreenshotTarget,
+    // Open the annotation editor after each screenshot.
+    #[serde(default = "default_meeting_screenshot_editor")]
+    pub meeting_screenshot_editor: bool,
     // Agent System: offer to send a meeting when its recording stops.
     #[serde(default)]
     pub agent_system_after_meeting: crate::agent_system::types::AgentSystemAfterMeeting,
@@ -533,6 +536,10 @@ fn default_autostart_enabled() -> bool {
 }
 
 fn default_update_checks_enabled() -> bool {
+    true
+}
+
+fn default_meeting_screenshot_editor() -> bool {
     true
 }
 
@@ -796,18 +803,30 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
 pub const SETTINGS_STORE_PATH: &str = "settings_store.json";
 
 /// Version of the one-time default migrations applied by [`migrate_defaults`].
-pub const CURRENT_DEFAULTS_VERSION: u32 = 1;
+pub const CURRENT_DEFAULTS_VERSION: u32 = 2;
 
-/// One-time migrations of security-relevant defaults on existing installs.
+/// One-time migrations of defaults on existing installs.
 ///
 /// v1: the file log level used to default to Debug. Installs still on that old
 /// default move to Info; anything else is treated as a deliberate choice.
+///
+/// v2: meeting screenshots default to a dragged region. Installs still on the
+/// old default (the whole screen) move to it once. The store cannot tell an
+/// untouched default from "whole screen" picked on purpose, so those move
+/// too; "active window" can only have been chosen and is kept.
 fn migrate_defaults(settings: &mut AppSettings) -> bool {
+    use crate::managers::meeting::types::MeetingScreenshotTarget;
+
     if settings.defaults_version >= CURRENT_DEFAULTS_VERSION {
         return false;
     }
     if settings.defaults_version < 1 && settings.log_level == LogLevel::Debug {
         settings.log_level = LogLevel::Info;
+    }
+    if settings.defaults_version < 2
+        && settings.meeting_screenshot_target == MeetingScreenshotTarget::Screen
+    {
+        settings.meeting_screenshot_target = MeetingScreenshotTarget::Region;
     }
     settings.defaults_version = CURRENT_DEFAULTS_VERSION;
     true
@@ -1052,6 +1071,7 @@ pub fn get_default_settings() -> AppSettings {
         meeting_auto_record_apps: Default::default(),
         meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
         meeting_screenshot_target: Default::default(),
+        meeting_screenshot_editor: true,
         agent_system_after_meeting: Default::default(),
     }
 }
@@ -1309,6 +1329,42 @@ mod tests {
         chosen.log_level = LogLevel::Trace;
         migrate_defaults(&mut chosen);
         assert_eq!(chosen.log_level, LogLevel::Trace);
+    }
+
+    #[test]
+    fn screenshots_default_to_a_region_and_the_old_default_migrates() {
+        use crate::managers::meeting::types::MeetingScreenshotTarget as Target;
+
+        let defaults = get_default_settings();
+        assert_eq!(defaults.meeting_screenshot_target, Target::Region);
+        assert!(defaults.meeting_screenshot_editor);
+
+        // A store written before these settings existed gets the new defaults.
+        let mut value = serde_json::to_value(&defaults).unwrap();
+        let map = value.as_object_mut().unwrap();
+        map.remove("meeting_screenshot_target");
+        map.remove("meeting_screenshot_editor");
+        let parsed: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.meeting_screenshot_target, Target::Region);
+        assert!(parsed.meeting_screenshot_editor);
+
+        // The old default moves to the region once...
+        let mut old = get_default_settings();
+        old.defaults_version = 1;
+        old.meeting_screenshot_target = Target::Screen;
+        assert!(migrate_defaults(&mut old));
+        assert_eq!(old.meeting_screenshot_target, Target::Region);
+        // ...and choosing the whole screen afterwards sticks.
+        old.meeting_screenshot_target = Target::Screen;
+        assert!(!migrate_defaults(&mut old));
+        assert_eq!(old.meeting_screenshot_target, Target::Screen);
+
+        // "Active window" was never a default, so it was chosen: keep it.
+        let mut chosen = get_default_settings();
+        chosen.defaults_version = 0;
+        chosen.meeting_screenshot_target = Target::ActiveWindow;
+        migrate_defaults(&mut chosen);
+        assert_eq!(chosen.meeting_screenshot_target, Target::ActiveWindow);
     }
 
     #[test]

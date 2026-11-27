@@ -613,8 +613,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -625,7 +623,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Zaznacz obszar ekranu",
+        "annotate": "Dodaj tytuł i adnotacje",
+        "titlePlaceholder": "Tytuł",
+        "editDetails": "Edytuj tytuł i podpis",
+        "saveDetails": "Zapisz",
+        "titleError": "Nie udało się zapisać tytułu: {{error}}",
+        "editorError": "Nie udało się otworzyć edytora zrzutów ekranu: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -670,7 +675,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Obszar, który zaznaczę"
       },
       "notes": {
         "addError": "Nie udało się dodać notatki: {{error}}",
@@ -680,6 +686,10 @@
         "delete": "Usuń notatkę",
         "deleteTitle": "Usuń notatkę",
         "deleteConfirm": "Usunąć tę notatkę? Tej operacji nie można cofnąć."
+      },
+      "screenshotEditor": {
+        "label": "Dodawaj adnotacje po zrzucie ekranu",
+        "description": "Po każdym zrzucie ekranu ze spotkania otwieraj edytor, aby nadać mu tytuł i po nim rysować."
       }
     },
     "debug": {
@@ -1063,6 +1073,45 @@
       "addNote": "Dodaj notatkę i naciśnij Enter",
       "emptyMine": "Nie ma jeszcze notatek ani zrzutów ekranu."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Tytuł",
+    "titlePlaceholder": "Co przedstawia ten zrzut ekranu?",
+    "titleHint": "Tytuł pozostaje przy zrzucie ekranu na osi czasu, w eksporcie i w tym, co jest wysyłane do agentów.",
+    "takenAt": "Wykonano w {{time}} spotkania",
+    "tools": {
+      "label": "Narzędzia adnotacji",
+      "select": "Zaznacz i przesuń",
+      "pen": "Pióro",
+      "arrow": "Strzałka",
+      "box": "Prostokąt",
+      "highlighter": "Zakreślacz",
+      "text": "Tekst"
+    },
+    "colourOption": "Kolor {{number}}",
+    "undo": "Cofnij",
+    "redo": "Ponów",
+    "deleteSelected": "Usuń zaznaczoną adnotację",
+    "clear": "Wyczyść wszystko",
+    "textPlaceholder": "Wpisz tekst i naciśnij Enter",
+    "canvasLabel": "Zrzut ekranu. Rysuj po nim wybranym narzędziem.",
+    "save": "Zapisz",
+    "saving": "Zapisywanie...",
+    "discard": "Usuń zrzut ekranu",
+    "discardConfirm": "Usunąć ten zrzut ekranu?",
+    "discardYes": "Usuń",
+    "discardNo": "Zachowaj",
+    "empty": "Brak zrzutu ekranu do edycji.",
+    "loadError": "Nie udało się wczytać zrzutu ekranu: {{error}}",
+    "saveError": "Nie udało się zapisać zrzutu ekranu: {{error}}",
+    "deleteError": "Nie udało się usunąć zrzutu ekranu: {{error}}",
+    "annotationCount_one": "{{count}} adnotacja",
+    "annotationCount": "{{count}} adnotacji"
+  },
+  "snip": {
+    "hint": "Przeciągnij, aby zaznaczyć obszar",
+    "keys": "Enter przechwytuje cały ekran · Esc anuluje",
+    "error": "Nie udało się zapisać zrzutu ekranu: {{error}}"
   },
   "insights": {
     "title": "Insights",

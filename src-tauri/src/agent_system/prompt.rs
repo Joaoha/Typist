@@ -188,6 +188,8 @@ mod tests {
             .expect("migrate assets");
         conn.execute_batch(notes::MEETING_NOTES_MIGRATION)
             .expect("migrate notes");
+        conn.execute_batch(assets::MEETING_ASSET_TITLE_MIGRATION)
+            .expect("migrate asset titles");
         conn
     }
 

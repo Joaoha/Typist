@@ -40,7 +40,8 @@ export const MeetingAutoRecordSettings: React.FC = () => {
   const apps = getSetting("meeting_auto_record_apps") ?? DEFAULT_APPS;
   const grace = getSetting("meeting_auto_stop_grace_secs") ?? 30;
   const target: MeetingScreenshotTarget =
-    getSetting("meeting_screenshot_target") ?? "screen";
+    getSetting("meeting_screenshot_target") ?? "region";
+  const openEditor = getSetting("meeting_screenshot_editor") ?? true;
   const off = mode === "off";
   // Google Meet is only detected on Windows, from the browser's microphone
   // session; elsewhere a tab title alone is not trusted.
@@ -135,6 +136,10 @@ export const MeetingAutoRecordSettings: React.FC = () => {
         <Dropdown
           options={[
             {
+              value: "region",
+              label: t("settings.meetings.screenshotTarget.region"),
+            },
+            {
               value: "screen",
               label: t("settings.meetings.screenshotTarget.screen"),
             },
@@ -153,6 +158,18 @@ export const MeetingAutoRecordSettings: React.FC = () => {
           disabled={isUpdating("meeting_screenshot_target")}
         />
       </SettingContainer>
+
+      <ToggleSwitch
+        label={t("settings.meetings.screenshotEditor.label")}
+        description={t("settings.meetings.screenshotEditor.description")}
+        descriptionMode="tooltip"
+        grouped
+        checked={openEditor}
+        onChange={(enabled) =>
+          updateSetting("meeting_screenshot_editor", enabled)
+        }
+        isUpdating={isUpdating("meeting_screenshot_editor")}
+      />
     </SettingsGroup>
   );
 };

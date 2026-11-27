@@ -613,8 +613,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -625,7 +623,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "選取螢幕區域",
+        "annotate": "加上標題與註解",
+        "titlePlaceholder": "標題",
+        "editDetails": "編輯標題與說明",
+        "saveDetails": "儲存",
+        "titleError": "無法儲存標題：{{error}}",
+        "editorError": "無法開啟螢幕截圖編輯器：{{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -670,7 +675,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "我選取的區域"
       },
       "notes": {
         "addError": "無法新增筆記：{{error}}",
@@ -680,6 +686,10 @@
         "delete": "刪除筆記",
         "deleteTitle": "刪除筆記",
         "deleteConfirm": "要刪除這則筆記嗎？此操作無法復原。"
+      },
+      "screenshotEditor": {
+        "label": "截圖後加上註解",
+        "description": "每次會議截圖後開啟編輯器，為截圖加上標題並在上面繪圖。"
       }
     },
     "debug": {
@@ -1063,6 +1073,45 @@
       "addNote": "新增筆記後按 Enter",
       "emptyMine": "尚無筆記或螢幕截圖。"
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "標題",
+    "titlePlaceholder": "這張截圖顯示了什麼？",
+    "titleHint": "標題會隨截圖一起出現在時間軸、匯出內容，以及傳送給代理的內容中。",
+    "takenAt": "擷取於會議開始後 {{time}}",
+    "tools": {
+      "label": "註解工具",
+      "select": "選取並移動",
+      "pen": "畫筆",
+      "arrow": "箭頭",
+      "box": "矩形",
+      "highlighter": "螢光筆",
+      "text": "文字"
+    },
+    "colourOption": "顏色 {{number}}",
+    "undo": "復原",
+    "redo": "重做",
+    "deleteSelected": "刪除選取的註解",
+    "clear": "全部清除",
+    "textPlaceholder": "輸入後按 Enter",
+    "canvasLabel": "螢幕截圖。使用選取的工具在上面繪圖。",
+    "save": "儲存",
+    "saving": "儲存中...",
+    "discard": "刪除截圖",
+    "discardConfirm": "要刪除這張截圖嗎？",
+    "discardYes": "刪除",
+    "discardNo": "保留",
+    "empty": "沒有可編輯的截圖。",
+    "loadError": "無法載入螢幕截圖：{{error}}",
+    "saveError": "無法儲存螢幕截圖：{{error}}",
+    "deleteError": "無法刪除螢幕截圖：{{error}}",
+    "annotationCount_one": "{{count}} 個註解",
+    "annotationCount": "{{count}} 個註解"
+  },
+  "snip": {
+    "hint": "拖曳以選取區域",
+    "keys": "Enter 擷取整個螢幕 · Esc 取消",
+    "error": "無法儲存螢幕截圖：{{error}}"
   },
   "insights": {
     "title": "Insights",

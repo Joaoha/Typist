@@ -613,8 +613,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -625,7 +623,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "화면 영역 선택",
+        "annotate": "제목 및 주석 추가",
+        "titlePlaceholder": "제목",
+        "editDetails": "제목 및 캡션 편집",
+        "saveDetails": "저장",
+        "titleError": "제목을 저장하지 못했습니다: {{error}}",
+        "editorError": "스크린샷 편집기를 열지 못했습니다: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -670,7 +675,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "내가 선택한 영역"
       },
       "notes": {
         "addError": "메모를 추가하지 못했습니다: {{error}}",
@@ -680,6 +686,10 @@
         "delete": "메모 삭제",
         "deleteTitle": "메모 삭제",
         "deleteConfirm": "이 메모를 삭제할까요? 되돌릴 수 없습니다."
+      },
+      "screenshotEditor": {
+        "label": "스크린샷 후 주석 추가",
+        "description": "회의 스크린샷을 찍을 때마다 편집기를 열어 제목을 붙이고 그 위에 그릴 수 있습니다."
       }
     },
     "debug": {
@@ -1063,6 +1073,45 @@
       "addNote": "메모를 추가하고 Enter를 누르세요",
       "emptyMine": "아직 메모나 스크린샷이 없습니다."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "제목",
+    "titlePlaceholder": "이 스크린샷은 무엇을 보여 주나요?",
+    "titleHint": "제목은 타임라인, 내보내기, 에이전트에 전송되는 내용에서 스크린샷과 함께 유지됩니다.",
+    "takenAt": "회의 시작 후 {{time}} 시점에 촬영",
+    "tools": {
+      "label": "주석 도구",
+      "select": "선택 및 이동",
+      "pen": "펜",
+      "arrow": "화살표",
+      "box": "사각형",
+      "highlighter": "형광펜",
+      "text": "텍스트"
+    },
+    "colourOption": "색상 {{number}}",
+    "undo": "실행 취소",
+    "redo": "다시 실행",
+    "deleteSelected": "선택한 주석 삭제",
+    "clear": "모두 지우기",
+    "textPlaceholder": "입력한 후 Enter를 누르세요",
+    "canvasLabel": "스크린샷입니다. 선택한 도구로 그 위에 그리세요.",
+    "save": "저장",
+    "saving": "저장 중...",
+    "discard": "스크린샷 삭제",
+    "discardConfirm": "이 스크린샷을 삭제할까요?",
+    "discardYes": "삭제",
+    "discardNo": "유지",
+    "empty": "편집할 스크린샷이 없습니다.",
+    "loadError": "스크린샷을 불러오지 못했습니다: {{error}}",
+    "saveError": "스크린샷을 저장하지 못했습니다: {{error}}",
+    "deleteError": "스크린샷을 삭제하지 못했습니다: {{error}}",
+    "annotationCount_one": "주석 {{count}}개",
+    "annotationCount": "주석 {{count}}개"
+  },
+  "snip": {
+    "hint": "드래그하여 영역 선택",
+    "keys": "Enter 전체 화면 캡처 · Esc 취소",
+    "error": "스크린샷을 저장하지 못했습니다: {{error}}"
   },
   "insights": {
     "title": "Insights",

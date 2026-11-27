@@ -930,11 +930,16 @@ async isSystemAudioCaptureSupported() : Promise<boolean> {
     return await TAURI_INVOKE("is_system_audio_capture_supported");
 },
 /**
- * Take a screenshot for the meeting being recorded and add it to its
- * timeline at the current offset. `target` defaults to the
- * `meeting_screenshot_target` setting.
+ * Take a screenshot for the meeting being recorded. `target` defaults to
+ * the `meeting_screenshot_target` setting.
+ *
+ * A region opens the snip overlay and returns `null`: the screenshot arrives
+ * as a `meeting-asset-added` event once the user has dragged the region.
+ * The screen and the active window are captured straight away and returned.
+ * Either way the screenshot editor opens afterwards when
+ * `meeting_screenshot_editor` is on.
  */
-async captureMeetingScreenshot(target: MeetingScreenshotTarget | null, caption: string | null) : Promise<Result<MeetingAsset, string>> {
+async captureMeetingScreenshot(target: MeetingScreenshotTarget | null, caption: string | null) : Promise<Result<MeetingAsset | null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("capture_meeting_screenshot", { target, caption }) };
 } catch (e) {
@@ -1418,6 +1423,117 @@ async changeAgentSystemAfterMeetingSetting(mode: AgentSystemAfterMeeting) : Prom
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * The frozen frame of the snip in progress, for the overlay window to
+ * show. `null` when no snip is waiting for a region.
+ */
+async getSnipFrame() : Promise<Result<SnipFrame | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_snip_frame") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Keep the dragged region of the snip `session_id` as a screenshot of the
+ * meeting (the whole frame when `selection` is `null`) and close the
+ * overlay. A selection that is too small is refused and the overlay stays.
+ */
+async finishSnip(sessionId: number, selection: SnipSelection | null) : Promise<Result<MeetingAsset, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("finish_snip", { sessionId, selection }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Drop the snip in progress and close the overlay. Nothing is saved.
+ */
+async cancelSnip(sessionId: number | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cancel_snip", { sessionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Open the screenshot editor window on a screenshot, to title and annotate
+ * it.
+ */
+async openScreenshotEditor(assetId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_screenshot_editor", { assetId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * What the screenshot editor window should show: the screenshot as it was
+ * captured and its stored annotations. `null` when it has nothing to show.
+ */
+async getScreenshotEditor() : Promise<Result<ScreenshotEditorData | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_screenshot_editor") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save what the screenshot editor holds: the title, the annotations (JSON,
+ * coordinates in image pixels) and the flattened image they were rendered
+ * to (`rendered_base64`: a PNG of the original's size, standard base64).
+ * `annotations` of `null` (or with no shapes) clears them. The captured
+ * file is never rewritten. Returns the updated asset, which is also
+ * announced as a `meeting-asset-updated` event.
+ */
+async saveScreenshotEdit(assetId: number, title: string | null, annotations: string | null, renderedBase64: string | null) : Promise<Result<MeetingAsset, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_screenshot_edit", { assetId, title, annotations, renderedBase64 }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Hide the screenshot editor window.
+ */
+async closeScreenshotEditor() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("close_screenshot_editor") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Set (or with `null` or a blank string, clear) the title of a meeting
+ * asset. Returns the updated asset, which is also announced as a
+ * `meeting-asset-updated` event.
+ */
+async updateMeetingAssetTitle(assetId: number, title: string | null) : Promise<Result<MeetingAsset, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_meeting_asset_title", { assetId, title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether the screenshot editor opens after each meeting screenshot.
+ */
+async changeMeetingScreenshotEditorSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_screenshot_editor_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1480,7 +1596,7 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; accent_theme?: AccentTheme; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget; agent_system_after_meeting?: AgentSystemAfterMeeting }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; accent_theme?: AccentTheme; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget; meeting_screenshot_editor?: boolean; agent_system_after_meeting?: AgentSystemAfterMeeting }
 export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
@@ -1563,13 +1679,26 @@ export type MeetingAsset = { id: number; meeting_id: number;
  */
 kind: string;
 /**
- * Absolute path of the asset file.
+ * Absolute path of the asset file: the annotated image when the
+ * screenshot has annotations, else the image as it was captured.
  */
 file_path: string;
 /**
  * MIME type of the file, e.g. `image/png`.
  */
-mime: string; caption: string | null;
+mime: string;
+/**
+ * A short line that says what the screenshot shows.
+ */
+title: string | null;
+/**
+ * An optional longer description.
+ */
+caption: string | null;
+/**
+ * Whether the screenshot has annotations drawn on it.
+ */
+annotated: boolean;
 /**
  * Time from the start of the meeting to the capture, in seconds.
  */
@@ -1612,7 +1741,7 @@ created_at: number;
  * Unix seconds.
  */
 updated_at: number }
-export type MeetingScreenshotTarget = "screen" | "active_window"
+export type MeetingScreenshotTarget = "region" | "screen" | "active_window"
 export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string }
 export type MeetingState = "idle" | "recording" | "finalising"
 export type MeetingStatus = { state: MeetingState; meeting_id: number | null; started_at: number | null; elapsed_secs: number; system_audio: boolean; segments_transcribed: number }
@@ -1644,8 +1773,51 @@ export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "
 export type ScratchpadData = { notes: ScratchpadNote[]; active_note_id: string | null }
 export type ScratchpadNote = { id: string; title: string; content: string; created_at: number; updated_at: number; versions: ScratchpadVersion[] }
 export type ScratchpadVersion = { id: string; content: string; created_at: number }
+/**
+ * What the screenshot editor opens: the screenshot as it was captured, and
+ * the annotations drawn on it so far.
+ */
+export type ScreenshotEditorData = { asset: MeetingAsset;
+/**
+ * The original image's bytes, standard base64 with padding.
+ */
+original_base64: string;
+/**
+ * Size of the original in image pixels.
+ */
+width: number; height: number;
+/**
+ * The stored annotations as JSON (coordinates in image pixels).
+ */
+annotations: string | null;
+/**
+ * True when the editor opened straight after the capture.
+ */
+fresh: boolean }
 export type SecretMap = Partial<{ [key in string]: string }>
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
+/**
+ * The frozen frame the snip overlay shows while the user picks a region.
+ */
+export type SnipFrame = {
+/**
+ * Identifies this snip; passed back to `finish_snip` or `cancel_snip`.
+ */
+session_id: number;
+/**
+ * Size of the frame in image pixels.
+ */
+width: number; height: number;
+/**
+ * The frame as a PNG, standard base64 with padding.
+ */
+data_base64: string }
+/**
+ * The rectangle dragged in the snip overlay, in the CSS pixels of the
+ * displayed frame, with the size the frame was displayed at. The backend
+ * scales it to image pixels, so the display scale never matters.
+ */
+export type SnipSelection = { x: number; y: number; width: number; height: number; view_width: number; view_height: number }
 export type Snippet = { id: string; cue: string; expansion: string; embedded?: boolean }
 export type SoundTheme = "marimba" | "pop" | "custom"
 export type StyleTone = "neutral" | "formal" | "casual" | "very_casual"

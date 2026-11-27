@@ -218,7 +218,9 @@ pub fn count_notes(conn: &Connection, meeting_id: i64) -> Result<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::managers::meeting::assets::MEETING_ASSETS_MIGRATION;
+    use crate::managers::meeting::assets::{
+        MEETING_ASSETS_MIGRATION, MEETING_ASSET_TITLE_MIGRATION,
+    };
     use crate::managers::meeting::store::{
         create_meeting, delete_meeting, finish_meeting, MEETINGS_MIGRATION,
     };
@@ -230,6 +232,8 @@ mod tests {
             .expect("migrate assets");
         conn.execute_batch(MEETING_NOTES_MIGRATION)
             .expect("migrate notes");
+        conn.execute_batch(MEETING_ASSET_TITLE_MIGRATION)
+            .expect("migrate asset titles");
         conn
     }
 

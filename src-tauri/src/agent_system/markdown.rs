@@ -4,8 +4,9 @@
 //! Layout: title, date and duration, the summary when present, then the
 //! transcript. Meeting transcripts keep segment time offsets, and attached
 //! images are placed in the timeline at their offset as
-//! `![caption](typist-image:<ref>)`. The user's typed notes are placed there
-//! too, as blockquotes marked `User note`.
+//! `![Title: caption](typist-image:<ref>)`, so the title a user gave a
+//! screenshot sits beside its reference. The user's typed notes are placed
+//! there too, as blockquotes marked `User note`.
 
 use super::contract::TranscriptRequest;
 use super::images::ImageAttachment;
@@ -144,7 +145,7 @@ fn image_alt(caption: Option<&str>) -> String {
 fn image_markdown(image: &ImageAttachment) -> String {
     format!(
         "![{}](typist-image:{})",
-        image_alt(image.caption.as_deref()),
+        image_alt(image.label().as_deref()),
         image.ref_id
     )
 }
@@ -387,6 +388,31 @@ mod tests {
 ![Screenshot](typist-image:late)\n\n\
 ![Screenshot](typist-image:loose)\n";
         assert_eq!(transcript, expected);
+    }
+
+    #[test]
+    fn image_titles_sit_beside_the_reference() {
+        let images = vec![
+            image("a", Some("Draft from Tuesday"), Some(30.0))
+                .with_title(Some("Pricing [table]".into())),
+            image("b", None, Some(120.0)).with_title(Some("Roadmap".into())),
+        ];
+        let md = build_markdown(&meeting(), &images);
+        assert!(
+            md.contains("![Pricing table: Draft from Tuesday](typist-image:a)"),
+            "{md}"
+        );
+        assert!(md.contains("![Roadmap](typist-image:b)"), "{md}");
+
+        // The same label is the caption of the uploaded image.
+        let request =
+            build_transcript_request(&meeting(), "p1", "install", &images).expect("request builds");
+        let wire = request.images.expect("images are attached");
+        assert_eq!(
+            wire[0].caption.as_deref(),
+            Some("Pricing [table]: Draft from Tuesday")
+        );
+        assert_eq!(wire[1].caption.as_deref(), Some("Roadmap"));
     }
 
     fn note(offset_ms: u64, text: &str) -> DraftNote {

@@ -12,9 +12,32 @@ export type MockMeeting = {
   notes?: { id: number; text: string; offset_seconds: number }[];
   screenshots?: {
     id: number;
+    title?: string | null;
     caption: string | null;
     offset_seconds: number;
+    annotated?: boolean;
   }[];
+};
+
+/** The frozen screen the snip overlay window is given to select from. */
+export type MockSnipFrame = {
+  session_id: number;
+  /** Size of the captured screen in its own pixels. */
+  width: number;
+  height: number;
+};
+
+/** What the screenshot editor window opens on. */
+export type MockEditor = {
+  /** Id of a screenshot in `meetings`. */
+  assetId: number;
+  /** Size of the original image in pixels. */
+  width: number;
+  height: number;
+  /** Stored annotations (JSON), when it was annotated before. */
+  annotations?: string | null;
+  /** True when it opens straight after the capture. */
+  fresh?: boolean;
 };
 
 export type MockProject = {
@@ -61,6 +84,10 @@ export type TauriMockOptions = {
   pendingPrompt?: MockSendPrompt | null;
   /** How many `agent_system_send` calls fail before one succeeds. */
   sendFailures?: number;
+  /** The snip waiting for a region (for the snip overlay window). */
+  snipFrame?: MockSnipFrame | null;
+  /** The screenshot the editor window shows (for the editor window). */
+  editor?: MockEditor | null;
   /** Extra or replacement command responses, keyed by command name. */
   responses?: Record<string, unknown>;
 };
@@ -79,6 +106,8 @@ export const installTauriMock = async (
       app_language: "en",
       accent_theme: opts.accentTheme ?? "garnet",
       agent_system_after_meeting: "ask",
+      meeting_screenshot_target: "region",
+      meeting_screenshot_editor: true,
     };
     const server = opts.brandName ? "https://agent.example.com" : null;
     const agentSystemStatus = {
@@ -124,7 +153,9 @@ export const installTauriMock = async (
         kind: "screenshot",
         file_path: `/meetings/${m.id}/${a.id}.png`,
         mime: "image/png",
+        title: a.title ?? null,
         caption: a.caption,
+        annotated: a.annotated ?? false,
         offset_seconds: a.offset_seconds,
         created_at: m.started_at,
       })),
@@ -138,6 +169,10 @@ export const installTauriMock = async (
     let pendingPrompt = opts.pendingPrompt ?? null;
     let sendFailures = opts.sendFailures ?? 0;
     let nextNoteId = 1000;
+    let nextAssetId = 2000;
+    let saveCount = 0;
+    let snipFrame = opts.snipFrame ?? null;
+    let editor = opts.editor ?? null;
     const recordingId = opts.recordingMeetingId ?? null;
     const recording = meetings.find((m) => m.id === recordingId);
 
@@ -199,12 +234,34 @@ export const installTauriMock = async (
       }
       return null;
     };
-    const assetData = (id: unknown) => {
+    const findAsset = (id: unknown) => {
       for (const meeting of meetings) {
         const asset = meeting.assets.find((a) => a.id === id);
-        if (asset) return { asset, data_base64: PIXEL };
+        if (asset) return { meeting, asset };
       }
       throw "asset not found";
+    };
+    const assetData = (id: unknown) => ({
+      asset: findAsset(id).asset,
+      data_base64: PIXEL,
+    });
+    const newAsset = (meeting: (typeof meetings)[number]) => {
+      const id = nextAssetId++;
+      const asset = {
+        id,
+        meeting_id: meeting.id,
+        kind: "screenshot",
+        file_path: `/meetings/${meeting.id}/${id}.png`,
+        mime: "image/png",
+        title: null as string | null,
+        caption: null as string | null,
+        annotated: false,
+        offset_seconds: meeting.duration_secs,
+        created_at: meeting.started_at,
+      };
+      meeting.assets.push(asset);
+      emit("meeting-asset-added", asset);
+      return asset;
     };
 
     const handlers: Record<string, (args: Args) => unknown> = {
@@ -241,6 +298,104 @@ export const installTauriMock = async (
         findMeeting(meetingId)?.assets ?? [],
       read_meeting_asset: ({ assetId }) => assetData(assetId),
       read_meeting_asset_thumbnail: ({ assetId }) => assetData(assetId),
+      // Like the backend: a region opens the snip overlay and answers with
+      // nothing; the screen and the window are captured straight away.
+      capture_meeting_screenshot: ({ target }) => {
+        if (!recording) throw "Screenshots can only be taken while recording";
+        const chosen = target ?? settings.meeting_screenshot_target;
+        if (chosen === "region") return null;
+        return newAsset(recording);
+      },
+      update_meeting_asset_title: ({ assetId, title }) => {
+        const { asset } = findAsset(assetId);
+        asset.title = typeof title === "string" ? title.trim() || null : null;
+        emit("meeting-asset-updated", asset);
+        return asset;
+      },
+      update_meeting_asset_caption: ({ assetId, caption }) => {
+        const { asset } = findAsset(assetId);
+        asset.caption =
+          typeof caption === "string" ? caption.trim() || null : null;
+        emit("meeting-asset-updated", asset);
+        return null;
+      },
+      delete_meeting_asset: ({ assetId }) => {
+        const { meeting, asset } = findAsset(assetId);
+        meeting.assets = meeting.assets.filter((a) => a.id !== asset.id);
+        emit("meeting-asset-removed", {
+          id: asset.id,
+          meeting_id: meeting.id,
+        });
+        return null;
+      },
+      open_screenshot_editor: ({ assetId }) => {
+        findAsset(assetId);
+        return null;
+      },
+      change_meeting_screenshot_target_setting: ({ target }) => {
+        settings.meeting_screenshot_target = target;
+        return null;
+      },
+      change_meeting_screenshot_editor_setting: ({ enabled }) => {
+        settings.meeting_screenshot_editor = enabled;
+        return null;
+      },
+      // The snip overlay window.
+      get_snip_frame: () =>
+        snipFrame ? { ...snipFrame, data_base64: PIXEL } : null,
+      finish_snip: ({ sessionId, selection }) => {
+        if (!snipFrame || snipFrame.session_id !== sessionId) {
+          throw "This screenshot is no longer waiting for a selection";
+        }
+        const picked = selection as { width: number; height: number } | null;
+        if (picked && (picked.width < 8 || picked.height < 8)) {
+          throw "The selection is too small";
+        }
+        snipFrame = null;
+        return newAsset(recording ?? meetings[0]);
+      },
+      cancel_snip: () => {
+        snipFrame = null;
+        return null;
+      },
+      // The screenshot editor window.
+      get_screenshot_editor: () => {
+        if (!editor) return null;
+        return {
+          asset: findAsset(editor.assetId).asset,
+          original_base64: PIXEL,
+          width: editor.width,
+          height: editor.height,
+          annotations: editor.annotations ?? null,
+          fresh: editor.fresh ?? false,
+        };
+      },
+      save_screenshot_edit: ({
+        assetId,
+        title,
+        annotations,
+        renderedBase64,
+      }) => {
+        const { meeting, asset } = findAsset(assetId);
+        if (annotations && !renderedBase64) {
+          throw "Annotations and the annotated image must be saved together";
+        }
+        asset.title = typeof title === "string" ? title.trim() || null : null;
+        asset.annotated = Boolean(annotations);
+        // Each annotated save is a new file, as in the backend.
+        asset.file_path = annotations
+          ? `/meetings/${meeting.id}/${asset.id}.annotated-${++saveCount}.png`
+          : `/meetings/${meeting.id}/${asset.id}.png`;
+        if (editor && editor.assetId === assetId) {
+          editor = { ...editor, annotations: (annotations as string) ?? null };
+        }
+        emit("meeting-asset-updated", asset);
+        return asset;
+      },
+      close_screenshot_editor: () => {
+        editor = null;
+        return null;
+      },
       list_meeting_notes: ({ meetingId }) =>
         findMeeting(meetingId)?.notes ?? [],
       add_meeting_note: ({ meetingId, text, offsetSeconds }) => {

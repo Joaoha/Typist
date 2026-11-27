@@ -23,12 +23,15 @@ import { Page } from "../../shell/Page";
 import { sentKey, useAgentSystemStore } from "@/stores/agentSystemStore";
 import {
   listenMeetingAsset,
+  listenMeetingAssetRemoved,
+  listenMeetingAssetUpdated,
   listenMeetingNote,
   listenMeetingSegment,
   listenMeetingStatus,
   mergeAsset,
   mergeNote,
   mergeSegment,
+  replaceAsset,
 } from "./meetingEvents";
 
 /** Which of the three meeting screens is showing. */
@@ -182,6 +185,15 @@ export const MeetingsSettings: React.FC = () => {
       if (isOther(asset.meeting_id)) return;
       setLiveAssets((prev) => mergeAsset(prev, asset));
     });
+    // Titled or annotated in the screenshot editor, or deleted from it.
+    const unlistenAssetUpdated = listenMeetingAssetUpdated((asset) => {
+      setLiveAssets((prev) => replaceAsset(prev, asset));
+    });
+    const unlistenAssetRemoved = listenMeetingAssetRemoved(({ id }) => {
+      setLiveAssets((prev) => prev.filter((a) => a.id !== id));
+      // The list counts each meeting's screenshots.
+      loadMeetings();
+    });
     const unlistenNote = listenMeetingNote((note) => {
       if (isOther(note.meeting_id)) return;
       setLiveNotes((prev) => mergeNote(prev, note));
@@ -190,9 +202,11 @@ export const MeetingsSettings: React.FC = () => {
       unlistenStatus.then((fn) => fn());
       unlistenSegment.then((fn) => fn());
       unlistenAsset.then((fn) => fn());
+      unlistenAssetUpdated.then((fn) => fn());
+      unlistenAssetRemoved.then((fn) => fn());
       unlistenNote.then((fn) => fn());
     };
-  }, [applyStatus]);
+  }, [applyStatus, loadMeetings]);
 
   // Search runs shortly after typing stops; a blank query shows every meeting.
   useEffect(() => {
@@ -230,11 +244,16 @@ export const MeetingsSettings: React.FC = () => {
   const handleScreenshot = async (target: MeetingScreenshotTarget) => {
     setCapturing(true);
     try {
-      // A caption is added afterwards, on the screenshot itself.
+      // The title and any caption are added afterwards, in the editor.
       const result = await commands.captureMeetingScreenshot(target, null);
       if (result.status === "ok") {
-        setLiveAssets((prev) => mergeAsset(prev, result.data));
-        toast.success(t("settings.meetings.screenshots.added"));
+        // A region answers with nothing: the snip overlay is open, and the
+        // screenshot arrives as an event once the area has been dragged.
+        const taken = result.data;
+        if (taken) {
+          setLiveAssets((prev) => mergeAsset(prev, taken));
+          toast.success(t("settings.meetings.screenshots.added"));
+        }
       } else {
         toast.error(
           t("settings.meetings.screenshots.error", { error: result.error }),

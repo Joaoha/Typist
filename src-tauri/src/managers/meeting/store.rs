@@ -294,8 +294,8 @@ pub fn search_snippet(text: &str, query: &str) -> Option<String> {
     Some(out)
 }
 
-/// Meetings whose title, transcript, screenshot captions or notes contain
-/// `query` (case-insensitive for ASCII), newest first. The preview of each
+/// Meetings whose title, transcript, screenshot titles and captions or notes
+/// contain `query` (case-insensitive for ASCII), newest first. The preview of each
 /// result is an excerpt around the first transcript match when there is one,
 /// else around the first matching note. A blank query lists every meeting.
 pub fn search_meetings(conn: &Connection, query: &str) -> Result<Vec<MeetingSummary>> {
@@ -310,7 +310,8 @@ pub fn search_meetings(conn: &Connection, query: &str) -> Result<Vec<MeetingSumm
             OR EXISTS (SELECT 1 FROM meeting_segments s
                        WHERE s.meeting_id = m.id AND s.text LIKE ?1 ESCAPE '\\')
             OR EXISTS (SELECT 1 FROM meeting_assets a
-                       WHERE a.meeting_id = m.id AND a.caption LIKE ?1 ESCAPE '\\')
+                       WHERE a.meeting_id = m.id
+                         AND (a.title LIKE ?1 ESCAPE '\\' OR a.caption LIKE ?1 ESCAPE '\\'))
             OR EXISTS (SELECT 1 FROM meeting_notes n
                        WHERE n.meeting_id = m.id AND n.text LIKE ?1 ESCAPE '\\')",
     )?;
@@ -353,6 +354,8 @@ mod tests {
             .expect("migrate assets");
         conn.execute_batch(super::super::notes::MEETING_NOTES_MIGRATION)
             .expect("migrate notes");
+        conn.execute_batch(super::super::assets::MEETING_ASSET_TITLE_MIGRATION)
+            .expect("migrate asset titles");
         conn
     }
 
@@ -517,6 +520,33 @@ mod tests {
         // LIKE wildcards in the query are literal.
         assert!(search_meetings(&c, "%").unwrap().is_empty());
         assert!(search_meetings(&c, "_").unwrap().is_empty());
+    }
+
+    #[test]
+    fn search_matches_screenshot_titles() {
+        let c = conn();
+        let a = create_meeting(&c, "Standup", 100, false).unwrap();
+        let b = create_meeting(&c, "Retro", 200, false).unwrap();
+        c.execute(
+            "INSERT INTO meeting_assets
+                 (meeting_id, kind, file_name, mime, title, caption, offset_ms, created_at)
+             VALUES (?1, 'screenshot', 's.png', 'image/png', 'Pricing table', 'draft', 0, 0)",
+            [a],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO meeting_assets
+                 (meeting_id, kind, file_name, mime, caption, offset_ms, created_at)
+             VALUES (?1, 'screenshot', 't.png', 'image/png', 'nothing here', 0, 0)",
+            [b],
+        )
+        .unwrap();
+
+        let hits = search_meetings(&c, "PRICING").unwrap();
+        let ids: Vec<_> = hits.iter().map(|m| m.id).collect();
+        assert_eq!(ids, [a], "only the meeting with the titled screenshot");
+        // The caption of the same screenshot still matches.
+        assert_eq!(search_meetings(&c, "draft").unwrap().len(), 1);
     }
 
     #[test]

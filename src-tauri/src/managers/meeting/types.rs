@@ -79,11 +79,17 @@ pub struct MeetingAsset {
     pub meeting_id: i64,
     /// Asset kind. Always `"screenshot"` for now.
     pub kind: String,
-    /// Absolute path of the asset file.
+    /// Absolute path of the asset file: the annotated image when the
+    /// screenshot has annotations, else the image as it was captured.
     pub file_path: String,
     /// MIME type of the file, e.g. `image/png`.
     pub mime: String,
+    /// A short line that says what the screenshot shows.
+    pub title: Option<String>,
+    /// An optional longer description.
     pub caption: Option<String>,
+    /// Whether the screenshot has annotations drawn on it.
+    pub annotated: bool,
     /// Time from the start of the meeting to the capture, in seconds.
     pub offset_seconds: f64,
     /// Unix seconds.
@@ -113,12 +119,55 @@ pub struct MeetingNote {
     pub updated_at: i64,
 }
 
-// What a meeting screenshot captures: the whole monitor the active window
-// is on (or the primary monitor), or only the active window of another app.
+// What a meeting screenshot captures: a region the user drags out on a
+// frozen frame of the screen, the whole monitor the active window is on (or
+// the primary monitor), or only the active window of another app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum MeetingScreenshotTarget {
     #[default]
+    Region,
     Screen,
     ActiveWindow,
+}
+
+/// The frozen frame the snip overlay shows while the user picks a region.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct SnipFrame {
+    /// Identifies this snip; passed back to `finish_snip` or `cancel_snip`.
+    pub session_id: u32,
+    /// Size of the frame in image pixels.
+    pub width: u32,
+    pub height: u32,
+    /// The frame as a PNG, standard base64 with padding.
+    pub data_base64: String,
+}
+
+/// The rectangle dragged in the snip overlay, in the CSS pixels of the
+/// displayed frame, with the size the frame was displayed at. The backend
+/// scales it to image pixels, so the display scale never matters.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct SnipSelection {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub view_width: f64,
+    pub view_height: f64,
+}
+
+/// What the screenshot editor opens: the screenshot as it was captured, and
+/// the annotations drawn on it so far.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct ScreenshotEditorData {
+    pub asset: MeetingAsset,
+    /// The original image's bytes, standard base64 with padding.
+    pub original_base64: String,
+    /// Size of the original in image pixels.
+    pub width: u32,
+    pub height: u32,
+    /// The stored annotations as JSON (coordinates in image pixels).
+    pub annotations: Option<String>,
+    /// True when the editor opened straight after the capture.
+    pub fresh: bool,
 }

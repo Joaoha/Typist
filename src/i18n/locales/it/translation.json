@@ -613,8 +613,6 @@
         "alt": "Screenshot at {{time}}",
         "untitled": "Screenshot",
         "loadError": "Couldn't load the screenshot.",
-        "editCaption": "Edit caption",
-        "saveCaption": "Save caption",
         "cancelCaption": "Cancel",
         "captionError": "Couldn't save the caption: {{error}}",
         "delete": "Delete screenshot",
@@ -625,7 +623,14 @@
         "close": "Close",
         "previous": "Previous screenshot",
         "next": "Next screenshot",
-        "count": "Screenshots: {{count}}"
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Seleziona un'area dello schermo",
+        "annotate": "Aggiungi titolo e annotazioni",
+        "titlePlaceholder": "Titolo",
+        "editDetails": "Modifica titolo e didascalia",
+        "saveDetails": "Salva",
+        "titleError": "Impossibile salvare il titolo: {{error}}",
+        "editorError": "Impossibile aprire l'editor degli screenshot: {{error}}"
       },
       "search": {
         "placeholder": "Search meetings by title or transcript",
@@ -670,7 +675,8 @@
         "label": "Screenshot shortcut captures",
         "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
         "screen": "The whole screen",
-        "activeWindow": "The active window"
+        "activeWindow": "The active window",
+        "region": "Un'area selezionata da me"
       },
       "notes": {
         "addError": "Impossibile aggiungere la nota: {{error}}",
@@ -680,6 +686,10 @@
         "delete": "Elimina nota",
         "deleteTitle": "Elimina nota",
         "deleteConfirm": "Eliminare questa nota? L'azione non può essere annullata."
+      },
+      "screenshotEditor": {
+        "label": "Annota dopo uno screenshot",
+        "description": "Dopo ogni screenshot di una riunione, apri l'editor per dargli un titolo e disegnarci sopra."
       }
     },
     "debug": {
@@ -1063,6 +1073,45 @@
       "addNote": "Aggiungi una nota e premi Invio",
       "emptyMine": "Ancora nessuna nota o screenshot."
     }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Titolo",
+    "titlePlaceholder": "Cosa mostra questo screenshot?",
+    "titleHint": "Il titolo accompagna lo screenshot nella cronologia, nell'esportazione e in ciò che viene inviato agli agenti.",
+    "takenAt": "Acquisito a {{time}} dall'inizio della riunione",
+    "tools": {
+      "label": "Strumenti di annotazione",
+      "select": "Seleziona e sposta",
+      "pen": "Penna",
+      "arrow": "Freccia",
+      "box": "Rettangolo",
+      "highlighter": "Evidenziatore",
+      "text": "Testo"
+    },
+    "colourOption": "Colore {{number}}",
+    "undo": "Annulla",
+    "redo": "Ripeti",
+    "deleteSelected": "Elimina l'annotazione selezionata",
+    "clear": "Cancella tutto",
+    "textPlaceholder": "Scrivi, poi premi Enter",
+    "canvasLabel": "Lo screenshot. Disegnaci sopra con lo strumento selezionato.",
+    "save": "Salva",
+    "saving": "Salvataggio...",
+    "discard": "Elimina screenshot",
+    "discardConfirm": "Eliminare questo screenshot?",
+    "discardYes": "Elimina",
+    "discardNo": "Mantieni",
+    "empty": "Nessuno screenshot da modificare.",
+    "loadError": "Impossibile caricare lo screenshot: {{error}}",
+    "saveError": "Impossibile salvare lo screenshot: {{error}}",
+    "deleteError": "Impossibile eliminare lo screenshot: {{error}}",
+    "annotationCount_one": "{{count}} annotazione",
+    "annotationCount": "{{count}} annotazioni"
+  },
+  "snip": {
+    "hint": "Trascina per selezionare un'area",
+    "keys": "Enter cattura l'intero schermo · Esc annulla",
+    "error": "Impossibile salvare lo screenshot: {{error}}"
   },
   "insights": {
     "title": "Insights",

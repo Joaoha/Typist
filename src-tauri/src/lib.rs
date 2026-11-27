@@ -742,6 +742,15 @@ pub fn run(cli_args: CliArgs) {
             agent_system::commands::agent_system_get_send_prompt,
             agent_system::commands::agent_system_dismiss_send_prompt,
             agent_system::commands::change_agent_system_after_meeting_setting,
+            commands::meeting::get_snip_frame,
+            commands::meeting::finish_snip,
+            commands::meeting::cancel_snip,
+            commands::meeting::open_screenshot_editor,
+            commands::meeting::get_screenshot_editor,
+            commands::meeting::save_screenshot_edit,
+            commands::meeting::close_screenshot_editor,
+            commands::meeting::update_meeting_asset_title,
+            commands::meeting::change_meeting_screenshot_editor_setting,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 
@@ -1031,6 +1040,14 @@ pub fn run(cli_args: CliArgs) {
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
+                // The snip overlay drops its snip, and the screenshot editor
+                // saves before it hides: neither is simply hidden.
+                if managers::meeting::screenshot::handle_close_requested(
+                    window.app_handle(),
+                    window.label(),
+                ) {
+                    return;
+                }
                 let _res = window.hide();
 
                 #[cfg(target_os = "macos")]

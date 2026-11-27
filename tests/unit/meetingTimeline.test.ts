@@ -9,6 +9,7 @@ import {
   filterTimeline,
   mergeAsset,
   mergeNote,
+  replaceAsset,
   type TimelineItem,
 } from "../../src/utils/meetingTimeline";
 
@@ -25,7 +26,9 @@ const shot = (id: number, offset_seconds: number): MeetingAsset => ({
   kind: "screenshot",
   file_path: `/m/1/${id}.png`,
   mime: "image/png",
+  title: null,
   caption: null,
+  annotated: false,
   offset_seconds,
   created_at: 0,
 });
@@ -136,5 +139,17 @@ describe("filterTimeline", () => {
       "n1@10000",
       "a7@30000",
     ]);
+  });
+});
+
+describe("replaceAsset", () => {
+  test("swaps in the edited screenshot and keeps the others", () => {
+    const assets = [shot(1, 5), shot(2, 30)];
+    const titled = { ...shot(2, 30), title: "Pricing table", annotated: true };
+    const next = replaceAsset(assets, titled);
+    expect(next.map((a) => a.title)).toEqual([null, "Pricing table"]);
+    expect(next[0]).toBe(assets[0]);
+    // An asset that is not listed is not added by an edit.
+    expect(replaceAsset(assets, shot(9, 1)).map((a) => a.id)).toEqual([1, 2]);
   });
 });

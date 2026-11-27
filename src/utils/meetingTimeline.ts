@@ -11,6 +11,12 @@ export const mergeAsset = (
   );
 };
 
+/** Swap in the new version of an asset that is already listed. */
+export const replaceAsset = (
+  assets: MeetingAsset[],
+  asset: MeetingAsset,
+): MeetingAsset[] => assets.map((a) => (a.id === asset.id ? asset : a));
+
 /** Insert a note keeping time order and ignoring duplicates (same id). */
 export const mergeNote = (
   notes: MeetingNote[],

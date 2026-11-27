@@ -61,6 +61,7 @@ Typist is a cross-platform desktop speech-to-text application built with Tauri 2
   - `model.rs` - Model downloading and management
   - `transcription.rs` - Speech-to-text processing pipeline
   - `history.rs` - Transcription history storage
+  - `meeting/` - Meeting mode: `screenshot.rs` (capture), `snip.rs` (the region overlay: freeze a monitor, crop the dragged area), `editor.rs` (title and annotations; the original image is kept and a flattened copy is rendered beside it), `assets.rs` (asset store and Markdown)
 - `audio_toolkit/` - Low-level audio processing:
   - `audio/` - Device enumeration, recording, resampling
   - `vad/` - Voice Activity Detection (Silero VAD)
@@ -86,6 +87,8 @@ Typist is a cross-platform desktop speech-to-text application built with Tauri 2
 - `stores/settingsStore.ts` - Zustand store for settings
 - `bindings.ts` - Auto-generated Tauri type bindings (via tauri-specta)
 - `overlay/` - Recording overlay window entry point
+- `snip/` - Screenshot region overlay window (`snip_overlay`)
+- `screenshot-editor/` - Screenshot title and annotation window (`screenshot_editor`); shapes live in `utils/annotations.ts`
 - `lib/types.ts` - Shared TypeScript type definitions
 
 ### Key Architecture Patterns
