@@ -45,6 +45,7 @@ pub struct WindowInfo {
 }
 
 impl WindowInfo {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn new(app_name: &str, title: &str) -> Self {
         Self {
             app_name: app_name.to_string(),
@@ -174,6 +175,7 @@ fn meet_window_open(windows: &[WindowInfo]) -> bool {
 /// Detect a call from the processes that are capturing the microphone
 /// (Windows: active WASAPI capture sessions). A browser capturing the
 /// microphone counts as Google Meet only while a Meet tab title is visible.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub fn detect_from_capture(
     capturing: &[String],
     windows: &[WindowInfo],
