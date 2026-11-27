@@ -4,14 +4,18 @@
 //!
 //! - "scratch that" / "strike that" removes the preceding sentence or clause
 //!   (back to the previous `.`, `!`, `?`, `;`, `,` or line break) together
-//!   with the cue itself.
+//!   with the cue itself, but only when the cue stands alone: punctuation (or
+//!   the start of the text) before it, and punctuation (or the end) after it.
+//!   "I need to scratch that itch" is left alone.
 //! - "actually X" / "I mean X" replaces the immediately preceding phrase with
-//!   X, but only when that is unambiguous: X is short (at most
-//!   [`MAX_REPLACEMENT_WORDS`] words, up to the next punctuation mark) and its
-//!   first word is the same kind as the first word it replaces (the last `k`
-//!   words of the clause): the same word, both numbers, or both capitalised
-//!   names. Anything else is left untouched, because "actually" and "I mean"
-//!   are also ordinary words.
+//!   X, but only when that is unambiguous. The cue must sit inside a sentence
+//!   (never at its start) and the search never crosses `.`, `!` or `?`. X is
+//!   at most [`MAX_REPLACEMENT_WORDS`] words, up to the next punctuation mark,
+//!   and replaces exactly as many words before the cue. The first pair of
+//!   words must be the same kind: the same word, both numbers, or both
+//!   capitalised names (a sentence-initial capital is not a name). Later
+//!   pairs may also both be plain words. Anything else is left untouched,
+//!   because "actually" and "I mean" are also ordinary words.
 
 use super::{capitalize_first, words_with_spans, Word};
 
@@ -122,18 +126,33 @@ fn join_kept_and_rest(kept: &str, rest: &str) -> String {
     }
 }
 
-/// Apply one "scratch that". Returns `None` when there is no such cue.
+/// Whether the cue spanning `start..end` is set off by punctuation (or the
+/// text edges) on both sides, i.e. spoken as a command rather than as words.
+fn stands_alone(text: &str, start: usize, end: usize) -> bool {
+    let before = text[..start].trim_end();
+    let after = text[end..].trim_start();
+    let set_off_before = before.is_empty() || before.ends_with(is_joining_punct);
+    let set_off_after = after.is_empty() || after.starts_with(is_joining_punct);
+    set_off_before && set_off_after
+}
+
+/// Apply the first stand-alone "scratch that". `None` when there is none.
 fn scratch_once(text: &str) -> Option<String> {
     let words = words_with_spans(text);
-    let (first, last) = find_cue(&words, SCRATCH_CUES, 0)?;
-    let cue_start = words[first].start;
-    let cue_end = words[last].end;
-    let rest_start = cue_end + leading_joining_len(&text[cue_end..]);
-
-    let before = trim_end_joining(&text[..cue_start]);
-    // Every boundary character is ASCII, so `+ 1` stays on a char boundary.
-    let cut = before.rfind(is_boundary).map(|i| i + 1).unwrap_or(0);
-    Some(join_kept_and_rest(&text[..cut], &text[rest_start..]))
+    let mut from = 0;
+    while let Some((first, last)) = find_cue(&words, SCRATCH_CUES, from) {
+        let cue_start = words[first].start;
+        let cue_end = words[last].end;
+        if stands_alone(text, cue_start, cue_end) {
+            let rest_start = cue_end + leading_joining_len(&text[cue_end..]);
+            let before = trim_end_joining(&text[..cue_start]);
+            // Every boundary character is ASCII, so `+ 1` stays on a char boundary.
+            let cut = before.rfind(is_boundary).map(|i| i + 1).unwrap_or(0);
+            return Some(join_kept_and_rest(&text[..cut], &text[rest_start..]));
+        }
+        from = first + 1;
+    }
+    None
 }
 
 fn is_numeric(text: &str, word: &Word) -> bool {
@@ -143,25 +162,47 @@ fn is_numeric(text: &str, word: &Word) -> bool {
         || NUMBER_WORDS.contains(&word.norm.as_str())
 }
 
-fn is_capitalized(text: &str, word: &Word) -> bool {
+/// True when `word` starts a sentence (or the text).
+fn is_sentence_initial(text: &str, word: &Word) -> bool {
+    let before = text[..word.start].trim_end();
+    before.is_empty() || before.ends_with(is_sentence_end)
+}
+
+/// A capitalised word that is not just capitalised for starting a sentence.
+fn is_name(text: &str, word: &Word) -> bool {
     word.norm != "i"
+        && !is_sentence_initial(text, word)
         && text[word.start..word.end]
             .chars()
             .next()
             .is_some_and(|c| c.is_uppercase())
 }
 
-/// Whether `replacement` plausibly corrects `replaced` (see the module docs).
+fn is_plain(text: &str, word: &Word) -> bool {
+    !is_numeric(text, word) && !is_name(text, word)
+}
+
+/// Whether `replacement` plausibly corrects `replaced` as the same kind of
+/// word (see the module docs).
 fn same_kind(text: &str, replaced: &Word, replacement: &Word) -> bool {
     replaced.norm == replacement.norm
         || (is_numeric(text, replaced) && is_numeric(text, replacement))
-        || (is_capitalized(text, replaced) && is_capitalized(text, replacement))
+        || (is_name(text, replaced) && is_name(text, replacement))
 }
 
 /// Try to apply the replace cue spanning words `first..=last`.
 fn try_replace_at(text: &str, words: &[Word], first: usize, last: usize) -> Option<String> {
-    // The clause before the cue: words after the previous boundary.
-    let before = trim_end_joining(&text[..words[first].start]);
+    // The cue must follow words in the same sentence, never start one
+    // ("Thanks John. Actually Mary will do it."). Only soft punctuation is
+    // trimmed, so `.!?` stays visible.
+    let before = text[..words[first].start].trim_end_matches(|c: char| {
+        c.is_whitespace() || (is_joining_punct(c) && !is_sentence_end(c))
+    });
+    if before.is_empty() || before.ends_with(is_sentence_end) {
+        return None;
+    }
+    // The clause before the cue: words after the previous boundary. `.!?`
+    // are boundaries, so the search never reaches an earlier sentence.
     let clause_start = before.rfind(is_boundary).map(|i| i + 1).unwrap_or(0);
     let clause: Vec<&Word> = words[..first]
         .iter()
@@ -180,16 +221,25 @@ fn try_replace_at(text: &str, words: &[Word], first: usize, last: usize) -> Opti
         .take_while(|w| w.end <= repl_end)
         .collect();
 
+    // X replaces exactly as many words as it has, never more.
     let n = replacement.len();
-    if n == 0 || n > MAX_REPLACEMENT_WORDS {
+    if n == 0 || n > MAX_REPLACEMENT_WORDS || clause.len() < n {
         return None;
     }
-    // X replaces the last `k` words of the clause; prefer the longest `k`
-    // whose first word is the same kind as X's first word.
-    let k = (1..=n.min(clause.len()))
-        .rev()
-        .find(|&k| same_kind(text, clause[clause.len() - k], replacement[0]))?;
-    let replaced_start = clause[clause.len() - k].start;
+    let replaced = &clause[clause.len() - n..];
+    // The first pair anchors the correction; later pairs may also both be
+    // plain words ("the red one" -> "the blue one").
+    if !same_kind(text, replaced[0], replacement[0]) {
+        return None;
+    }
+    let aligned = replaced
+        .iter()
+        .zip(&replacement)
+        .all(|(a, b)| same_kind(text, a, b) || (is_plain(text, a) && is_plain(text, b)));
+    if !aligned {
+        return None;
+    }
+    let replaced_start = replaced[0].start;
 
     let new_text = &text[replacement[0].start..replacement[n - 1].end];
     Some(format!(
@@ -266,7 +316,7 @@ mod tests {
             "The demo is Monday. It is short."
         );
         assert_eq!(
-            apply_backtrack("hello world scratch that goodbye"),
+            apply_backtrack("hello world, scratch that, goodbye"),
             "Goodbye"
         );
     }
@@ -288,9 +338,45 @@ mod tests {
             "Let's meet at 6."
         );
         assert_eq!(
-            apply_backtrack("We need three, actually, four chairs."),
-            "We need four chairs."
+            apply_backtrack("Meet in room 4, actually 5, at noon."),
+            "Meet in room 5, at noon."
         );
+    }
+
+    #[test]
+    fn scratch_that_used_literally_is_left_alone() {
+        for text in [
+            "I need to scratch that itch.",
+            "Don't scratch that surface, it's new.",
+            "Strike that pose for the camera.",
+            "hello world scratch that goodbye",
+            "I need to scratch that.",
+        ] {
+            assert_eq!(apply_backtrack(text), text, "changed: {text}");
+        }
+    }
+
+    #[test]
+    fn replace_cues_never_cross_sentences() {
+        for text in [
+            "Thanks John. Actually Mary will do it.",
+            "There are 10 people. Actually 5 left.",
+            "It was Monday. I mean Tuesday was busy too.",
+        ] {
+            assert_eq!(apply_backtrack(text), text, "changed: {text}");
+        }
+    }
+
+    #[test]
+    fn replacement_never_swallows_more_words_than_it_has() {
+        for text in [
+            "Hi Mark, actually Steve said no.",
+            "Version 2 shipped, actually 3 bugs remain.",
+            "We need three, actually, four chairs.",
+            "John, I mean Jane, will come.",
+        ] {
+            assert_eq!(apply_backtrack(text), text, "changed: {text}");
+        }
     }
 
     #[test]

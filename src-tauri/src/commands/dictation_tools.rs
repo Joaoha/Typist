@@ -53,6 +53,7 @@ fn clean_snippets(snippets: Vec<Snippet>) -> Result<Vec<Snippet>, String> {
             id: snippet.id,
             cue,
             expansion: snippet.expansion,
+            embedded: snippet.embedded,
         });
     }
     Ok(out)
@@ -202,6 +203,7 @@ mod tests {
             id: "id".to_string(),
             cue: cue.to_string(),
             expansion: expansion.to_string(),
+            embedded: false,
         }
     }
 

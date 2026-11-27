@@ -7,11 +7,14 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+// `Default` (None) is what stores written before cleanup levels existed get,
+// so upgrades keep their old output; fresh installs start on Light through
+// `get_default_settings`.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum CleanupLevel {
-    None,
     #[default]
+    None,
     Light,
     Medium,
     High,
@@ -33,7 +36,7 @@ pub fn llm_prompt(level: CleanupLevel) -> Option<&'static str> {
 }
 
 static EN_FILLERS: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\b(?:um+|uh+|uhm+|erm+)\b,?").expect("valid regex"));
+    Lazy::new(|| Regex::new(r"(?i)\b(?:um+|uh+|uhm+|erm+)\b").expect("valid regex"));
 // "you know" / "I mean" used as discourse fillers, i.e. set off by commas or
 // at a sentence start. Without the comma they are real words ("you know it").
 static DISCOURSE_AT_START: Lazy<Regex> =
@@ -46,10 +49,12 @@ static DISCOURSE_BETWEEN_COMMAS: Lazy<Regex> =
 static DISCOURSE_AT_END: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)\s*,\s*you know\s*([.!?]|$)").expect("valid regex"));
 
-static SPACE_BEFORE_COMMA_PERIOD: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"[ \t]+([,.])").expect("valid regex"));
+static SPACE_BEFORE_COMMA: Lazy<Regex> = Lazy::new(|| Regex::new(r"[ \t]+,").expect("valid regex"));
+// Only before a mark that ends a word, so ".NET" or ":)" keep their space.
+static SPACE_BEFORE_PERIOD: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"[ \t]+\.(\s|$)").expect("valid regex"));
 static SPACE_BEFORE_OTHER_PUNCT: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"[ \t]+([!?;:])").expect("valid regex"));
+    Lazy::new(|| Regex::new(r"[ \t]+([!?;:])(\s|$)").expect("valid regex"));
 static REPEATED_SOFT_PUNCT: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"([,;:])(?:[ \t]*[,;:])+").expect("valid regex"));
 static SOFT_BEFORE_HARD_PUNCT: Lazy<Regex> =
@@ -58,15 +63,36 @@ static MISSING_SPACE_AFTER_COMMA: Lazy<Regex> =
     Lazy::new(|| Regex::new(r",(\p{L})").expect("valid regex"));
 static MULTI_SPACE: Lazy<Regex> = Lazy::new(|| Regex::new(r"[ \t]{2,}").expect("valid regex"));
 
+// Auto-detected speech may be any language, and "um" is a real word in some,
+// so English fillers are only removed when English is selected.
 fn is_english(language: &str) -> bool {
-    language == "auto" || language.starts_with("en")
+    language.starts_with("en")
+}
+
+/// Remove hesitation fillers (and a comma right after one), but not when
+/// hyphenated into a word such as "uh-huh".
+fn remove_fillers(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut cursor = 0;
+    for m in EN_FILLERS.find_iter(text) {
+        if text[..m.start()].ends_with('-') || text[m.end()..].starts_with('-') {
+            continue;
+        }
+        out.push_str(&text[cursor..m.start()]);
+        cursor = m.end();
+        if text[cursor..].starts_with(',') {
+            cursor += 1;
+        }
+    }
+    out.push_str(&text[cursor..]);
+    out
 }
 
 /// Deterministic `Light` cleanup: remove fillers and tidy punctuation.
 ///
 /// `language` is the transcription language setting ("auto", "en", "fr", ...).
-/// English fillers are only removed for English or auto-detected speech, and
-/// French keeps its typographic space before `!?;:`.
+/// English fillers are only removed when English is selected, and French
+/// keeps its typographic space before `!?;:`.
 pub fn light_cleanup(text: &str, language: &str) -> String {
     let started_uppercase = text
         .chars()
@@ -75,7 +101,7 @@ pub fn light_cleanup(text: &str, language: &str) -> String {
 
     let mut out = text.to_string();
     if is_english(language) {
-        out = EN_FILLERS.replace_all(&out, "").into_owned();
+        out = remove_fillers(&out);
         out = DISCOURSE_AT_START.replace(&out, "").into_owned();
         // The word after the filler now starts the sentence.
         out = DISCOURSE_AFTER_SENTENCE
@@ -88,12 +114,11 @@ pub fn light_cleanup(text: &str, language: &str) -> String {
         out = DISCOURSE_AT_END.replace_all(&out, "$1").into_owned();
     }
 
-    out = SPACE_BEFORE_COMMA_PERIOD
-        .replace_all(&out, "$1")
-        .into_owned();
+    out = SPACE_BEFORE_COMMA.replace_all(&out, ",").into_owned();
+    out = SPACE_BEFORE_PERIOD.replace_all(&out, ".$1").into_owned();
     if !language.starts_with("fr") {
         out = SPACE_BEFORE_OTHER_PUNCT
-            .replace_all(&out, "$1")
+            .replace_all(&out, "$1$2")
             .into_owned();
     }
     out = REPEATED_SOFT_PUNCT.replace_all(&out, "$1").into_owned();
@@ -192,6 +217,24 @@ mod tests {
     }
 
     #[test]
+    fn auto_language_keeps_english_fillers() {
+        assert_eq!(light_cleanup("um gato bonito", "auto"), "um gato bonito");
+        assert_eq!(light_cleanup("So um yes", "en-GB"), "So yes");
+    }
+
+    #[test]
+    fn hyphenated_fillers_and_dotted_words_survive() {
+        assert_eq!(light_cleanup("uh-huh, sure", "en"), "uh-huh, sure");
+        assert_eq!(light_cleanup("huh-uh no", "en"), "huh-uh no");
+        assert_eq!(
+            light_cleanup("I use .NET daily.", "en"),
+            "I use .NET daily."
+        );
+        assert_eq!(light_cleanup("Smile :) ok", "en"), "Smile :) ok");
+        assert_eq!(light_cleanup("Done .", "en"), "Done.");
+    }
+
+    #[test]
     fn never_introduces_capitalisation() {
         assert_eq!(
             light_cleanup("um, lowercase stays", "en"),
@@ -205,6 +248,6 @@ mod tests {
         assert!(llm_prompt(CleanupLevel::Light).is_none());
         assert!(llm_prompt(CleanupLevel::Medium).is_some_and(|p| p.contains("${output}")));
         assert!(llm_prompt(CleanupLevel::High).is_some_and(|p| p.contains("${output}")));
-        assert_eq!(CleanupLevel::default(), CleanupLevel::Light);
+        assert_eq!(CleanupLevel::default(), CleanupLevel::None);
     }
 }

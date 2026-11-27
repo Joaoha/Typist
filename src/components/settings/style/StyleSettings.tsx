@@ -15,6 +15,7 @@ import { ToggleSwitch } from "../../ui/ToggleSwitch";
 import { Dropdown } from "../../ui/Dropdown";
 import { Input } from "../../ui/Input";
 import { Button } from "../../ui/Button";
+import { Alert } from "../../ui/Alert";
 
 const CATEGORIES: { key: keyof StyleTones; category: AppCategory }[] = [
   { key: "personal", category: "personal" },
@@ -54,8 +55,12 @@ export const StyleSettings: React.FC = () => {
   const [patternCategory, setPatternCategory] =
     useState<AppCategory>("work_chat");
 
-  const backtrack = getSetting("backtrack_enabled") ?? true;
-  const cleanupLevel = (getSetting("cleanup_level") ?? "light") as CleanupLevel;
+  const backtrack = getSetting("backtrack_enabled") ?? false;
+  const cleanupLevel = (getSetting("cleanup_level") ?? "none") as CleanupLevel;
+  // Medium and High need post-processing; without it they run as Light.
+  const llmLevelWithoutProvider =
+    (cleanupLevel === "medium" || cleanupLevel === "high") &&
+    !(getSetting("post_process_enabled") ?? false);
   const tones = (getSetting("style_tones") ?? DEFAULT_TONES) as StyleTones;
   const rules = (getSetting("app_category_rules") ?? []) as AppCategoryRule[];
   const rulesBusy = isUpdating("app_category_rules");
@@ -134,6 +139,11 @@ export const StyleSettings: React.FC = () => {
             disabled={isUpdating("cleanup_level")}
           />
         </SettingContainer>
+        {llmLevelWithoutProvider && (
+          <Alert variant="warning" contained>
+            {t("dictation.style.cleanupLevel.needsPostProcessing")}
+          </Alert>
+        )}
       </SettingsGroup>
 
       <SettingsGroup

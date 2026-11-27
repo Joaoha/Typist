@@ -463,7 +463,10 @@ pub struct AppSettings {
     // Add proper nouns learned from history edits without asking.
     #[serde(default)]
     pub dictionary_auto_add: bool,
-    #[serde(default = "default_backtrack_enabled")]
+    // Stores that predate these two default to off (false / None) so an
+    // upgrade never changes output silently; fresh installs get the values
+    // set in `get_default_settings`.
+    #[serde(default)]
     pub backtrack_enabled: bool,
     #[serde(default)]
     pub cleanup_level: CleanupLevel,
@@ -471,10 +474,6 @@ pub struct AppSettings {
     pub style_tones: StyleTones,
     #[serde(default = "default_app_category_rules")]
     pub app_category_rules: Vec<AppCategoryRule>,
-}
-
-fn default_backtrack_enabled() -> bool {
-    true
 }
 
 fn default_model() -> String {
@@ -940,8 +939,8 @@ pub fn get_default_settings() -> AppSettings {
         starred_words: Vec::new(),
         word_use_counts: HashMap::new(),
         dictionary_auto_add: false,
-        backtrack_enabled: default_backtrack_enabled(),
-        cleanup_level: CleanupLevel::default(),
+        backtrack_enabled: true,
+        cleanup_level: CleanupLevel::Light,
         style_tones: StyleTones::default(),
         app_category_rules: default_app_category_rules(),
     }
@@ -1238,9 +1237,17 @@ mod tests {
     }
 
     #[test]
+    fn fresh_installs_get_backtrack_and_light_cleanup() {
+        let settings = get_default_settings();
+        assert!(settings.backtrack_enabled);
+        assert_eq!(settings.cleanup_level, CleanupLevel::Light);
+    }
+
+    #[test]
     fn dictation_tool_settings_default_for_old_stores() {
-        // A store written before these fields existed still parses, with
-        // backtrack on and the editable app-category defaults filled in.
+        // A store written before these fields existed still parses. Text
+        // changing features stay off so an upgrade keeps the old output; the
+        // editable app-category defaults are filled in.
         let mut value = serde_json::to_value(get_default_settings()).unwrap();
         let object = value.as_object_mut().unwrap();
         for key in [
@@ -1256,10 +1263,10 @@ mod tests {
             object.remove(key);
         }
         let settings: AppSettings = serde_json::from_value(value).unwrap();
-        assert!(settings.backtrack_enabled);
+        assert!(!settings.backtrack_enabled);
         assert!(!settings.dictionary_auto_add);
         assert!(settings.snippets.is_empty());
-        assert_eq!(settings.cleanup_level, CleanupLevel::Light);
+        assert_eq!(settings.cleanup_level, CleanupLevel::None);
         assert_eq!(settings.style_tones, StyleTones::default());
         assert_eq!(settings.app_category_rules, default_app_category_rules());
     }

@@ -717,7 +717,9 @@
       "delete": "Delete",
       "empty": "No snippets yet.",
       "duplicate": "A snippet with the cue \"{{cue}}\" already exists",
-      "embeddedHint": "One-word cues only expand when said on their own."
+      "embeddedHint": "Only cues of two or more words can expand inside a longer dictation.",
+      "embeddedLabel": "Also expand inside a longer dictation",
+      "embeddedDescription": "Off by default, so the cue only expands when it is all you say."
     },
     "dictionary": {
       "title": "Dictionary",
@@ -759,7 +761,8 @@
           "light": "Light",
           "medium": "Medium",
           "high": "High"
-        }
+        },
+        "needsPostProcessing": "Post-processing is off, so this level currently runs as Light. Turn on post-processing in Advanced settings, then choose a provider under Post Process."
       },
       "tones": {
         "description": "The tone post-processing uses, chosen by the app you are dictating into.",

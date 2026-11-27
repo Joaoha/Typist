@@ -29,12 +29,14 @@ export const SnippetsSettings: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [cue, setCue] = useState("");
   const [expansion, setExpansion] = useState("");
+  const [embedded, setEmbedded] = useState(false);
   const busy = isUpdating("snippets");
 
   const resetForm = () => {
     setEditingId(null);
     setCue("");
     setExpansion("");
+    setEmbedded(false);
   };
 
   const handleSave = () => {
@@ -47,11 +49,16 @@ export const SnippetsSettings: React.FC = () => {
       toast.error(t("dictation.snippets.duplicate", { cue: trimmedCue }));
       return;
     }
+    // Embedded matching needs a cue of two or more words.
+    const canEmbed = key.includes(" ");
+    const fields = {
+      cue: trimmedCue,
+      expansion,
+      embedded: embedded && canEmbed,
+    };
     const next: Snippet[] = editingId
-      ? snippets.map((s) =>
-          s.id === editingId ? { ...s, cue: trimmedCue, expansion } : s,
-        )
-      : [...snippets, { id: newId(), cue: trimmedCue, expansion }];
+      ? snippets.map((s) => (s.id === editingId ? { ...s, ...fields } : s))
+      : [...snippets, { id: newId(), ...fields }];
     updateSetting("snippets", next);
     resetForm();
   };
@@ -60,6 +67,7 @@ export const SnippetsSettings: React.FC = () => {
     setEditingId(snippet.id);
     setCue(snippet.cue);
     setExpansion(snippet.expansion);
+    setEmbedded(snippet.embedded ?? false);
   };
 
   const handleDelete = (id: string) => {
@@ -93,11 +101,22 @@ export const SnippetsSettings: React.FC = () => {
               disabled={busy}
             />
           </label>
-          {singleWordCue && (
-            <p className="text-xs text-mid-gray">
-              {t("dictation.snippets.embeddedHint")}
-            </p>
-          )}
+          <label
+            className={`flex items-center gap-2 text-sm ${singleWordCue ? "opacity-50" : "cursor-pointer"}`}
+          >
+            <input
+              type="checkbox"
+              checked={embedded && !singleWordCue}
+              onChange={(e) => setEmbedded(e.target.checked)}
+              disabled={busy || singleWordCue}
+            />
+            <span>{t("dictation.snippets.embeddedLabel")}</span>
+          </label>
+          <p className="text-xs text-mid-gray">
+            {singleWordCue
+              ? t("dictation.snippets.embeddedHint")
+              : t("dictation.snippets.embeddedDescription")}
+          </p>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">
               {t("dictation.snippets.expansionLabel")}

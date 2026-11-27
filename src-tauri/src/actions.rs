@@ -13,6 +13,7 @@ use crate::security::redact::describe_text;
 use crate::security::secret_store::{KeyringBackend, SecretBackend};
 use crate::settings::{get_settings, AppSettings, APPLE_INTELLIGENCE_PROVIDER_ID};
 use crate::shortcut;
+use crate::text_pipeline::style::AppCategory;
 use crate::tray::{change_tray_icon, TrayIconState};
 use crate::utils::{
     self, show_processing_overlay, show_recording_overlay, show_transcribing_overlay,
@@ -656,20 +657,42 @@ pub(crate) struct ProcessedTranscription {
     /// HTML version of `final_text` when a formatted snippet was expanded,
     /// for pasting rich text alongside the plain text.
     pub rich_html: Option<String>,
+    /// Category of the app the dictation was made in (stored for retries).
+    pub app_category: AppCategory,
 }
 
-/// The style-tone instruction for the frontmost app, when an LLM step is
-/// about to run. Only the category is logged: app names and window titles
-/// are user content.
-fn style_instruction(settings: &AppSettings) -> Option<&'static str> {
-    use crate::text_pipeline::style::{app_identifier, categorize_app, tone_instruction};
+/// Where the app category for the style tone comes from.
+pub(crate) enum AppContext {
+    /// Live dictation: look at the frontmost app now.
+    Detect,
+    /// A retry: reuse the category recorded with the original dictation,
+    /// since the frontmost app is now Typist itself.
+    Known(AppCategory),
+}
+
+pub(crate) struct OutputOptions {
+    /// Count dictionary terms used (off for retries, which would recount).
+    pub count_dictionary_uses: bool,
+    pub app: AppContext,
+}
+
+impl OutputOptions {
+    pub(crate) fn live() -> Self {
+        OutputOptions {
+            count_dictionary_uses: true,
+            app: AppContext::Detect,
+        }
+    }
+}
+
+/// Category of the frontmost app. Only the category is ever logged: app
+/// names and window titles are user content.
+fn detect_app_category(settings: &AppSettings) -> AppCategory {
+    use crate::text_pipeline::style::{app_identifier, categorize_app};
     let identifier = crate::frontmost_app::frontmost_app()
         .map(|app| app_identifier(&app.process, app.title.as_deref()))
         .unwrap_or_default();
-    let category = categorize_app(&identifier, &settings.app_category_rules);
-    let tone = settings.style_tones.for_category(category);
-    debug!("Style: app category {:?}, tone {:?}", category, tone);
-    tone_instruction(tone)
+    categorize_app(&identifier, &settings.app_category_rules)
 }
 
 /// Count each dictionary term that appears in a finished dictation.
@@ -704,9 +727,24 @@ pub(crate) async fn process_transcription_output(
     transcription: &str,
     post_process: bool,
 ) -> ProcessedTranscription {
-    use crate::text_pipeline::{backtrack, cleanup, markdown, snippets};
+    process_transcription_output_with(app, transcription, post_process, OutputOptions::live()).await
+}
+
+/// [`process_transcription_output`] with explicit options (used by retry).
+pub(crate) async fn process_transcription_output_with(
+    app: &AppHandle,
+    transcription: &str,
+    post_process: bool,
+    options: OutputOptions,
+) -> ProcessedTranscription {
+    use crate::text_pipeline::{backtrack, cleanup, markdown, snippets, style};
 
     let settings = get_settings(app);
+    // Resolved first, while the dictation's target app is still in front.
+    let app_category = match options.app {
+        AppContext::Known(category) => category,
+        AppContext::Detect => detect_app_category(&settings),
+    };
     let mut final_text = transcription.to_string();
     let mut post_process_prompt: Option<String> = None;
 
@@ -740,7 +778,9 @@ pub(crate) async fn process_transcription_output(
             let llm_possible =
                 settings.post_process_enabled && settings.active_post_process_provider().is_some();
             if let Some(prompt) = prompt.filter(|_| llm_possible) {
-                let tone = style_instruction(&settings);
+                let tone = settings.style_tones.for_category(app_category);
+                debug!("Style: app category {:?}, tone {:?}", app_category, tone);
+                let tone = style::tone_instruction(tone);
                 let policy = crate::security::managed_policy::current();
                 if let Some(processed_text) = post_process_with_prompt(
                     &settings,
@@ -776,7 +816,9 @@ pub(crate) async fn process_transcription_output(
         final_text = markdown::to_plain(&md);
     }
 
-    record_dictionary_uses(app, &final_text);
+    if options.count_dictionary_uses {
+        record_dictionary_uses(app, &final_text);
+    }
 
     let post_processed_text = if final_text != transcription {
         Some(final_text.clone())
@@ -789,6 +831,7 @@ pub(crate) async fn process_transcription_output(
         post_processed_text,
         post_process_prompt,
         rich_html,
+        app_category,
     }
 }
 
@@ -995,14 +1038,24 @@ impl ShortcutAction for TranscribeAction {
 
                             // Save to history if WAV was saved
                             if wav_saved {
-                                if let Err(err) = hm.save_entry(
+                                match hm.save_entry(
                                     file_name,
                                     transcription,
                                     post_process,
                                     processed.post_processed_text.clone(),
                                     processed.post_process_prompt.clone(),
                                 ) {
-                                    error!("Failed to save history entry: {}", err);
+                                    Ok(entry) => {
+                                        if let Err(err) =
+                                            hm.set_app_category(entry.id, processed.app_category)
+                                        {
+                                            warn!(
+                                                "Failed to record dictation app category: {}",
+                                                err
+                                            );
+                                        }
+                                    }
+                                    Err(err) => error!("Failed to save history entry: {}", err),
                                 }
                             }
 

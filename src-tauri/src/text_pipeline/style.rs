@@ -16,6 +16,28 @@ pub enum AppCategory {
     Other,
 }
 
+impl AppCategory {
+    /// Stable storage name (same as the serialized form).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AppCategory::Personal => "personal",
+            AppCategory::WorkChat => "work_chat",
+            AppCategory::Email => "email",
+            AppCategory::Other => "other",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<AppCategory> {
+        match name {
+            "personal" => Some(AppCategory::Personal),
+            "work_chat" => Some(AppCategory::WorkChat),
+            "email" => Some(AppCategory::Email),
+            "other" => Some(AppCategory::Other),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum StyleTone {
@@ -265,6 +287,19 @@ mod tests {
             categorize_app("Slack", &[rule("  ", AppCategory::Email)]),
             AppCategory::Other
         );
+    }
+
+    #[test]
+    fn category_names_round_trip() {
+        for category in [
+            AppCategory::Personal,
+            AppCategory::WorkChat,
+            AppCategory::Email,
+            AppCategory::Other,
+        ] {
+            assert_eq!(AppCategory::from_name(category.as_str()), Some(category));
+        }
+        assert_eq!(AppCategory::from_name("nope"), None);
     }
 
     #[test]

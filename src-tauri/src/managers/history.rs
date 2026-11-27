@@ -1,5 +1,6 @@
 use crate::security::recording_paths::{is_app_generated_recording_name, recording_path};
 use crate::settings::RecordingRetentionPeriod;
+use crate::text_pipeline::style::AppCategory;
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Local, Utc};
 use log::{debug, error, info, warn};
@@ -44,6 +45,20 @@ static MIGRATIONS: &[M] = &[
     ),
     // Meeting mode: meetings and their transcribed segments.
     M::up(crate::managers::meeting::store::MEETINGS_MIGRATION),
+    // Dictation tools: the app category each dictation was made in, so a
+    // retry reuses its style instead of Typist's own window. Only the
+    // category is kept, never the app name or window title.
+    M::up(
+        "CREATE TABLE IF NOT EXISTS dictation_app_context (
+            history_id INTEGER PRIMARY KEY,
+            app_category TEXT NOT NULL
+        );
+        CREATE TRIGGER IF NOT EXISTS dictation_app_context_cleanup
+        AFTER DELETE ON transcription_history
+        BEGIN
+            DELETE FROM dictation_app_context WHERE history_id = OLD.id;
+        END;",
+    ),
 ];
 
 /// How often the background worker re-applies retention.
@@ -909,6 +924,30 @@ impl HistoryManager {
         }
 
         Ok(entry)
+    }
+
+    /// Remember the app category a dictation was made in (for retries).
+    pub fn set_app_category(&self, id: i64, category: AppCategory) -> Result<()> {
+        let conn = self.get_connection()?;
+        conn.execute(
+            "INSERT OR REPLACE INTO dictation_app_context (history_id, app_category)
+             VALUES (?1, ?2)",
+            params![id, category.as_str()],
+        )?;
+        Ok(())
+    }
+
+    /// The app category recorded for a dictation, if any.
+    pub fn get_app_category(&self, id: i64) -> Result<Option<AppCategory>> {
+        let conn = self.get_connection()?;
+        let value: Option<String> = conn
+            .query_row(
+                "SELECT app_category FROM dictation_app_context WHERE history_id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref().and_then(AppCategory::from_name))
     }
 }
 
