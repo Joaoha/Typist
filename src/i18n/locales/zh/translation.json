@@ -543,6 +543,10 @@
     "meetings": {
       "title": "会议",
       "untitled": "Untitled meeting",
+      "speaker": {
+        "you": "你",
+        "others": "其他人"
+      },
       "recorder": {
         "title": "Meeting recording",
         "description": "Records your microphone, and optionally your computer's audio, and transcribes it in chunks while the meeting runs.",

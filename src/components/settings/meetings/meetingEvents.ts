@@ -17,12 +17,22 @@ export const listenMeetingStatus = (cb: (status: MeetingStatus) => void) =>
 export const listenMeetingSegment = (cb: (segment: MeetingSegment) => void) =>
   listen<MeetingSegment>(MEETING_SEGMENT_EVENT, (event) => cb(event.payload));
 
-/** Insert a segment keeping time order and ignoring duplicates (same start). */
+/**
+ * Insert a segment keeping time order and ignoring duplicates (same start
+ * and speaker). The microphone and the system audio are transcribed
+ * separately, so two segments can start at the same time.
+ */
 export const mergeSegment = (
   segments: MeetingSegment[],
   segment: MeetingSegment,
 ): MeetingSegment[] => {
-  if (segments.some((s) => s.start_ms === segment.start_ms)) return segments;
+  const speaker = segment.speaker ?? null;
+  if (
+    segments.some(
+      (s) => s.start_ms === segment.start_ms && (s.speaker ?? null) === speaker,
+    )
+  )
+    return segments;
   return [...segments, segment].sort((a, b) => a.start_ms - b.start_ms);
 };
 

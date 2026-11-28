@@ -543,6 +543,10 @@
     "meetings": {
       "title": "Срещи",
       "untitled": "Untitled meeting",
+      "speaker": {
+        "you": "Вие",
+        "others": "Другите"
+      },
       "recorder": {
         "title": "Meeting recording",
         "description": "Records your microphone, and optionally your computer's audio, and transcribes it in chunks while the meeting runs.",

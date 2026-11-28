@@ -8,7 +8,8 @@ export type MockMeeting = {
   started_at: number;
   duration_secs: number;
   summary?: string | null;
-  segments?: { start_ms: number; text: string }[];
+  /** `speaker` is `"you"` or `"others"` when system audio was recorded. */
+  segments?: { start_ms: number; text: string; speaker?: string | null }[];
   notes?: { id: number; text: string; offset_seconds: number }[];
   screenshots?: {
     id: number;
@@ -131,13 +132,14 @@ export const installTauriMock = async (
       title: m.title,
       started_at: m.started_at,
       duration_secs: m.duration_secs,
-      system_audio: false,
+      system_audio: (m.segments ?? []).some((s) => s.speaker),
       summary: m.summary ?? null,
       segments: (m.segments ?? []).map((s) => ({
         meeting_id: m.id,
         start_ms: s.start_ms,
         end_ms: s.start_ms + 5000,
         text: s.text,
+        speaker: s.speaker ?? null,
       })),
       notes: (m.notes ?? []).map((n) => ({
         id: n.id,

@@ -49,6 +49,20 @@ const OLDER: MockMeeting = {
   notes: [{ id: 9, text: "Check the courier contract.", offset_seconds: 30 }],
 };
 
+/** A call recorded with system audio: each segment knows who spoke. */
+const CALL: MockMeeting = {
+  id: 3,
+  title: "Supplier call",
+  started_at: 1_764_300_000,
+  duration_secs: 2 * 60,
+  segments: [
+    { start_ms: 0, text: "Can you hear me?", speaker: "you" },
+    { start_ms: 2_000, text: "Yes, loud and clear.", speaker: "others" },
+    { start_ms: 4_000, text: "We have the quote.", speaker: "others" },
+    { start_ms: 4_000, text: "Great, send it over.", speaker: "you" },
+  ],
+};
+
 const PROJECTS: MockProject[] = [
   { id: "intune", name: "Intune rollout" },
   { id: "typist", name: "Typist" },
@@ -256,6 +270,81 @@ test.describe("Meeting detail", () => {
     expect(
       await mockCalls(page, "agent_system_dismiss_send_prompt"),
     ).toHaveLength(0);
+  });
+});
+
+test.describe("Speaker labels", () => {
+  const speakerLabels = (page: Page, testId: string) =>
+    page
+      .getByTestId(testId)
+      .getByTestId("timeline-row")
+      .evaluateAll((rows) =>
+        rows.map((row) => {
+          const label = row.querySelector("[data-testid='segment-speaker']");
+          return label?.textContent ?? null;
+        }),
+      );
+
+  test("a call's timeline names each speaker once per turn", async ({
+    page,
+  }) => {
+    await openMeetings(page, { meetings: [CALL] });
+    await page.getByTestId("meeting-row").first().click();
+    await expect(page.getByTestId("page-title")).toHaveText(CALL.title);
+
+    await expect(
+      page.getByTestId("meeting-timeline").getByTestId("timeline-row"),
+    ).toHaveCount(4);
+    // In time order; a second segment from the same side is not relabelled.
+    await expect
+      .poll(() => speakerLabels(page, "meeting-timeline"))
+      .toEqual(["You", "Others", null, "You"]);
+    const you = page
+      .getByTestId("meeting-timeline")
+      .locator("[data-speaker='you']")
+      .first();
+    await expect(you).toHaveClass(/text-accent-ink/);
+    await expect(
+      page.getByTestId("meeting-timeline").locator("[data-speaker='others']"),
+    ).toHaveClass(/text-muted/);
+  });
+
+  test("a microphone-only meeting has no speaker labels", async ({ page }) => {
+    await openMeeting(page, { meetings: [MEETING] });
+    await expect(
+      page.getByTestId("meeting-timeline").getByTestId("timeline-row"),
+    ).toHaveCount(10);
+    await expect(page.getByTestId("segment-speaker")).toHaveCount(0);
+  });
+
+  test("live segments from both sides show as they arrive", async ({
+    page,
+  }) => {
+    await openMeetings(page, {
+      meetings: [{ ...CALL, segments: CALL.segments?.slice(0, 1) }],
+      recordingMeetingId: CALL.id,
+    });
+    const transcript = page.getByTestId("live-transcript");
+    await expect(transcript.getByTestId("timeline-row")).toHaveCount(1);
+
+    // The two sources are transcribed apart, so two segments can share a
+    // start time; neither replaces the other.
+    for (const [text, speaker] of [
+      ["Morning, all set?", "others"],
+      ["Yes, starting now.", "you"],
+    ]) {
+      await mockEmit(page, "meeting-segment", {
+        meeting_id: CALL.id,
+        start_ms: 3_000,
+        end_ms: 6_000,
+        text,
+        speaker,
+      });
+    }
+    await expect(transcript.getByTestId("timeline-row")).toHaveCount(3);
+    await expect
+      .poll(() => speakerLabels(page, "live-transcript"))
+      .toEqual(["You", "Others", "You"]);
   });
 });
 

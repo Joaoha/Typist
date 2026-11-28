@@ -89,6 +89,33 @@ export const buildTimeline = (
   );
 };
 
+/** The speakers a segment can be labelled with. */
+export type SegmentSpeaker = "you" | "others";
+
+/** A segment's speaker, or `null` when it is unset or not one we know. */
+export const segmentSpeaker = (
+  segment: MeetingSegment,
+): SegmentSpeaker | null =>
+  segment.speaker === "you" || segment.speaker === "others"
+    ? segment.speaker
+    : null;
+
+/**
+ * For each item, whether it is a segment whose speaker label should show:
+ * the speaker is set and differs from the previous segment's, so a run of
+ * segments from one speaker is labelled once.
+ */
+export const speakerLabelShown = (items: TimelineItem[]): boolean[] => {
+  let previous: SegmentSpeaker | null = null;
+  return items.map((item) => {
+    if (item.kind !== "segment") return false;
+    const speaker = segmentSpeaker(item.segment);
+    const shown = speaker !== null && speaker !== previous;
+    previous = speaker;
+    return shown;
+  });
+};
+
 /** Keep the items a filter shows; the order is unchanged. */
 export const filterTimeline = (
   items: TimelineItem[],

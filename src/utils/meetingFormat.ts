@@ -96,13 +96,21 @@ export const formatOffsetMs = (ms: number): string =>
 
 /**
  * Plain-text transcript for copying: one `[m:ss] text` line per non-empty
- * segment, in time order.
+ * segment, in time order, led by `Label: ` when `speakerLabel` names the
+ * segment's speaker.
  */
-export const buildTranscriptText = (segments: MeetingSegment[]): string =>
+export const buildTranscriptText = (
+  segments: MeetingSegment[],
+  speakerLabel: (speaker: string) => string | null = () => null,
+): string =>
   [...segments]
     .sort((a, b) => a.start_ms - b.start_ms)
     .filter((seg) => seg.text.trim().length > 0)
-    .map((seg) => `[${formatOffsetMs(seg.start_ms)}] ${seg.text.trim()}`)
+    .map((seg) => {
+      const label = seg.speaker ? speakerLabel(seg.speaker) : null;
+      const who = label ? `${label}: ` : "";
+      return `[${formatOffsetMs(seg.start_ms)}] ${who}${seg.text.trim()}`;
+    })
     .join("\n");
 
 /**
