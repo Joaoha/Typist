@@ -4,19 +4,25 @@
 //!
 //! Pipeline:
 //! ```text
-//! mic capture ──┐ (native rate, mono)
-//!               ├─> mixer thread: resample to 16 kHz -> StreamMixer -> Chunker
-//! system audio ─┘                                                       │
-//!                         worker thread: TranscriptionManager::transcribe <┘
-//!                                        -> meeting_segments row + `meeting-segment` event
+//! mic capture ──┐ (native rate, mono)          ┌─> mic Chunker ────┐
+//!               ├─> chunker thread: resample ──┤                   ├─> queue
+//! system audio ─┘   to 16 kHz, align clocks    └─> system Chunker ─┘     │
+//!                worker thread: TranscriptionManager::transcribe per chunk <┘
+//!                  -> echo guard -> meeting_segments row + `meeting-segment` event
 //! ```
-//! Stopping closes the captures, which ends the mixer (it flushes the tail
-//! into a last chunk), which ends the worker once the queue is drained.
+//! The two sources are never mixed: each is chunked and transcribed on its
+//! own, so speech that overlaps is not lost to the louder voice, and every
+//! segment records who spoke (`you` for the microphone, `others` for the
+//! system audio; unset in microphone-only meetings). Chunks are short (a
+//! few seconds, cut at pauses), so the transcript follows the conversation.
+//! Stopping closes the captures, which ends the chunker thread (it flushes
+//! the tails into last chunks), which ends the worker once the queue is
+//! drained.
 //! Dictation keeps working meanwhile: it has its own recorder stream, and
 //! `TranscriptionManager::transcribe` serialises the two callers.
 
 pub mod chunker;
-pub mod mixer;
+pub mod sources;
 pub mod store;
 pub mod types;
 
@@ -43,7 +49,8 @@ use crate::managers::transcription::TranscriptionManager;
 use crate::settings::get_settings;
 use chunker::{AudioChunk, Chunker, ChunkerConfig};
 use log::{debug, error, info, warn};
-use mixer::StreamMixer;
+use sources::{next_job, ClockAligner, EchoGuard, QueueItem, Source, SourcedChunk};
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
@@ -75,9 +82,18 @@ pub(crate) fn emit_error(app: &AppHandle, kind: &'static str, detail: String) {
     }
 }
 
-/// How far one source may run ahead of the other before it is mixed against
-/// silence (0.5 s at 16 kHz).
-const MAX_MIX_LAG_SAMPLES: usize = WHISPER_SAMPLE_RATE as usize / 2;
+/// How far one source may run ahead of the other before the one behind is
+/// padded with silence (0.5 s at 16 kHz). Keeps both clocks on meeting time
+/// when a source stops delivering (WASAPI loopback is silent while nothing
+/// plays).
+const MAX_SOURCE_LAG_SAMPLES: usize = WHISPER_SAMPLE_RATE as usize / 2;
+/// When more than this much audio (20 s) is queued behind the next chunk,
+/// the worker is falling behind and merges queued chunks of one source into
+/// a single transcription call to catch up.
+const BACKLOG_SAMPLES: usize = WHISPER_SAMPLE_RATE as usize * 20;
+/// Longest merged transcription (30 s), so one call stays within what every
+/// engine handles well.
+const MAX_MERGED_SAMPLES: usize = WHISPER_SAMPLE_RATE as usize * 30;
 /// Chunks shorter than 1 s are padded (as dictation does) so every engine
 /// accepts them.
 const MIN_CHUNK_SAMPLES: usize = WHISPER_SAMPLE_RATE as usize;
@@ -92,7 +108,7 @@ enum AudioMsg {
 struct Running {
     mic: CaptureStream,
     system: Option<CaptureStream>,
-    mixer: JoinHandle<()>,
+    chunker: JoinHandle<()>,
     worker: JoinHandle<()>,
 }
 
@@ -280,8 +296,8 @@ impl MeetingManager {
             } else {
                 None
             };
-            // Only the capture callbacks hold senders now, so the mixer ends
-            // when the captures are closed.
+            // Only the capture callbacks hold senders now, so the chunker
+            // thread ends when the captures are closed.
             drop(audio_tx);
 
             let started_at = now_unix();
@@ -308,18 +324,26 @@ impl MeetingManager {
                     .unwrap_or_else(|| "off".to_string())
             );
 
-            let (chunk_tx, chunk_rx) = mpsc::channel::<AudioChunk>();
-            let mixer = std::thread::Builder::new()
-                .name("meeting-mixer".into())
-                .spawn(move || run_mixer(audio_rx, mic_rate, system_rate, chunk_tx))
-                .map_err(|e| format!("Failed to start the meeting mixer: {e}"))?;
+            let (queue_tx, queue_rx) = mpsc::channel::<QueueItem>();
+            let chunker = std::thread::Builder::new()
+                .name("meeting-chunker".into())
+                .spawn(move || run_chunker(audio_rx, mic_rate, system_rate, queue_tx))
+                .map_err(|e| format!("Failed to start the meeting chunker: {e}"))?;
 
             self.segments.store(0, Ordering::SeqCst);
             let worker_app = self.app.clone();
             let worker_segments = self.segments.clone();
             let worker = std::thread::Builder::new()
                 .name("meeting-transcriber".into())
-                .spawn(move || run_worker(worker_app, meeting_id, chunk_rx, worker_segments))
+                .spawn(move || {
+                    run_worker(
+                        worker_app,
+                        meeting_id,
+                        has_system,
+                        queue_rx,
+                        worker_segments,
+                    )
+                })
                 .map_err(|e| format!("Failed to start the meeting transcriber: {e}"))?;
 
             *session = Session {
@@ -332,7 +356,7 @@ impl MeetingManager {
                 running: Some(Running {
                     mic,
                     system,
-                    mixer,
+                    chunker,
                     worker,
                 }),
             };
@@ -372,15 +396,15 @@ impl MeetingManager {
         let Running {
             mic,
             system,
-            mixer,
+            chunker,
             worker,
         } = running;
-        // Closing the captures drops their senders, which lets the mixer
-        // flush its tail and exit, which in turn ends the worker's queue.
+        // Closing the captures drops their senders, which lets the chunker
+        // flush its tails and exit, which in turn ends the worker's queue.
         drop(mic);
         drop(system);
-        if mixer.join().is_err() {
-            error!("Meeting mixer thread panicked");
+        if chunker.join().is_err() {
+            error!("Meeting chunker thread panicked");
         }
         if worker.join().is_err() {
             error!("Meeting transcription thread panicked");
@@ -470,28 +494,43 @@ pub fn start_with_fallback(manager: &MeetingManager, source: &str) -> Result<(),
     }
 }
 
-/// Resample both sources to 16 kHz, mix them, and cut chunks. Ends (after
-/// flushing the tail) when every capture has been closed.
-fn run_mixer(
+fn tagged(source: Source, chunks: Vec<AudioChunk>) -> impl Iterator<Item = SourcedChunk> {
+    chunks
+        .into_iter()
+        .map(move |chunk| SourcedChunk { source, chunk })
+}
+
+/// Resample each source to 16 kHz and cut it into chunks with its own
+/// [`Chunker`], keeping the two clocks aligned. After each burst, tells the
+/// worker how far the system audio has been cut (for the echo guard). Ends
+/// (after flushing the tails) when every capture has been closed.
+fn run_chunker(
     audio_rx: mpsc::Receiver<AudioMsg>,
     mic_rate: u32,
     system_rate: Option<u32>,
-    chunk_tx: mpsc::Sender<AudioChunk>,
+    queue_tx: mpsc::Sender<QueueItem>,
 ) {
     let target = WHISPER_SAMPLE_RATE as usize;
     let frame = Duration::from_millis(30);
     let mut mic_rs = FrameResampler::new(mic_rate as usize, target, frame);
-    let mut system_rs = system_rate.map(|rate| FrameResampler::new(rate as usize, target, frame));
-    let mut mixer = StreamMixer::new(system_rs.is_some(), MAX_MIX_LAG_SAMPLES);
-    let mut chunker = Chunker::new(ChunkerConfig::default());
+    let mut mic = Chunker::new(ChunkerConfig::default());
+    let mut system = system_rate.map(|rate| {
+        (
+            FrameResampler::new(rate as usize, target, frame),
+            Chunker::new(ChunkerConfig::default()),
+        )
+    });
+    let mut aligner = ClockAligner::new(MAX_SOURCE_LAG_SAMPLES);
+    let mut committed_ms = 0;
+    let mut ready: Vec<SourcedChunk> = Vec::new();
 
-    let send = |chunks: Vec<AudioChunk>| {
-        for chunk in chunks {
+    let send = |items: &mut Vec<SourcedChunk>| {
+        for item in items.drain(..) {
             debug!(
-                "Meeting chunk ready: {}ms..{}ms",
-                chunk.start_ms, chunk.end_ms
+                "Meeting {:?} chunk ready: {}ms..{}ms",
+                item.source, item.chunk.start_ms, item.chunk.end_ms
             );
-            if chunk_tx.send(chunk).is_err() {
+            if queue_tx.send(QueueItem::Chunk(item)).is_err() {
                 warn!("Meeting transcriber is gone; dropping chunk");
             }
         }
@@ -499,105 +538,203 @@ fn run_mixer(
 
     for msg in audio_rx {
         match msg {
-            AudioMsg::Mic(samples) => {
-                mic_rs.push(&samples, |f: &[f32]| mixer.push_mic(f));
-            }
+            AudioMsg::Mic(samples) => mic_rs.push(&samples, |f: &[f32]| {
+                aligner.record(Source::Mic, f.len());
+                ready.extend(tagged(Source::Mic, mic.push(f)));
+            }),
             AudioMsg::System(samples) => {
-                if let Some(rs) = system_rs.as_mut() {
-                    rs.push(&samples, |f: &[f32]| mixer.push_system(f));
+                if let Some((rs, sys)) = system.as_mut() {
+                    rs.push(&samples, |f: &[f32]| {
+                        aligner.record(Source::System, f.len());
+                        ready.extend(tagged(Source::System, sys.push(f)));
+                    });
                 }
             }
         }
-        let mixed = mixer.drain();
-        if !mixed.is_empty() {
-            send(chunker.push(&mixed));
+        if let Some((_, sys)) = system.as_mut() {
+            if let Some((behind, gap)) = aligner.take_gap() {
+                let silence = vec![0.0; gap];
+                match behind {
+                    Source::Mic => ready.extend(tagged(Source::Mic, mic.push(&silence))),
+                    Source::System => ready.extend(tagged(Source::System, sys.push(&silence))),
+                }
+            }
+        }
+        send(&mut ready);
+        if let Some((_, sys)) = system.as_ref() {
+            let now = sys.committed_ms();
+            if now > committed_ms {
+                committed_ms = now;
+                if queue_tx.send(QueueItem::SystemCommitted(now)).is_err() {
+                    warn!("Meeting transcriber is gone");
+                }
+            }
         }
     }
 
-    // All captures closed: flush resamplers, mixer and chunker.
-    mic_rs.finish(|f: &[f32]| mixer.push_mic(f));
-    if let Some(rs) = system_rs.as_mut() {
-        rs.finish(|f: &[f32]| mixer.push_system(f));
+    // All captures closed: flush resamplers and chunkers. The worker
+    // releases whatever the echo guard still holds once the queue closes.
+    mic_rs.finish(|f: &[f32]| ready.extend(tagged(Source::Mic, mic.push(f))));
+    ready.extend(tagged(Source::Mic, mic.finish().into_iter().collect()));
+    if let Some((rs, sys)) = system.as_mut() {
+        rs.finish(|f: &[f32]| ready.extend(tagged(Source::System, sys.push(f))));
+        ready.extend(tagged(Source::System, sys.finish().into_iter().collect()));
     }
-    let rest = mixer.flush();
-    send(chunker.push(&rest));
-    if let Some(tail) = chunker.finish() {
-        send(vec![tail]);
-    }
-    debug!("Meeting mixer finished");
+    send(&mut ready);
+    debug!("Meeting chunker finished");
 }
 
-/// Transcribe chunks in order, store them as segments, and announce them.
+/// Transcribe one chunk. `None` when it failed (reported once per meeting)
+/// or produced no text.
+fn transcribe_chunk(
+    tm: &TranscriptionManager,
+    app: &AppHandle,
+    meeting_id: i64,
+    chunk: AudioChunk,
+    reported_failure: &mut bool,
+) -> Option<String> {
+    // The model may have been unloaded (idle timeout before the meeting,
+    // manual unload from the tray): load it the way dictation does.
+    if !tm.is_model_loaded() {
+        tm.initiate_model_load();
+    }
+    let AudioChunk {
+        start_ms,
+        end_ms,
+        samples: mut audio,
+    } = chunk;
+    if audio.len() < MIN_CHUNK_SAMPLES {
+        audio.resize(PADDED_CHUNK_SAMPLES, 0.0);
+    }
+    let text = match tm.transcribe(audio) {
+        Ok(text) => text.trim().to_string(),
+        Err(e) => {
+            error!(
+                "Meeting {} chunk {}ms..{}ms failed to transcribe: {}",
+                meeting_id, start_ms, end_ms, e
+            );
+            // A missing model fails every chunk, and one toast is enough.
+            if !*reported_failure {
+                *reported_failure = true;
+                emit_error(app, "transcription_failed", e.to_string());
+            }
+            return None;
+        }
+    };
+    if text.is_empty() {
+        debug!(
+            "Meeting {} chunk {}ms..{}ms produced no text",
+            meeting_id, start_ms, end_ms
+        );
+        return None;
+    }
+    Some(text)
+}
+
+/// Store a segment and announce it.
+fn publish_segment(
+    app: &AppHandle,
+    hm: &HistoryManager,
+    segments: &AtomicU32,
+    segment: &MeetingSegment,
+) {
+    if let Err(e) = hm
+        .open_connection()
+        .and_then(|mut conn| store::insert_segment(&mut conn, segment))
+    {
+        error!(
+            "Failed to save meeting {} segment: {}",
+            segment.meeting_id, e
+        );
+        return;
+    }
+    segments.fetch_add(1, Ordering::SeqCst);
+
+    if let Err(e) = app.emit(SEGMENT_EVENT, segment) {
+        warn!("Failed to emit {}: {}", SEGMENT_EVENT, e);
+    }
+    if let Some(manager) = app.try_state::<Arc<MeetingManager>>() {
+        let status = manager.status();
+        if let Err(e) = app.emit(STATUS_EVENT, &status) {
+            warn!("Failed to emit {}: {}", STATUS_EVENT, e);
+        }
+    }
+}
+
+/// Transcribe queued chunks, store them as segments, and announce them.
+/// With separate sources, microphone segments pass the echo guard first.
 fn run_worker(
     app: AppHandle,
     meeting_id: i64,
-    chunk_rx: mpsc::Receiver<AudioChunk>,
+    separate_sources: bool,
+    queue_rx: mpsc::Receiver<QueueItem>,
     segments: Arc<AtomicU32>,
 ) {
     let tm = app.state::<Arc<TranscriptionManager>>().inner().clone();
     let hm = app.state::<Arc<HistoryManager>>().inner().clone();
-    // Report only the first failure per meeting: a missing model fails every
-    // chunk, and one toast is enough to tell the user.
     let mut reported_failure = false;
+    let mut queue: VecDeque<QueueItem> = VecDeque::new();
+    let mut guard = EchoGuard::new();
+    let publish = |segment: &MeetingSegment| publish_segment(&app, &hm, &segments, segment);
 
-    for chunk in chunk_rx {
-        // The model may have been unloaded (idle timeout before the meeting,
-        // manual unload from the tray): load it the way dictation does.
-        if !tm.is_model_loaded() {
-            tm.initiate_model_load();
+    loop {
+        if queue.is_empty() {
+            match queue_rx.recv() {
+                Ok(item) => queue.push_back(item),
+                Err(_) => break,
+            }
         }
-
-        let mut audio = chunk.samples;
-        if audio.len() < MIN_CHUNK_SAMPLES {
-            audio.resize(PADDED_CHUNK_SAMPLES, 0.0);
-        }
-
-        let text = match tm.transcribe(audio) {
-            Ok(text) => text.trim().to_string(),
-            Err(e) => {
-                error!(
-                    "Meeting {} chunk {}ms..{}ms failed to transcribe: {}",
-                    meeting_id, chunk.start_ms, chunk.end_ms, e
-                );
-                if !reported_failure {
-                    reported_failure = true;
-                    emit_error(&app, "transcription_failed", e.to_string());
+        queue.extend(queue_rx.try_iter());
+        let Some(item) = next_job(&mut queue, BACKLOG_SAMPLES, MAX_MERGED_SAMPLES) else {
+            continue;
+        };
+        match item {
+            QueueItem::SystemCommitted(ms) => {
+                for segment in guard.system_committed(ms) {
+                    publish(&segment);
                 }
-                continue;
             }
-        };
-        if text.is_empty() {
-            debug!(
-                "Meeting {} chunk {}ms..{}ms produced no text",
-                meeting_id, chunk.start_ms, chunk.end_ms
-            );
-            continue;
-        }
-
-        let segment = MeetingSegment {
-            meeting_id,
-            start_ms: chunk.start_ms,
-            end_ms: chunk.end_ms,
-            text,
-        };
-        if let Err(e) = hm
-            .open_connection()
-            .and_then(|mut conn| store::insert_segment(&mut conn, &segment))
-        {
-            error!("Failed to save meeting {} segment: {}", meeting_id, e);
-            continue;
-        }
-        segments.fetch_add(1, Ordering::SeqCst);
-
-        if let Err(e) = app.emit(SEGMENT_EVENT, &segment) {
-            warn!("Failed to emit {}: {}", SEGMENT_EVENT, e);
-        }
-        if let Some(manager) = app.try_state::<Arc<MeetingManager>>() {
-            let status = manager.status();
-            if let Err(e) = app.emit(STATUS_EVENT, &status) {
-                warn!("Failed to emit {}: {}", STATUS_EVENT, e);
+            QueueItem::Chunk(SourcedChunk { source, chunk }) => {
+                let (start_ms, end_ms) = (chunk.start_ms, chunk.end_ms);
+                if !queue.is_empty() {
+                    debug!(
+                        "Meeting {} transcribing {:?} {}ms..{}ms ({} queued)",
+                        meeting_id,
+                        source,
+                        start_ms,
+                        end_ms,
+                        queue.len()
+                    );
+                }
+                let Some(text) =
+                    transcribe_chunk(&tm, &app, meeting_id, chunk, &mut reported_failure)
+                else {
+                    continue;
+                };
+                let segment = MeetingSegment {
+                    meeting_id,
+                    start_ms,
+                    end_ms,
+                    text,
+                    speaker: source.speaker(separate_sources),
+                };
+                match (separate_sources, source) {
+                    (false, _) => publish(&segment),
+                    (true, Source::System) => {
+                        publish(&segment);
+                        guard.add_system(segment);
+                    }
+                    (true, Source::Mic) => {
+                        for segment in guard.hold_mic(segment) {
+                            publish(&segment);
+                        }
+                    }
+                }
             }
         }
+    }
+    for segment in guard.finish() {
+        publish(&segment);
     }
     debug!("Meeting {} transcriber finished", meeting_id);
 }

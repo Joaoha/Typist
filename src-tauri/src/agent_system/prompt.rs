@@ -190,6 +190,8 @@ mod tests {
             .expect("migrate notes");
         conn.execute_batch(assets::MEETING_ASSET_TITLE_MIGRATION)
             .expect("migrate asset titles");
+        conn.execute_batch(store::MEETING_SEGMENT_SPEAKER_MIGRATION)
+            .expect("migrate segment speakers");
         conn
     }
 
@@ -289,6 +291,7 @@ mod tests {
             start_ms: 0,
             end_ms: 90_000,
             text: "hello".to_string(),
+            speaker: None,
         };
         store::insert_segment(&mut c, &segment).unwrap();
         notes::add_note(&c, id, "one", notes::NoteOffset::End, 0).unwrap();
@@ -324,6 +327,7 @@ mod tests {
             start_ms: 0,
             end_ms: 1000,
             text: "   ".to_string(),
+            speaker: None,
         };
         store::insert_segment(&mut c, &segment).unwrap();
         // Notes alone do not make a transcript.

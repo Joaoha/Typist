@@ -12,12 +12,15 @@ use super::contract::TranscriptRequest;
 use super::images::ImageAttachment;
 use super::types::{AgentSystemError, AgentSystemTranscriptKind};
 use crate::managers::meeting::assets::note_markdown;
+use crate::managers::meeting::types::speaker_label;
 use chrono::{DateTime, SecondsFormat, Utc};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftSegment {
     pub start_ms: u64,
     pub text: String,
+    /// Meetings only: who spoke (`you` or `others`), when known.
+    pub speaker: Option<String>,
 }
 
 /// A note the user typed, placed in the timeline at its offset.
@@ -237,11 +240,12 @@ pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> St
             next_extra += 1;
         }
         if with_offsets {
-            out.push_str(&format!(
-                "**[{}]** {}\n\n",
-                format_offset(segment.start_ms),
-                segment.text.trim()
-            ));
+            out.push_str(&format!("**[{}]** ", format_offset(segment.start_ms)));
+            if let Some(speaker) = speaker_label(segment.speaker.as_deref()) {
+                out.push_str(&format!("**{speaker}:** "));
+            }
+            out.push_str(segment.text.trim());
+            out.push_str("\n\n");
         } else {
             out.push_str(segment.text.trim());
             out.push_str("\n\n");
@@ -318,14 +322,17 @@ mod tests {
                 DraftSegment {
                     start_ms: 0,
                     text: "Hello all.".into(),
+                    speaker: None,
                 },
                 DraftSegment {
                     start_ms: 65_000,
                     text: "  ".into(),
+                    speaker: None,
                 },
                 DraftSegment {
                     start_ms: 90_500,
                     text: "Next item.".into(),
+                    speaker: None,
                 },
             ],
             notes: Vec::new(),
@@ -369,6 +376,19 @@ mod tests {
 **[00:00]** Hello all.\n\n\
 **[01:30]** Next item.\n";
         assert_eq!(md, expected);
+    }
+
+    #[test]
+    fn meeting_segments_carry_their_speaker() {
+        let mut draft = meeting();
+        draft.segments[0].speaker = Some("you".into());
+        draft.segments[2].speaker = Some("others".into());
+        let md = build_markdown(&draft, &[]);
+        let transcript = md.split("## Transcript\n\n").nth(1).unwrap();
+        assert_eq!(
+            transcript,
+            "**[00:00]** **You:** Hello all.\n\n**[01:30]** **Others:** Next item.\n"
+        );
     }
 
     #[test]
@@ -499,6 +519,7 @@ mod tests {
             segments: vec![DraftSegment {
                 start_ms: 0,
                 text: "Cleaned text.".into(),
+                speaker: None,
             }],
             notes: Vec::new(),
             original_text: Some("cleaned text um".into()),
@@ -554,6 +575,7 @@ cleaned text um\n";
         draft.segments = vec![DraftSegment {
             start_ms: 0,
             text: "x".repeat(MAX_MARKDOWN_CHARS + 1),
+            speaker: None,
         }];
         assert_eq!(
             build_transcript_request(&draft, "p", "i", &[]).err(),

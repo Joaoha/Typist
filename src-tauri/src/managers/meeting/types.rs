@@ -51,12 +51,34 @@ pub struct MeetingSummary {
     pub screenshot_count: u32,
 }
 
+/// [`MeetingSegment::speaker`] of what the microphone picked up when the
+/// meeting also recorded system audio: the user.
+pub const SPEAKER_YOU: &str = "you";
+/// [`MeetingSegment::speaker`] of the system audio: the other people on the
+/// call.
+pub const SPEAKER_OTHERS: &str = "others";
+
+/// How a stored speaker reads in exported text (Markdown, summaries, Agent
+/// System). `None` when the speaker is unset or unknown.
+pub fn speaker_label(speaker: Option<&str>) -> Option<&'static str> {
+    match speaker? {
+        SPEAKER_YOU => Some("You"),
+        SPEAKER_OTHERS => Some("Others"),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 pub struct MeetingSegment {
     pub meeting_id: i64,
     pub start_ms: u64,
     pub end_ms: u64,
     pub text: String,
+    /// Who spoke: [`SPEAKER_YOU`] (microphone) or [`SPEAKER_OTHERS`] (system
+    /// audio). Unset for microphone-only meetings, where one microphone
+    /// hears everyone in the room, and for meetings recorded before this
+    /// was tracked.
+    pub speaker: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
