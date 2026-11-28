@@ -158,7 +158,7 @@ For translation contribution guidelines, see [CONTRIBUTING_TRANSLATIONS.md](CONT
 
 ## Design System
 
-**Page frame.** Every main section renders `Page` from `src/components/shell/Page.tsx` as its root (`title`, optional `sub`, optional `actions`, `children`). It owns the scroll area, the centred column (`max-w-[1040px] px-10`) and the 104px header, so titles and content start in the same place on every page. Never add another `max-w-*` wrapper or page heading inside a page. Settings tabs render inside the Settings page and add no frame of their own. `tests/shell.spec.ts` checks this.
+**Page frame.** Every main section renders `Page` from `src/components/shell/Page.tsx` as its root (`title`, optional `sub`, optional `actions`, `children`). It owns the scroll area, the centred column (`max-w-[1440px] px-10 2xl:px-14`; prose inside keeps its own `max-w-[60ch]`–`[70ch]` measure) and the 104px header, so titles and content start in the same place on every page. Never add another `max-w-*` wrapper or page heading inside a page. Settings tabs render inside the Settings page and add no frame of their own. `tests/shell.spec.ts` checks this.
 
 **Tokens.** Colours come from `src/styles/tokens.css`, keyed on `data-theme` on `:root` (four colourways, each with a light and a dark palette). Use the Tailwind names, not hex values:
 

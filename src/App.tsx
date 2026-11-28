@@ -353,7 +353,7 @@ function App() {
         {/* Each section renders the shared Page frame, which owns the
             scroll area, the column and the header. */}
         <main className="flex min-w-0 flex-1 flex-col bg-surface">
-          <div className="mx-auto w-full max-w-[1040px] shrink-0 px-10 pt-4 empty:hidden">
+          <div className="mx-auto w-full max-w-[1440px] shrink-0 px-10 2xl:px-14 pt-4 empty:hidden">
             <AccessibilityPermissions />
           </div>
           <NavigationContext.Provider value={navigation}>

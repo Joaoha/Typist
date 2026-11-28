@@ -31,7 +31,7 @@ export const Page: React.FC<PageProps> = ({
     data-testid="page"
     className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
   >
-    <div className="mx-auto w-full max-w-[1040px] px-10 pb-16">
+    <div className="mx-auto w-full max-w-[1440px] px-10 2xl:px-14 pb-16">
       <header className="flex h-[104px] items-start justify-between gap-6 border-b border-line pt-[26px]">
         <div className="min-w-0">
           <h1
