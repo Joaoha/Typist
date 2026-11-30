@@ -214,6 +214,36 @@ pub struct WireCalendarEvent {
     pub join_url: Option<String>,
     #[serde(default)]
     pub provider: String,
+    /// Invitees, when the server reports them (older servers do not).
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub attendees: Vec<WireAttendee>,
+    /// Whether the event is an online meeting (Teams, Zoom, ...), when known.
+    #[serde(default)]
+    pub is_online_meeting: Option<bool>,
+}
+
+/// One invitee of a calendar event.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WireAttendee {
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub name: String,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub is_organizer: bool,
+    /// `accepted`, `declined`, `tentative`, `none`, ... as the calendar says.
+    #[serde(default)]
+    pub response: Option<String>,
+}
+
+/// A JSON `null` reads as the type's default.
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 #[derive(Clone, Deserialize)]
@@ -376,6 +406,51 @@ mod tests {
         let cal: CalendarResponse =
             serde_json::from_value(json!({"connected": false, "events": []})).unwrap();
         assert!(!cal.connected);
+    }
+
+    #[test]
+    fn calendar_events_parse_with_and_without_attendees() {
+        let cal: CalendarResponse = serde_json::from_value(json!({
+            "connected": true,
+            "events": [
+                {
+                    "id": "e1",
+                    "title": "Sync",
+                    "start": "2026-11-30T09:00:00Z",
+                    "end": "2026-11-30T09:30:00Z",
+                    "joinUrl": "https://teams.microsoft.com/l/meetup-join/x",
+                    "provider": "microsoft",
+                    "isOnlineMeeting": true,
+                    "attendees": [
+                        {"name": "Priya Shah", "email": "priya@example.com",
+                         "isOrganizer": true, "response": "accepted"},
+                        {"name": null, "email": null, "isOrganizer": null},
+                        {"name": "Room 4"}
+                    ]
+                },
+                {"id": 7, "title": "Old server", "start": "", "end": "",
+                 "attendees": null}
+            ]
+        }))
+        .unwrap();
+        let first = &cal.events[0];
+        assert_eq!(first.is_online_meeting, Some(true));
+        assert_eq!(first.attendees.len(), 3);
+        assert_eq!(
+            first.attendees[0],
+            WireAttendee {
+                name: "Priya Shah".into(),
+                email: Some("priya@example.com".into()),
+                is_organizer: true,
+                response: Some("accepted".into()),
+            }
+        );
+        assert_eq!(first.attendees[1], WireAttendee::default());
+        assert_eq!(first.attendees[2].email, None);
+        let second = &cal.events[1];
+        assert_eq!(second.id, "7");
+        assert!(second.attendees.is_empty());
+        assert_eq!(second.is_online_meeting, None);
     }
 
     #[test]

@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "You",
-        "others": "Others"
+        "others": "Others",
+        "numbered": "Speaker {{n}}",
+        "rename": "Name this speaker",
+        "pickerTitle": "Who is this?",
+        "typeName": "Type a name",
+        "save": "Save name",
+        "reset": "Use the default name",
+        "appliesToAll": "Renames everything this speaker said.",
+        "renameError": "Could not rename the speaker: {{error}}",
+        "with": "With: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

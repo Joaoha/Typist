@@ -74,6 +74,9 @@ static MIGRATIONS: &[M] = &[
     M::up(crate::managers::meeting::assets::MEETING_ASSET_TITLE_MIGRATION),
     // Meeting mode: who spoke each segment (microphone or system audio).
     M::up(crate::managers::meeting::store::MEETING_SEGMENT_SPEAKER_MIGRATION),
+    // Meeting mode: named speakers per meeting (segments point at one), and
+    // the matched calendar event with its attendees.
+    M::up(crate::managers::meeting::speakers::MEETING_SPEAKERS_MIGRATION),
 ];
 
 /// Per-dictation statistics (counts only, never text), keyed by the history

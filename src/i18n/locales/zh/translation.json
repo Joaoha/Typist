@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "你",
-        "others": "其他人"
+        "others": "其他人",
+        "numbered": "发言人 {{n}}",
+        "rename": "为此发言人命名",
+        "pickerTitle": "这是谁?",
+        "typeName": "输入姓名",
+        "save": "保存姓名",
+        "reset": "使用默认名称",
+        "appliesToAll": "将重命名此发言人说的所有内容。",
+        "renameError": "无法重命名发言人:{{error}}",
+        "with": "参与者:{{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

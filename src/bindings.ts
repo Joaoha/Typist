@@ -918,6 +918,33 @@ async renameMeeting(id: number, title: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * A meeting's speakers, its matched calendar event and its attendees. The
+ * live view reads this when it attaches to a running meeting; changes
+ * arrive as `meeting-people-changed` events.
+ */
+async getMeetingPeople(meetingId: number) : Promise<Result<MeetingPeople, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_meeting_people", { meetingId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Name a speaker; every segment it said shows the new name. `name` of
+ * `null` (or blank) resets it to its default label ("You", "Others").
+ * `email` is set when the name was picked from the attendees. Returns the
+ * meeting's people, also announced as a `meeting-people-changed` event.
+ */
+async renameMeetingSpeaker(speakerId: number, name: string | null, email: string | null) : Promise<Result<MeetingPeople, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("rename_meeting_speaker", { speakerId, name, email }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async summariseMeeting(id: number) : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("summarise_meeting", { id }) };
@@ -1723,7 +1750,24 @@ export type MeetingAutoRecordApps = { teams: boolean; zoom: boolean; meet: boole
  * What to do when a call is detected.
  */
 export type MeetingAutoRecordMode = "off" | "ask" | "always"
-export type MeetingDetail = { id: number; title: string; started_at: number; duration_secs: number; system_audio: boolean; segments: MeetingSegment[]; summary: string | null }
+/**
+ * A person invited to the calendar event matched to a meeting.
+ */
+export type MeetingAttendee = { id: number; meeting_id: number; name: string; email: string | null; is_organizer: boolean;
+/**
+ * The invitation response as the calendar reports it (`accepted`,
+ * `declined`, `tentative`, `none`), when known.
+ */
+response: string | null;
+/**
+ * This is the user (matched on the paired account's email).
+ */
+is_self: boolean }
+export type MeetingDetail = { id: number; title: string; started_at: number; duration_secs: number; system_audio: boolean; segments: MeetingSegment[]; summary: string | null;
+/**
+ * Title of the matched calendar event, when one was matched.
+ */
+calendar_event_title: string | null; speakers: MeetingSpeaker[]; attendees: MeetingAttendee[] }
 /**
  * A note the user typed during or after a meeting. It sits in the meeting's
  * timeline at its offset, between transcript segments and screenshots.
@@ -1742,14 +1786,53 @@ created_at: number;
  */
 updated_at: number }
 export type MeetingScreenshotTarget = "region" | "screen" | "active_window"
-export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string;
 /**
- * Who spoke: [`SPEAKER_YOU`] (microphone) or [`SPEAKER_OTHERS`] (system
- * audio). Unset for microphone-only meetings, where one microphone
- * hears everyone in the room, and for meetings recorded before this
- * was tracked.
+ * The people side of a meeting: its speakers, and the calendar event and
+ * attendees it was matched to. Sent with the `meeting-people-changed`
+ * event whenever any of it changes.
  */
-speaker: string | null }
+export type MeetingPeople = { meeting_id: number;
+/**
+ * The meeting's title as stored now (a calendar match can set it).
+ */
+title: string;
+/**
+ * Title of the matched calendar event, when one was matched.
+ */
+calendar_event_title: string | null; speakers: MeetingSpeaker[]; attendees: MeetingAttendee[] }
+export type MeetingSegment = {
+/**
+ * Row id (0 for a segment that is not stored yet).
+ */
+id: number; meeting_id: number; start_ms: number; end_ms: number; text: string;
+/**
+ * The capture channel: [`SPEAKER_YOU`] (microphone) or
+ * [`SPEAKER_OTHERS`] (system audio). Never changes after capture. Unset
+ * for microphone-only meetings, where one microphone hears everyone in
+ * the room, and for meetings recorded before this was tracked.
+ */
+speaker: string | null;
+/**
+ * Who said it: a [`MeetingSpeaker`] of this meeting. Starts as the
+ * channel's speaker and may be reassigned (captions, voice clustering).
+ */
+speaker_id: number | null }
+/**
+ * One voice (or group of voices) in a meeting. Segments point at a speaker
+ * through [`MeetingSegment::speaker_id`], so renaming a speaker renames
+ * every segment it said, and a segment can be moved to another speaker.
+ */
+export type MeetingSpeaker = { id: number; meeting_id: number;
+/**
+ * Unique within the meeting: `you`, `others`, `caption:<name>`,
+ * `voice:<n>`.
+ */
+key: string;
+/**
+ * The name to show. `null` when no name is known: the UI then shows
+ * the default label for the key ("You", "Others", "Speaker n").
+ */
+display_name: string | null; source: SpeakerSource; email: string | null }
 export type MeetingState = "idle" | "recording" | "finalising"
 export type MeetingStatus = { state: MeetingState; meeting_id: number | null; started_at: number | null; elapsed_secs: number; system_audio: boolean; segments_transcribed: number }
 export type MeetingSummary = { id: number; title: string; started_at: number; duration_secs: number; preview: string; has_summary: boolean; 
@@ -1827,6 +1910,35 @@ data_base64: string }
 export type SnipSelection = { x: number; y: number; width: number; height: number; view_width: number; view_height: number }
 export type Snippet = { id: string; cue: string; expansion: string; embedded?: boolean }
 export type SoundTheme = "marimba" | "pop" | "custom"
+/**
+ * Where a [`MeetingSpeaker`]'s name came from. Stored as the lowercase
+ * string in `meeting_speakers.source`.
+ */
+export type SpeakerSource =
+/**
+ * The user's own microphone (`you`); named from the paired account.
+ */
+"self" |
+/**
+ * Everyone heard through system audio (`others`), not yet named.
+ */
+"system" |
+/**
+ * Named from the matched calendar event's attendees.
+ */
+"calendar" |
+/**
+ * Named by the user. Automatic sources never overwrite this.
+ */
+"user" |
+/**
+ * Named from Teams live captions.
+ */
+"captions" |
+/**
+ * Found by local voice clustering.
+ */
+"voice"
 export type StyleTone = "neutral" | "formal" | "casual" | "very_casual"
 export type StyleTones = { personal: StyleTone; work_chat: StyleTone; email: StyleTone; other: StyleTone }
 export type Transform = { id: string; name: string; prompt: string; built_in: boolean }

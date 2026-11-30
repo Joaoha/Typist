@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Siz",
-        "others": "Diğerleri"
+        "others": "Diğerleri",
+        "numbered": "Konuşmacı {{n}}",
+        "rename": "Bu konuşmacıyı adlandır",
+        "pickerTitle": "Bu kim?",
+        "typeName": "Bir ad yazın",
+        "save": "Adı kaydet",
+        "reset": "Varsayılan adı kullan",
+        "appliesToAll": "Bu konuşmacının söylediği her şeyi yeniden adlandırır.",
+        "renameError": "Konuşmacı yeniden adlandırılamadı: {{error}}",
+        "with": "Katılımcılar: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

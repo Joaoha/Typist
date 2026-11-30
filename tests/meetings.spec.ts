@@ -309,6 +309,133 @@ test.describe("Speaker labels", () => {
     ).toHaveClass(/text-muted/);
   });
 
+  test("a speaker named from the invite shows its name, and the header lists who else was invited", async ({
+    page,
+  }) => {
+    const oneOnOne: MockMeeting = {
+      ...CALL,
+      speakerNames: { you: "Sam Example", others: "Priya Shah" },
+      attendees: [
+        { name: "Sam Example", email: "sam@example.com", is_self: true },
+        { name: "Priya Shah", email: "priya@example.com" },
+        { name: "Lee Chan", email: "lee@example.com", response: "declined" },
+      ],
+    };
+    await openMeetings(page, { meetings: [oneOnOne] });
+    await page.getByTestId("meeting-row").first().click();
+    await expect
+      .poll(() => speakerLabels(page, "meeting-timeline"))
+      .toEqual(["Sam Example", "Priya Shah", null, "Sam Example"]);
+    // The user and declined invitees are left out.
+    await expect(page.getByTestId("meeting-attendees")).toHaveText(
+      "With: Priya Shah",
+    );
+  });
+
+  test("clicking a speaker renames every line it said", async ({ page }) => {
+    const group: MockMeeting = {
+      ...CALL,
+      attendees: [
+        { name: "Sam Example", email: "sam@example.com", is_self: true },
+        { name: "Priya Shah", email: "priya@example.com" },
+        { name: "Lee Chan", email: "lee@example.com" },
+      ],
+    };
+    await openMeetings(page, { meetings: [group] });
+    await page.getByTestId("meeting-row").first().click();
+    await expect(page.getByTestId("meeting-attendees")).toHaveText(
+      "With: Priya Shah, Lee Chan",
+    );
+    const timeline = page.getByTestId("meeting-timeline");
+
+    // Pick an invitee: only the other people are offered for "Others".
+    await timeline.locator("[data-speaker='others']").click();
+    const picker = page.getByTestId("speaker-picker");
+    await expect(picker.getByTestId("speaker-picker-attendee")).toHaveText([
+      /Priya Shah/,
+      /Lee Chan/,
+    ]);
+    await picker
+      .getByTestId("speaker-picker-attendee")
+      .filter({ hasText: "Lee Chan" })
+      .click();
+    await expect(picker).toHaveCount(0);
+    await expect
+      .poll(() => speakerLabels(page, "meeting-timeline"))
+      .toEqual(["You", "Lee Chan", null, "You"]);
+    const [picked] = await mockCalls(page, "rename_meeting_speaker");
+    expect(picked.args).toEqual({
+      speakerId: 302,
+      name: "Lee Chan",
+      email: "lee@example.com",
+    });
+
+    // Or type a name.
+    await timeline.locator("[data-speaker='you']").first().click();
+    await page.getByTestId("speaker-picker-input").fill("Sam");
+    await page.getByTestId("speaker-picker-input").press("Enter");
+    await expect
+      .poll(() => speakerLabels(page, "meeting-timeline"))
+      .toEqual(["Sam", "Lee Chan", null, "Sam"]);
+
+    // And go back to the default label.
+    await timeline.locator("[data-speaker='others']").click();
+    await page.getByTestId("speaker-picker-reset").click();
+    await expect
+      .poll(() => speakerLabels(page, "meeting-timeline"))
+      .toEqual(["Sam", "Others", null, "Sam"]);
+  });
+
+  test("speakers renamed during a live meeting update its transcript", async ({
+    page,
+  }) => {
+    await openMeetings(page, {
+      meetings: [{ ...CALL, segments: CALL.segments?.slice(0, 2) }],
+      recordingMeetingId: CALL.id,
+    });
+    const transcript = page.getByTestId("live-transcript");
+    await expect
+      .poll(() => speakerLabels(page, "live-transcript"))
+      .toEqual(["You", "Others"]);
+    // The calendar match finishing a moment after the start.
+    await mockEmit(page, "meeting-people-changed", {
+      meeting_id: CALL.id,
+      title: "Supplier call",
+      calendar_event_title: "Supplier call",
+      speakers: [
+        {
+          id: 301,
+          meeting_id: CALL.id,
+          key: "you",
+          display_name: "Sam Example",
+          source: "self",
+          email: null,
+        },
+        {
+          id: 302,
+          meeting_id: CALL.id,
+          key: "others",
+          display_name: "Priya Shah",
+          source: "calendar",
+          email: "priya@example.com",
+        },
+      ],
+      attendees: [],
+    });
+    await expect
+      .poll(() => speakerLabels(page, "live-transcript"))
+      .toEqual(["Sam Example", "Priya Shah"]);
+
+    // Renaming answers with what the (mocked) backend stores, which never
+    // had the calendar names above.
+    await transcript.locator("[data-speaker='others']").click();
+    await page.getByTestId("speaker-picker-input").fill("Priya");
+    await page.getByTestId("speaker-picker-input").press("Enter");
+    await expect
+      .poll(() => speakerLabels(page, "live-transcript"))
+      .toEqual(["You", "Priya"]);
+  });
+
   test("a microphone-only meeting has no speaker labels", async ({ page }) => {
     await openMeeting(page, { meetings: [MEETING] });
     await expect(

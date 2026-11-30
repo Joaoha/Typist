@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "あなた",
-        "others": "相手"
+        "others": "相手",
+        "numbered": "話者 {{n}}",
+        "rename": "この話者に名前を付ける",
+        "pickerTitle": "これは誰ですか?",
+        "typeName": "名前を入力",
+        "save": "名前を保存",
+        "reset": "既定の名前に戻す",
+        "appliesToAll": "この話者の発言すべての名前が変わります。",
+        "renameError": "話者の名前を変更できませんでした: {{error}}",
+        "with": "参加者: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

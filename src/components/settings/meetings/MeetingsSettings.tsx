@@ -5,12 +5,15 @@ import { Check, Mic, Search, Sparkles, X } from "lucide-react";
 import {
   commands,
   type MeetingAsset,
+  type MeetingAttendee,
   type MeetingNote,
   type MeetingScreenshotTarget,
   type MeetingSegment,
+  type MeetingSpeaker,
   type MeetingStatus,
   type MeetingSummary,
 } from "@/bindings";
+import { saveSpeakerName, type SpeakerRenameHandler } from "./SpeakerLabel";
 import { formatDurationShort, formatMeetingWhen } from "@/utils/meetingFormat";
 import { MeetingDetailView } from "./MeetingDetailView";
 import { MeetingRecorder } from "./MeetingRecorder";
@@ -26,6 +29,7 @@ import {
   listenMeetingAssetRemoved,
   listenMeetingAssetUpdated,
   listenMeetingNote,
+  listenMeetingPeople,
   listenMeetingSegment,
   listenMeetingStatus,
   mergeAsset,
@@ -59,6 +63,8 @@ export const MeetingsSettings: React.FC = () => {
   const [liveAssets, setLiveAssets] = useState<MeetingAsset[]>([]);
   const [liveNotes, setLiveNotes] = useState<MeetingNote[]>([]);
   const [liveTitle, setLiveTitle] = useState("");
+  const [liveSpeakers, setLiveSpeakers] = useState<MeetingSpeaker[]>([]);
+  const [liveAttendees, setLiveAttendees] = useState<MeetingAttendee[]>([]);
   const [capturing, setCapturing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<MeetingSummary[] | null>(
@@ -93,6 +99,8 @@ export const MeetingsSettings: React.FC = () => {
       if (result.status === "ok" && result.data) {
         const stored = result.data.segments;
         setLiveTitle(result.data.title);
+        setLiveSpeakers(result.data.speakers ?? []);
+        setLiveAttendees(result.data.attendees ?? []);
         setLiveSegments((prev) => stored.reduce(mergeSegment, prev));
       }
       const assets = await commands.listMeetingAssets(meetingId);
@@ -122,6 +130,8 @@ export const MeetingsSettings: React.FC = () => {
         setLiveAssets([]);
         setLiveNotes([]);
         setLiveTitle("");
+        setLiveSpeakers([]);
+        setLiveAttendees([]);
         if (next.state !== "idle") backfillLive(next.meeting_id);
       }
 
@@ -198,7 +208,16 @@ export const MeetingsSettings: React.FC = () => {
       if (isOther(note.meeting_id)) return;
       setLiveNotes((prev) => mergeNote(prev, note));
     });
+    // The calendar match names the speakers (and may title the meeting)
+    // a moment after the recording starts.
+    const unlistenPeople = listenMeetingPeople((people) => {
+      if (people.meeting_id !== liveMeetingIdRef.current) return;
+      setLiveTitle(people.title);
+      setLiveSpeakers(people.speakers);
+      setLiveAttendees(people.attendees);
+    });
     return () => {
+      unlistenPeople.then((fn) => fn());
       unlistenStatus.then((fn) => fn());
       unlistenSegment.then((fn) => fn());
       unlistenAsset.then((fn) => fn());
@@ -284,6 +303,22 @@ export const MeetingsSettings: React.FC = () => {
     );
   };
 
+  const handleLiveRenameSpeaker: SpeakerRenameHandler = async (
+    speakerId,
+    name,
+    email,
+  ) => {
+    const people = await saveSpeakerName(speakerId, name, email, (error) =>
+      t("settings.meetings.speaker.renameError", { error }),
+    );
+    if (!people) return false;
+    if (people.meeting_id === liveMeetingIdRef.current) {
+      setLiveSpeakers(people.speakers);
+      setLiveAttendees(people.attendees);
+    }
+    return true;
+  };
+
   const handleStart = async () => {
     setBusy(true);
     try {
@@ -363,6 +398,9 @@ export const MeetingsSettings: React.FC = () => {
         statusReceivedAt={statusReceivedAt}
         title={liveTitle}
         segments={liveSegments}
+        speakers={liveSpeakers}
+        attendees={liveAttendees}
+        onRenameSpeaker={handleLiveRenameSpeaker}
         assets={liveAssets}
         notes={liveNotes}
         busy={busy}

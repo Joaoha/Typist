@@ -523,7 +523,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "أنت",
-        "others": "الآخرون"
+        "others": "الآخرون",
+        "numbered": "المتحدث {{n}}",
+        "rename": "تسمية هذا المتحدث",
+        "pickerTitle": "من هذا؟",
+        "typeName": "اكتب اسمًا",
+        "save": "حفظ الاسم",
+        "reset": "استخدام الاسم الافتراضي",
+        "appliesToAll": "يعيد تسمية كل ما قاله هذا المتحدث.",
+        "renameError": "تعذّرت إعادة تسمية المتحدث: {{error}}",
+        "with": "مع: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

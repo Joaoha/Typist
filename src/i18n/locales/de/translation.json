@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Du",
-        "others": "Andere"
+        "others": "Andere",
+        "numbered": "Sprecher {{n}}",
+        "rename": "Diesen Sprecher benennen",
+        "pickerTitle": "Wer ist das?",
+        "typeName": "Namen eingeben",
+        "save": "Namen speichern",
+        "reset": "Standardnamen verwenden",
+        "appliesToAll": "Benennt alles um, was diese Person gesagt hat.",
+        "renameError": "Sprecher konnte nicht umbenannt werden: {{error}}",
+        "with": "Mit: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

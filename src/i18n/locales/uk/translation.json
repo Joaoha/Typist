@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Ви",
-        "others": "Інші"
+        "others": "Інші",
+        "numbered": "Мовець {{n}}",
+        "rename": "Назвати мовця",
+        "pickerTitle": "Хто це?",
+        "typeName": "Введіть ім'я",
+        "save": "Зберегти ім'я",
+        "reset": "Використати типове ім'я",
+        "appliesToAll": "Перейменує все, що сказав цей мовець.",
+        "renameError": "Не вдалося перейменувати мовця: {{error}}",
+        "with": "Учасники: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

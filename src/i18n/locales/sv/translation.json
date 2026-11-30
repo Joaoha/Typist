@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Du",
-        "others": "Andra"
+        "others": "Andra",
+        "numbered": "Talare {{n}}",
+        "rename": "Namnge talaren",
+        "pickerTitle": "Vem är det?",
+        "typeName": "Skriv ett namn",
+        "save": "Spara namn",
+        "reset": "Använd standardnamnet",
+        "appliesToAll": "Byter namn på allt den här talaren sa.",
+        "renameError": "Det gick inte att byta namn på talaren: {{error}}",
+        "with": "Med: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

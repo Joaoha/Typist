@@ -37,7 +37,12 @@ pub mod snip;
 // Notes the user types during or after a meeting.
 pub mod notes;
 
+// Who spoke: speakers, and the calendar event and attendees of a meeting.
+pub mod speakers;
+
 pub use types::{MeetingDetail, MeetingSegment, MeetingState, MeetingStatus, MeetingSummary};
+
+use crate::managers::call_detect::rules::CallApp;
 
 use crate::audio_toolkit::audio::capture::{self, CaptureStream};
 use crate::audio_toolkit::audio::FrameResampler;
@@ -66,6 +71,16 @@ pub const SEGMENT_EVENT: &str = "meeting-segment";
 /// command call (tray/CLI toggles, chunk transcription), so the UI can tell
 /// the user instead of the failure only reaching the log.
 pub const ERROR_EVENT: &str = "meeting-error";
+/// Event carrying a meeting's [`types::MeetingPeople`] whenever its speakers,
+/// attendees or matched calendar event change (calendar match, rename).
+pub const PEOPLE_EVENT: &str = "meeting-people-changed";
+
+/// Announce a meeting's speakers and attendees as they are now stored.
+pub(crate) fn emit_people(app: &AppHandle, people: &types::MeetingPeople) {
+    if let Err(e) = app.emit(PEOPLE_EVENT, people) {
+        warn!("Failed to emit {}: {}", PEOPLE_EVENT, e);
+    }
+}
 
 /// Payload of [`ERROR_EVENT`]. `kind` is `start_failed`, `stop_failed` or
 /// `transcription_failed`.
@@ -150,7 +165,9 @@ fn now_unix() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-fn default_title(started_at: i64) -> String {
+/// The title a new meeting gets. A calendar match replaces it only while the
+/// meeting still has it.
+pub(crate) fn default_title(started_at: i64) -> String {
     let when = chrono::DateTime::from_timestamp(started_at, 0)
         .map(|utc| {
             utc.with_timezone(&chrono::Local)
@@ -238,7 +255,25 @@ impl MeetingManager {
     }
 
     pub fn start(&self, include_system_audio: bool) -> Result<(), String> {
-        {
+        self.start_for(include_system_audio, None)
+    }
+
+    /// Start a meeting. `call` is the meeting app a call was detected in
+    /// (auto-record), which helps pick the right calendar event.
+    pub fn start_for(
+        &self,
+        include_system_audio: bool,
+        call: Option<CallApp>,
+    ) -> Result<(), String> {
+        let meeting_id = self.start_recording(include_system_audio)?;
+        // Name the people in it from the calendar, in the background. Does
+        // nothing unless the device is paired with Agent System.
+        crate::agent_system::calendar_match::attach_in_background(&self.app, meeting_id, call);
+        Ok(())
+    }
+
+    fn start_recording(&self, include_system_audio: bool) -> Result<i64, String> {
+        let meeting_id = {
             let mut session = self.lock_session();
             match session.state {
                 MeetingState::Idle => {}
@@ -361,9 +396,10 @@ impl MeetingManager {
                 }),
             };
             self.active.store(true, Ordering::SeqCst);
-        }
+            meeting_id
+        };
         self.publish_status();
-        Ok(())
+        Ok(meeting_id)
     }
 
     /// Stop recording, transcribe what is still queued, and return the
@@ -458,7 +494,7 @@ pub fn toggle_meeting(app: &AppHandle, source: &str) {
     let app = app.clone();
     std::thread::spawn(move || match manager.status().state {
         MeetingState::Idle => {
-            if let Err(e) = start_with_fallback(&manager, &source) {
+            if let Err(e) = start_with_fallback(&manager, &source, None) {
                 error!("Failed to start meeting: {}", e);
                 emit_error(&app, "start_failed", e.to_string());
             }
@@ -478,17 +514,22 @@ pub fn toggle_meeting(app: &AppHandle, source: &str) {
 
 /// Start a meeting with system audio when the platform supports it, falling
 /// back to the microphone alone if that capture cannot be opened.
-pub fn start_with_fallback(manager: &MeetingManager, source: &str) -> Result<(), String> {
+/// `call` is the meeting app a call was detected in, when auto-recording.
+pub fn start_with_fallback(
+    manager: &MeetingManager,
+    source: &str,
+    call: Option<CallApp>,
+) -> Result<(), String> {
     let with_system = capture::is_system_audio_capture_supported();
     info!(
         "Starting meeting from {} (system audio: {})",
         source, with_system
     );
-    match manager.start(with_system) {
+    match manager.start_for(with_system, call) {
         Ok(()) => Ok(()),
         Err(e) if with_system => {
             warn!("{}; retrying with the microphone only", e);
-            manager.start(false)
+            manager.start_for(false, call)
         }
         Err(e) => Err(e),
     }
@@ -631,26 +672,29 @@ fn transcribe_chunk(
     Some(text)
 }
 
-/// Store a segment and announce it.
+/// Store a segment and announce it (with its row id and speaker).
 fn publish_segment(
     app: &AppHandle,
     hm: &HistoryManager,
     segments: &AtomicU32,
     segment: &MeetingSegment,
 ) {
-    if let Err(e) = hm
+    let stored = match hm
         .open_connection()
         .and_then(|mut conn| store::insert_segment(&mut conn, segment))
     {
-        error!(
-            "Failed to save meeting {} segment: {}",
-            segment.meeting_id, e
-        );
-        return;
-    }
+        Ok(stored) => stored,
+        Err(e) => {
+            error!(
+                "Failed to save meeting {} segment: {}",
+                segment.meeting_id, e
+            );
+            return;
+        }
+    };
     segments.fetch_add(1, Ordering::SeqCst);
 
-    if let Err(e) = app.emit(SEGMENT_EVENT, segment) {
+    if let Err(e) = app.emit(SEGMENT_EVENT, &stored) {
         warn!("Failed to emit {}: {}", SEGMENT_EVENT, e);
     }
     if let Some(manager) = app.try_state::<Arc<MeetingManager>>() {
@@ -712,11 +756,13 @@ fn run_worker(
                     continue;
                 };
                 let segment = MeetingSegment {
+                    id: 0,
                     meeting_id,
                     start_ms,
                     end_ms,
                     text,
                     speaker: source.speaker(separate_sources),
+                    speaker_id: None,
                 };
                 match (separate_sources, source) {
                     (false, _) => publish(&segment),

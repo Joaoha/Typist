@@ -17,8 +17,10 @@ import {
   commands,
   type MeetingAsset,
   type MeetingAssetData,
+  type MeetingAttendee,
   type MeetingNote,
   type MeetingSegment,
+  type MeetingSpeaker,
 } from "@/bindings";
 import { formatOffsetMs } from "@/utils/meetingFormat";
 import { Button } from "../../ui/Button";
@@ -26,13 +28,15 @@ import { Input } from "../../ui/Input";
 import {
   buildTimeline,
   filterTimeline,
-  segmentSpeaker,
+  findSegmentSpeaker,
+  segmentSpeakerKey,
   speakerLabelShown,
-  type SegmentSpeaker,
+  speakerName,
   type TimelineFilter,
   type TimelineItem,
 } from "@/utils/meetingTimeline";
 import { MeetingNoteRow, type NoteChangeHandler } from "./MeetingNotes";
+import { SpeakerLabel, type SpeakerRenameHandler } from "./SpeakerLabel";
 
 const toDataUrl = (data: MeetingAssetData) =>
   `data:${data.asset.mime};base64,${data.data_base64}`;
@@ -577,34 +581,43 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
 };
 
 /**
- * A transcript row's text, led by who spoke when that is shown: the user
- * in the accent colour, the other side muted.
+ * A transcript row's text, led by who spoke when that is shown.
  */
 const SegmentText: React.FC<{
   text: string;
-  speaker: SegmentSpeaker | null;
-  label: (speaker: SegmentSpeaker) => string;
-}> = ({ text, speaker, label }) => (
-  <p className="max-w-[66ch] select-text whitespace-pre-wrap break-words">
-    {speaker && (
-      <span
-        data-testid="segment-speaker"
-        data-speaker={speaker}
-        className={`mr-2 font-medium ${
-          speaker === "you" ? "text-accent-ink" : "text-muted"
-        }`}
-      >
-        {label(speaker)}
-      </span>
+  /** Set when the row shows who spoke. */
+  who: {
+    key: string;
+    speaker: MeetingSpeaker | null;
+    label: string;
+  } | null;
+  attendees: MeetingAttendee[];
+  onRenameSpeaker?: SpeakerRenameHandler;
+}> = ({ text, who, attendees, onRenameSpeaker }) => (
+  <div className="max-w-[66ch] select-text whitespace-pre-wrap break-words">
+    {who && (
+      <SpeakerLabel
+        speakerKey={who.key}
+        speaker={who.speaker}
+        label={who.label}
+        attendees={attendees}
+        onRename={onRenameSpeaker}
+      />
     )}
     {text}
-  </p>
+  </div>
 );
 
 interface MeetingTimelineProps {
   segments: MeetingSegment[];
   assets: MeetingAsset[];
   notes?: MeetingNote[];
+  /** The meeting's speakers, which name the segments. */
+  speakers?: MeetingSpeaker[];
+  /** The matched calendar event's attendees, offered when renaming. */
+  attendees?: MeetingAttendee[];
+  /** Enables renaming a speaker from its label. */
+  onRenameSpeaker?: SpeakerRenameHandler;
   /** Which kinds of row to show. Defaults to all of them. */
   filter?: TimelineFilter;
   /** Hairlines between rows, as on the meeting page. */
@@ -617,7 +630,9 @@ interface MeetingTimelineProps {
 
 const itemKey = (item: TimelineItem): string =>
   item.kind === "segment"
-    ? `s-${item.segment.start_ms}-${item.segment.speaker ?? ""}`
+    ? item.segment.id
+      ? `s-${item.segment.id}`
+      : `s-${item.segment.start_ms}-${item.segment.speaker ?? ""}`
     : item.kind === "note"
       ? `n-${item.note.id}`
       : `a-${item.asset.id}`;
@@ -630,6 +645,9 @@ export const MeetingTimeline: React.FC<MeetingTimelineProps> = ({
   segments,
   assets,
   notes = [],
+  speakers = [],
+  attendees = [],
+  onRenameSpeaker,
   filter = "all",
   divided = false,
   onAssetChanged,
@@ -641,7 +659,20 @@ export const MeetingTimeline: React.FC<MeetingTimelineProps> = ({
     buildTimeline(segments, assets, notes),
     filter,
   );
-  const labelShown = speakerLabelShown(timeline);
+  const labelShown = speakerLabelShown(timeline, (segment) =>
+    segmentSpeakerKey(segment, speakers),
+  );
+  const labels = {
+    you: t("settings.meetings.speaker.you"),
+    others: t("settings.meetings.speaker.others"),
+    numbered: (n: string) => t("settings.meetings.speaker.numbered", { n }),
+  };
+  const whoSaid = (segment: MeetingSegment) => {
+    const key = segmentSpeakerKey(segment, speakers);
+    if (key === null) return null;
+    const speaker = findSegmentSpeaker(segment, speakers);
+    return { key, speaker, label: speakerName(key, speaker, labels) };
+  };
 
   return (
     <>
@@ -660,8 +691,9 @@ export const MeetingTimeline: React.FC<MeetingTimelineProps> = ({
           {item.kind === "segment" && (
             <SegmentText
               text={item.segment.text}
-              speaker={labelShown[index] ? segmentSpeaker(item.segment) : null}
-              label={(speaker) => t(`settings.meetings.speaker.${speaker}`)}
+              who={labelShown[index] ? whoSaid(item.segment) : null}
+              attendees={attendees}
+              onRenameSpeaker={onRenameSpeaker}
             />
           )}
           {item.kind === "note" && (

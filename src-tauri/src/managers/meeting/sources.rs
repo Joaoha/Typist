@@ -289,11 +289,13 @@ mod tests {
 
     fn seg(start_ms: u64, end_ms: u64, text: &str) -> MeetingSegment {
         MeetingSegment {
+            id: 0,
             meeting_id: 1,
             start_ms,
             end_ms,
             text: text.to_string(),
             speaker: None,
+            speaker_id: None,
         }
     }
 

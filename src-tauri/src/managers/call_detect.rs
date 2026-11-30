@@ -161,7 +161,7 @@ fn start_for_call(app: &AppHandle, state: &Mutex<AutoState>, call: CallApp) {
         );
         return;
     }
-    match meeting::start_with_fallback(&manager, "call detection") {
+    match meeting::start_with_fallback(&manager, "call detection", Some(call)) {
         Ok(()) => {
             let id = manager.status().meeting_id;
             info!("Auto-recording {} call as meeting {:?}", call.label(), id);

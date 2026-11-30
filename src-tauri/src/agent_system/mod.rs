@@ -15,8 +15,11 @@
 //! - [`brand`]: the build-time brand profile (`TYPIST_BRAND`).
 //! - [`commands`]: Tauri commands used by the settings, history and meeting
 //!   views.
+//! - [`calendar_match`]: names a meeting's people from the calendar event it
+//!   belongs to.
 
 pub mod brand;
+pub mod calendar_match;
 pub mod client;
 pub mod codec;
 pub mod commands;

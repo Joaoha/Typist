@@ -682,6 +682,8 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::get_meeting,
             commands::meeting::delete_meeting,
             commands::meeting::rename_meeting,
+            commands::meeting::get_meeting_people,
+            commands::meeting::rename_meeting_speaker,
             commands::meeting::summarise_meeting,
             commands::meeting::is_system_audio_capture_supported,
             commands::history::search_history_entries,

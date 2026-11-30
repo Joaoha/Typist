@@ -545,7 +545,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Vy",
-        "others": "Ostatní"
+        "others": "Ostatní",
+        "numbered": "Mluvčí {{n}}",
+        "rename": "Pojmenovat mluvčího",
+        "pickerTitle": "Kdo to je?",
+        "typeName": "Zadejte jméno",
+        "save": "Uložit jméno",
+        "reset": "Použít výchozí název",
+        "appliesToAll": "Přejmenuje vše, co tento mluvčí řekl.",
+        "renameError": "Mluvčího se nepodařilo přejmenovat: {{error}}",
+        "with": "Účastníci: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

@@ -20,6 +20,7 @@ import {
   type MeetingAsset,
   type MeetingDetail,
   type MeetingNote,
+  type MeetingPeople,
 } from "@/bindings";
 import { useSettings } from "@/hooks/useSettings";
 import {
@@ -27,7 +28,13 @@ import {
   formatDurationShort,
   formatMeetingWhen,
 } from "@/utils/meetingFormat";
-import { TIMELINE_FILTERS, type TimelineFilter } from "@/utils/meetingTimeline";
+import {
+  findSegmentSpeaker,
+  segmentSpeakerKey,
+  speakerName,
+  TIMELINE_FILTERS,
+  type TimelineFilter,
+} from "@/utils/meetingTimeline";
 import { Alert } from "../../ui/Alert";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
@@ -37,6 +44,7 @@ import {
   listenMeetingAssetRemoved,
   listenMeetingAssetUpdated,
   listenMeetingNote,
+  listenMeetingPeople,
   listenMeetingSegment,
   mergeAsset,
   mergeNote,
@@ -45,6 +53,11 @@ import {
 } from "./meetingEvents";
 import { AddNoteInput, type NoteChangeHandler } from "./MeetingNotes";
 import { MeetingTimeline } from "./MeetingScreenshots";
+import {
+  MeetingAttendeesLine,
+  saveSpeakerName,
+  type SpeakerRenameHandler,
+} from "./SpeakerLabel";
 import { MeetingViewBar } from "./MeetingViewBar";
 import { SendMeetingDialog } from "../../agent-system/SendMeetingDialog";
 import {
@@ -60,6 +73,18 @@ interface MeetingDetailViewProps {
   onBack: () => void;
   onChanged: () => void;
 }
+
+/** A meeting with its people as the backend now reports them. */
+const applyPeople = (
+  meeting: MeetingDetail,
+  people: MeetingPeople,
+): MeetingDetail => ({
+  ...meeting,
+  title: people.title,
+  calendar_event_title: people.calendar_event_title,
+  speakers: people.speakers,
+  attendees: people.attendees,
+});
 
 const FILTER_LABELS: Record<TimelineFilter, string> = {
   all: "meetingsPage.timeline.all",
@@ -262,23 +287,48 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
           : prev,
       );
     });
+    // Speakers named by the calendar match (it can finish after the stop)
+    // or renamed in another window.
+    const unlistenPeople = listenMeetingPeople((people) => {
+      if (people.meeting_id !== meetingId) return;
+      setMeeting((prev) => (prev ? applyPeople(prev, people) : prev));
+    });
     return () => {
       unlisten.then((fn) => fn());
+      unlistenPeople.then((fn) => fn());
     };
   }, [meetingId]);
+
+  const handleRenameSpeaker = useCallback<SpeakerRenameHandler>(
+    async (speakerId, name, email) => {
+      const people = await saveSpeakerName(speakerId, name, email, (error) =>
+        t("settings.meetings.speaker.renameError", { error }),
+      );
+      if (!people) return false;
+      setMeeting((prev) => (prev ? applyPeople(prev, people) : prev));
+      return true;
+    },
+    [t],
+  );
 
   const displayTitle = (m: MeetingDetail) =>
     m.title.trim() || t("settings.meetings.untitled");
 
   const handleCopy = async () => {
     if (!meeting) return;
+    const labels = {
+      you: t("settings.meetings.speaker.you"),
+      others: t("settings.meetings.speaker.others"),
+      numbered: (n: string) => t("settings.meetings.speaker.numbered", { n }),
+    };
     try {
       await navigator.clipboard.writeText(
-        buildTranscriptText(meeting.segments, (speaker) =>
-          speaker === "you" || speaker === "others"
-            ? t(`settings.meetings.speaker.${speaker}`)
-            : null,
-        ),
+        buildTranscriptText(meeting.segments, (_, segment) => {
+          const key = segmentSpeakerKey(segment, meeting.speakers);
+          if (key === null) return null;
+          const speaker = findSegmentSpeaker(segment, meeting.speakers);
+          return speakerName(key, speaker, labels);
+        }),
       );
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -447,14 +497,17 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
     <Page
       title={displayTitle(meeting)}
       sub={
-        <span data-testid="meeting-meta" className="truncate">
-          {[
-            formatMeetingWhen(meeting.started_at, i18n.language),
-            formatDurationShort(meeting.duration_secs, i18n.language),
-            t("meetingsPage.noteCount", { count: notes.length }),
-            t("meetingsPage.screenshotCount", { count: screenshotCount }),
-          ].join(" · ")}
-        </span>
+        <>
+          <span data-testid="meeting-meta" className="min-w-0 truncate">
+            {[
+              formatMeetingWhen(meeting.started_at, i18n.language),
+              formatDurationShort(meeting.duration_secs, i18n.language),
+              t("meetingsPage.noteCount", { count: notes.length }),
+              t("meetingsPage.screenshotCount", { count: screenshotCount }),
+            ].join(" · ")}
+          </span>
+          <MeetingAttendeesLine attendees={meeting.attendees ?? []} />
+        </>
       }
       actions={
         <>
@@ -654,6 +707,9 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
             segments={meeting.segments}
             assets={assets}
             notes={notes}
+            speakers={meeting.speakers ?? []}
+            attendees={meeting.attendees ?? []}
+            onRenameSpeaker={handleRenameSpeaker}
             filter={filter}
             divided
             onAssetChanged={handleAssetChanged}

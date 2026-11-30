@@ -133,7 +133,7 @@ fn forget_device(app: &AppHandle) {
 }
 
 /// Endpoint and credential for a signed request.
-fn signed_context(
+pub(super) fn signed_context(
     app: &AppHandle,
 ) -> Result<(ProviderEndpoint, DeviceCredential), AgentSystemError> {
     ensure_allowed()?;
@@ -152,7 +152,7 @@ fn signed_context(
 }
 
 /// A revoked device is forgotten locally so the UI offers pairing again.
-fn handle_error(app: &AppHandle, error: AgentSystemError) -> AgentSystemError {
+pub(super) fn handle_error(app: &AppHandle, error: AgentSystemError) -> AgentSystemError {
     if error == AgentSystemError::DeviceRevoked {
         log::info!("Agent System reports this device as revoked; removing the local pairing");
         forget_device(app);
@@ -450,24 +450,26 @@ fn meeting_draft(
     let title = if meeting.title.trim().is_empty() {
         "Meeting".to_string()
     } else {
-        meeting.title
+        meeting.title.clone()
     };
+    let segments = meeting
+        .segments
+        .iter()
+        .map(|s| DraftSegment {
+            start_ms: s.start_ms,
+            text: s.text.clone(),
+            speaker: meeting.speaker_label_for(s),
+        })
+        .collect();
     Ok(TranscriptDraft {
         kind: AgentSystemTranscriptKind::Meeting,
         local_id,
         title,
         recorded_at: meeting.started_at,
         duration_seconds: meeting.duration_secs,
-        summary: meeting.summary,
-        segments: meeting
-            .segments
-            .into_iter()
-            .map(|s| DraftSegment {
-                start_ms: s.start_ms,
-                text: s.text,
-                speaker: s.speaker,
-            })
-            .collect(),
+        summary: meeting.summary.clone(),
+        participants: meeting.attendee_names(),
+        segments,
         notes: notes
             .into_iter()
             .map(|n| DraftNote {
@@ -537,6 +539,7 @@ async fn load_dictation_draft(
         }],
         notes: Vec::new(),
         original_text,
+        participants: Vec::new(),
     })
 }
 
@@ -742,6 +745,9 @@ mod tests {
         MEETING_ASSETS_MIGRATION, MEETING_ASSET_TITLE_MIGRATION,
     };
     use crate::managers::meeting::notes::{add_note, NoteOffset, MEETING_NOTES_MIGRATION};
+    use crate::managers::meeting::speakers::{
+        self, CalendarEventInfo, NewAttendee, MEETING_SPEAKERS_MIGRATION,
+    };
     use crate::managers::meeting::types::MeetingSegment;
     use rusqlite::Connection;
 
@@ -757,6 +763,8 @@ mod tests {
             .expect("migrate asset titles");
         conn.execute_batch(meeting_store::MEETING_SEGMENT_SPEAKER_MIGRATION)
             .expect("migrate segment speakers");
+        conn.execute_batch(MEETING_SPEAKERS_MIGRATION)
+            .expect("migrate speakers");
         conn
     }
 
@@ -764,11 +772,13 @@ mod tests {
     fn meeting(c: &mut Connection, title: &str, speech: &str, note: &str) -> i64 {
         let id = meeting_store::create_meeting(c, title, 100, false).unwrap();
         let segment = MeetingSegment {
+            id: 0,
             meeting_id: id,
             start_ms: 0,
             end_ms: 60_000,
             text: speech.to_string(),
             speaker: None,
+            speaker_id: None,
         };
         meeting_store::insert_segment(c, &segment).unwrap();
         add_note(c, id, note, NoteOffset::At(12.5), 0).unwrap();
@@ -805,6 +815,68 @@ mod tests {
         let other = meeting_draft(&c, b, true).unwrap();
         assert_eq!(other.notes.len(), 1);
         assert_eq!(other.notes[0].text, "beta note");
+    }
+
+    #[test]
+    fn a_send_carries_speaker_names_and_attendees() {
+        let mut c = conn();
+        let id = meeting_store::create_meeting(&c, "Call", 100, true).unwrap();
+        for (start_ms, text, channel) in [(0, "Morning.", "you"), (2_000, "Hi there.", "others")] {
+            let segment = MeetingSegment {
+                id: 0,
+                meeting_id: id,
+                start_ms,
+                end_ms: start_ms + 1_000,
+                text: text.to_string(),
+                speaker: Some(channel.to_string()),
+                speaker_id: None,
+            };
+            meeting_store::insert_segment(&mut c, &segment).unwrap();
+        }
+        let person = |name: &str, email: &str, is_self: bool| NewAttendee {
+            name: name.to_string(),
+            email: Some(email.to_string()),
+            is_organizer: false,
+            response: None,
+            is_self,
+        };
+        let event = CalendarEventInfo {
+            event_id: "e".into(),
+            title: "Call".into(),
+            attendees: vec![
+                person("Sam Example", "sam@example.com", true),
+                person("Priya Shah", "priya@example.com", false),
+            ],
+        };
+        speakers::apply_calendar(
+            &mut c,
+            id,
+            None,
+            Some(&event),
+            Some("Sam Example"),
+            Some("sam@example.com"),
+        )
+        .unwrap();
+
+        let draft = meeting_draft(&c, id, true).unwrap();
+        let names: Vec<_> = draft
+            .segments
+            .iter()
+            .map(|s| s.speaker.as_deref())
+            .collect();
+        assert_eq!(names, [Some("Sam Example"), Some("Priya Shah")]);
+        assert_eq!(draft.participants, ["Sam Example", "Priya Shah"]);
+        let request = build_transcript_request(&draft, "proj", "inst", &[]).unwrap();
+        assert!(request
+            .markdown
+            .contains("**[00:02]** **Priya Shah:** Hi there."));
+        assert!(request
+            .markdown
+            .contains("**Attendees:** Sam Example, Priya Shah\n"));
+        assert_eq!(
+            request.participants,
+            Some(vec!["Sam Example".to_string(), "Priya Shah".to_string()])
+        );
     }
 
     #[test]
