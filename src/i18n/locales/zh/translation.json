@@ -8,11 +8,14 @@
     "stopMeeting": "停止会议录音",
     "model": "模型",
     "quit": "退出",
-    "cancel": "取消",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "取消"
+  },
+  "callPrompt": {
+    "title": "检测到通话",
+    "message": "{{app}} 通话正在进行。要将其录制为会议吗？",
+    "record": "录制",
+    "dismiss": "忽略",
+    "autoDismiss": "{{seconds}} 秒后关闭"
   },
   "sidebar": {
     "general": "通用",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "写作",
     "connection": {
+      "connected": "已连接",
       "notConnected": "未连接",
       "open": "打开 {{name}} 设置"
     }
@@ -830,6 +834,7 @@
     "loading": "加载中...",
     "save": "保存",
     "cancel": "取消",
+    "confirm": "确认",
     "reset": "重置",
     "add": "添加",
     "remove": "移除",

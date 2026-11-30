@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@/hooks/useConfirm";
 import { ChevronDown, Globe } from "lucide-react";
 import type { ModelCardStatus } from "@/components/onboarding";
 import { ModelCard } from "@/components/onboarding";
@@ -126,15 +126,14 @@ export const ModelsSettings: React.FC = () => {
     const modelName = model?.name || modelId;
     const isActive = modelId === currentModel;
 
-    const confirmed = await ask(
-      isActive
+    const confirmed = await confirm({
+      title: t("settings.models.deleteTitle"),
+      message: isActive
         ? t("settings.models.deleteActiveConfirm", { modelName })
         : t("settings.models.deleteConfirm", { modelName }),
-      {
-        title: t("settings.models.deleteTitle"),
-        kind: "warning",
-      },
-    );
+      confirmLabel: t("common.delete"),
+      destructive: true,
+    });
 
     if (confirmed) {
       try {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@/hooks/useConfirm";
 import { toast } from "sonner";
 import { Copy, ExternalLink, Loader2, LogOut, RefreshCw } from "lucide-react";
 import {
@@ -283,10 +283,14 @@ const AccountPanel: React.FC<{ serverName: string }> = ({ serverName }) => {
   };
 
   const unpair = async () => {
-    const confirmed = await ask(
-      t("agentSystem.account.disconnectConfirm", { name: serverName }),
-      { title: t("agentSystem.account.disconnectTitle"), kind: "warning" },
-    );
+    const confirmed = await confirm({
+      title: t("agentSystem.account.disconnectTitle"),
+      message: t("agentSystem.account.disconnectConfirm", {
+        name: serverName,
+      }),
+      confirmLabel: t("agentSystem.account.disconnect"),
+      destructive: true,
+    });
     if (!confirmed) return;
     setBusy("unpair");
     setError(null);

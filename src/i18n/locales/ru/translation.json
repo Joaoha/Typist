@@ -8,11 +8,14 @@
     "stopMeeting": "Остановить запись встречи",
     "model": "Модель",
     "quit": "Выход",
-    "cancel": "Отмена",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "Отмена"
+  },
+  "callPrompt": {
+    "title": "Обнаружен звонок",
+    "message": "Идёт звонок в {{app}}. Записать его как встречу?",
+    "record": "Записать",
+    "dismiss": "Закрыть",
+    "autoDismiss": "Закроется через {{seconds}} с"
   },
   "sidebar": {
     "general": "Общие",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Текст",
     "connection": {
+      "connected": "Подключено",
       "notConnected": "Не подключено",
       "open": "Открыть настройки {{name}}"
     }
@@ -830,6 +834,7 @@
     "loading": "Загрузка...",
     "save": "Сохранять",
     "cancel": "Отмена",
+    "confirm": "Подтвердить",
     "reset": "Перезагрузить",
     "add": "Добавлять",
     "remove": "Удалять",

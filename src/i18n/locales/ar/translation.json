@@ -8,11 +8,14 @@
     "stopMeeting": "إيقاف تسجيل الاجتماع",
     "model": "النموذج",
     "quit": "إنهاء",
-    "cancel": "إلغاء",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "إلغاء"
+  },
+  "callPrompt": {
+    "title": "تم اكتشاف مكالمة",
+    "message": "مكالمة {{app}} جارية. هل تريد تسجيلها كاجتماع؟",
+    "record": "تسجيل",
+    "dismiss": "تجاهل",
+    "autoDismiss": "يُغلق خلال {{seconds}} ث"
   },
   "sidebar": {
     "general": "عام",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "الكتابة",
     "connection": {
+      "connected": "متصل",
       "notConnected": "غير متصل",
       "open": "فتح إعدادات {{name}}"
     }
@@ -830,6 +834,7 @@
     "loading": "...جاري التحميل",
     "save": "حفظ",
     "cancel": "إلغاء",
+    "confirm": "تأكيد",
     "reset": "إعادة تعيين",
     "add": "إضافة",
     "remove": "إزالة",

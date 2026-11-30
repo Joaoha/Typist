@@ -230,6 +230,8 @@ test.describe("App shell", () => {
     const connection = page.getByTestId("nav-connection");
     await expect(connection).toContainText("Agent Purple");
     await expect(connection).toContainText("sam@example.com");
+    // The state is a badge, not a coloured dot.
+    await expect(page.getByTestId("connection-badge")).toHaveText("Connected");
 
     await connection.click();
     await expect(page.getByTestId("settings-tab-agentSystem")).toHaveAttribute(

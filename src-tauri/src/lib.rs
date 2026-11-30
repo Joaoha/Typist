@@ -751,6 +751,8 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::close_screenshot_editor,
             commands::meeting::update_meeting_asset_title,
             commands::meeting::change_meeting_screenshot_editor_setting,
+            managers::call_detect::prompt::get_call_prompt,
+            managers::call_detect::prompt::answer_call_prompt,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 
@@ -1040,6 +1042,13 @@ pub fn run(cli_args: CliArgs) {
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
+                // Closing the auto-record prompt answers it with Dismiss.
+                if managers::call_detect::prompt::handle_close_requested(
+                    window.app_handle(),
+                    window.label(),
+                ) {
+                    return;
+                }
                 // The snip overlay drops its snip, and the screenshot editor
                 // saves before it hides: neither is simply hidden.
                 if managers::meeting::screenshot::handle_close_requested(

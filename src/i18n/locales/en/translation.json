@@ -8,11 +8,14 @@
     "stopMeeting": "Stop Meeting Recording",
     "model": "Model",
     "quit": "Quit",
-    "cancel": "Cancel",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "Cancel"
+  },
+  "callPrompt": {
+    "title": "Call detected",
+    "message": "A {{app}} call is in progress. Do you want to record it as a meeting?",
+    "record": "Record",
+    "dismiss": "Dismiss",
+    "autoDismiss": "Dismissing in {{seconds}} s"
   },
   "sidebar": {
     "general": "General",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Writing",
     "connection": {
+      "connected": "Connected",
       "notConnected": "Not connected",
       "open": "Open {{name}} settings"
     }
@@ -830,6 +834,7 @@
     "loading": "Loading...",
     "save": "Save",
     "cancel": "Cancel",
+    "confirm": "Confirm",
     "reset": "Reset",
     "add": "Add",
     "remove": "Remove",

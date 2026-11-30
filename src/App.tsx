@@ -36,6 +36,7 @@ import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 import ErrorBoundary from "@/lib/errorBoundary";
 import { useTransformErrorToasts } from "./components/settings/transforms/useTransformErrorToasts";
 import { AfterMeetingPrompt } from "./components/agent-system/AfterMeetingPrompt";
+import { ConfirmDialogHost } from "./components/ui/ConfirmDialog";
 
 type OnboardingStep = "accessibility" | "model" | "done";
 
@@ -366,6 +367,8 @@ function App() {
       <Footer />
       {/* Over the whole app: asks where to send a meeting that just ended. */}
       <AfterMeetingPrompt />
+      {/* Confirmations asked for through useConfirm(). */}
+      <ConfirmDialogHost />
     </div>
   );
 }

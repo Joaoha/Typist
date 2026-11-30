@@ -8,11 +8,14 @@
     "stopMeeting": "Toplantı Kaydını Durdur",
     "model": "Model",
     "quit": "Çıkış",
-    "cancel": "İptal",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "İptal"
+  },
+  "callPrompt": {
+    "title": "Arama algılandı",
+    "message": "Bir {{app}} araması sürüyor. Toplantı olarak kaydetmek ister misiniz?",
+    "record": "Kaydet",
+    "dismiss": "Kapat",
+    "autoDismiss": "{{seconds}} sn içinde kapanacak"
   },
   "sidebar": {
     "general": "Genel",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Yazım",
     "connection": {
+      "connected": "Bağlı",
       "notConnected": "Bağlı değil",
       "open": "{{name}} ayarlarını aç"
     }
@@ -830,6 +834,7 @@
     "loading": "Yükleniyor...",
     "save": "Kaydet",
     "cancel": "İptal",
+    "confirm": "Onayla",
     "reset": "Sıfırla",
     "add": "Ekle",
     "remove": "Kaldır",

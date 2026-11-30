@@ -8,11 +8,14 @@
     "stopMeeting": "회의 녹음 중지",
     "model": "모델",
     "quit": "종료",
-    "cancel": "취소",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "취소"
+  },
+  "callPrompt": {
+    "title": "통화 감지됨",
+    "message": "{{app}} 통화가 진행 중입니다. 회의로 녹음할까요?",
+    "record": "녹음",
+    "dismiss": "닫기",
+    "autoDismiss": "{{seconds}}초 후 닫힘"
   },
   "sidebar": {
     "general": "일반",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "작성",
     "connection": {
+      "connected": "연결됨",
       "notConnected": "연결되지 않음",
       "open": "{{name}} 설정 열기"
     }
@@ -830,6 +834,7 @@
     "loading": "로딩 중...",
     "save": "저장",
     "cancel": "취소",
+    "confirm": "확인",
     "reset": "재설정",
     "add": "추가",
     "remove": "제거",

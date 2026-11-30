@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   BarChart3,
@@ -23,6 +23,7 @@ import { Lockup } from "./brand/Lockup";
 import { useSettings } from "../hooks/useSettings";
 import { useAgentSystemStore } from "../stores/agentSystemStore";
 import { serverDisplayName } from "./agent-system/agentSystemUtils";
+import Badge from "./ui/Badge";
 import {
   GeneralSettings,
   AdvancedSettings,
@@ -283,13 +284,15 @@ const NavItem: React.FC<{
 );
 
 /**
- * The Agent System connection: a status dot, the deployment's name and the
- * connected account. Opens its settings. Hidden when the connector cannot be
- * used at all (no server set, or turned off by policy).
+ * The Agent System connection: the deployment's name with a Connected or
+ * Not connected badge, and the connected account. Opens its settings.
+ * Hidden when the connector cannot be used at all (no server set, or turned
+ * off by policy).
  */
 const ConnectionRow: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
   const { t } = useTranslation();
   const status = useAgentSystemStore((s) => s.status);
+  const stateId = useId();
 
   if (!status || status.blocked_by_policy || !status.server_url) return null;
 
@@ -297,7 +300,6 @@ const ConnectionRow: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
   const account = status.paired
     ? status.user?.email || status.user?.display_name || null
     : null;
-  const detail = account ?? t("sidebar.connection.notConnected");
   const label = t("sidebar.connection.open", { name });
 
   return (
@@ -308,17 +310,28 @@ const ConnectionRow: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
       data-connected={status.paired}
       title={label}
       aria-label={label}
+      aria-describedby={stateId}
       className="ty-nav-item shrink-0 py-1.5"
     >
-      <span
-        aria-hidden="true"
-        className={`h-2 w-2 shrink-0 rounded-full ${
-          status.paired ? "bg-[#3f8f6b]" : "border border-muted"
-        }`}
-      />
-      <span className="min-w-0 leading-tight">
-        <span className="block truncate text-ink">{name}</span>
-        <span className="block truncate text-[12px] font-normal">{detail}</span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-ink">{name}</span>
+          <span id={stateId} data-testid="connection-badge">
+            <Badge
+              variant="status"
+              tone={status.paired ? "positive" : "neutral"}
+            >
+              {status.paired
+                ? t("sidebar.connection.connected")
+                : t("sidebar.connection.notConnected")}
+            </Badge>
+          </span>
+        </span>
+        {account && (
+          <span className="mt-0.5 block truncate text-[12px] font-normal">
+            {account}
+          </span>
+        )}
       </span>
     </button>
   );

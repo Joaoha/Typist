@@ -8,11 +8,14 @@
     "stopMeeting": "Спри записа на среща",
     "model": "Модел",
     "quit": "Изход",
-    "cancel": "Отказ",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "Отказ"
+  },
+  "callPrompt": {
+    "title": "Открит е разговор",
+    "message": "Тече разговор в {{app}}. Искате ли да го запишете като среща?",
+    "record": "Запис",
+    "dismiss": "Отхвърли",
+    "autoDismiss": "Затваря се след {{seconds}} с"
   },
   "sidebar": {
     "general": "Общи",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Писане",
     "connection": {
+      "connected": "Свързано",
       "notConnected": "Няма връзка",
       "open": "Отваряне на настройките за {{name}}"
     }
@@ -830,6 +834,7 @@
     "loading": "Зареждане...",
     "save": "Запазване",
     "cancel": "Отказ",
+    "confirm": "Потвърди",
     "reset": "Нулиране",
     "add": "Добавяне",
     "remove": "Премахване",

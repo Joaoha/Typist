@@ -8,11 +8,14 @@
     "stopMeeting": "Meeting-Aufnahme beenden",
     "model": "Modell",
     "quit": "Beenden",
-    "cancel": "Abbrechen",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "Abbrechen"
+  },
+  "callPrompt": {
+    "title": "Anruf erkannt",
+    "message": "Ein {{app}}-Anruf läuft. Möchtest du ihn als Meeting aufnehmen?",
+    "record": "Aufnehmen",
+    "dismiss": "Verwerfen",
+    "autoDismiss": "Schließt in {{seconds}} s"
   },
   "sidebar": {
     "general": "Allgemein",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Schreiben",
     "connection": {
+      "connected": "Verbunden",
       "notConnected": "Nicht verbunden",
       "open": "Einstellungen für {{name}} öffnen"
     }
@@ -830,6 +834,7 @@
     "loading": "Wird geladen...",
     "save": "Speichern",
     "cancel": "Abbrechen",
+    "confirm": "Bestätigen",
     "reset": "Zurücksetzen",
     "add": "Hinzufügen",
     "remove": "Entfernen",

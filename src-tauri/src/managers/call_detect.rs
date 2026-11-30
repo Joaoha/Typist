@@ -11,6 +11,7 @@
 //! it is inferred from in-call processes and desktop-app window titles, and
 //! Google Meet is not detected (see [`rules`]).
 
+pub mod prompt;
 pub mod rules;
 
 use crate::managers::meeting::{self, MeetingManager, MeetingState};
@@ -75,7 +76,7 @@ pub fn clamp_auto_stop_grace_secs(secs: u32) -> u32 {
     secs.clamp(MIN_AUTO_STOP_GRACE_SECS, MAX_AUTO_STOP_GRACE_SECS)
 }
 
-/// State shared between the polling thread and the prompt callback.
+/// State shared between the polling thread and the prompt's answer.
 #[derive(Default)]
 struct AutoState {
     /// A detected call is in progress.
@@ -204,6 +205,8 @@ fn on_call_ended(app: &AppHandle, state: &Mutex<AutoState>, call: CallApp) {
         s.auto_meeting_id.take()
     };
     info!("{} call ended", call.label());
+    // A prompt still waiting for an answer has nothing left to record.
+    prompt::withdraw(app);
     let (Some(id), Some(manager)) = (auto_id, meeting_manager(app)) else {
         return;
     };
@@ -224,32 +227,10 @@ fn on_call_ended(app: &AppHandle, state: &Mutex<AutoState>, call: CallApp) {
     });
 }
 
-/// Ask mode: a native prompt with Record and Dismiss, shown even while the
-/// main window is hidden in the tray.
+/// Ask mode: the Typist prompt with Record and Dismiss (see [`prompt`]),
+/// shown even while the main window is hidden in the tray.
 fn ask_to_record(app: &AppHandle, state: Arc<Mutex<AutoState>>, call: CallApp) {
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-
-    let settings = get_settings(app);
-    let strings = crate::tray_i18n::get_tray_translations(Some(settings.app_language.clone()));
-    let message = strings
-        .call_detected_message
-        .replace("{{app}}", call.label());
-    let app_for_reply = app.clone();
-    app.dialog()
-        .message(message)
-        .title(strings.call_detected_title.clone())
-        .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            strings.call_detected_record.clone(),
-            strings.call_detected_dismiss.clone(),
-        ))
-        .show(move |record| {
-            if record {
-                start_for_call(&app_for_reply, &state, call);
-            } else {
-                info!("Auto-record of {} call dismissed", call.label());
-            }
-        });
+    prompt::show(app, state, call);
 }
 
 /// What the OS tells us about calls, per platform.
