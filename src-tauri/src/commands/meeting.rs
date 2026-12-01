@@ -158,8 +158,9 @@ pub async fn rename_meeting_speaker(
     let hm = history_manager.inner().clone();
     let people = blocking(move || {
         let conn = hm.open_connection().map_err(|e| e.to_string())?;
-        let speaker = speakers::rename_speaker(&conn, speaker_id, name.as_deref(), email.as_deref())
-            .map_err(|e| e.to_string())?;
+        let speaker =
+            speakers::rename_speaker(&conn, speaker_id, name.as_deref(), email.as_deref())
+                .map_err(|e| e.to_string())?;
         speakers::people(&conn, speaker.meeting_id).map_err(|e| e.to_string())
     })
     .await?;

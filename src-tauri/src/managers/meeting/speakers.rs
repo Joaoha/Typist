@@ -155,12 +155,7 @@ pub fn name_speaker(
         "UPDATE meeting_speakers SET display_name = ?2, email = ?3, source = ?4
          WHERE id = ?1 AND (source <> 'user' OR ?4 = 'user')
            AND (display_name IS NOT ?2 OR email IS NOT ?3 OR source <> ?4)",
-        params![
-            speaker_id,
-            clean(name),
-            clean(email),
-            source.as_str()
-        ],
+        params![speaker_id, clean(name), clean(email), source.as_str()],
     )?;
     Ok(updated > 0)
 }
@@ -173,8 +168,8 @@ pub fn rename_speaker(
     name: Option<&str>,
     email: Option<&str>,
 ) -> Result<MeetingSpeaker> {
-    let speaker =
-        get_speaker(conn, speaker_id)?.ok_or_else(|| anyhow!("Speaker {} not found", speaker_id))?;
+    let speaker = get_speaker(conn, speaker_id)?
+        .ok_or_else(|| anyhow!("Speaker {} not found", speaker_id))?;
     match clean(name) {
         Some(name) => {
             name_speaker(
@@ -511,7 +506,11 @@ mod tests {
         let got: Vec<_> = segs.iter().map(|s| s.speaker_id).collect();
         assert_eq!(
             got,
-            [Some(id_of("you")), Some(id_of("others")), Some(id_of("you"))]
+            [
+                Some(id_of("you")),
+                Some(id_of("others")),
+                Some(id_of("you"))
+            ]
         );
         assert_eq!(store::get_segments(&c, solo).unwrap()[0].speaker_id, None);
 
@@ -545,14 +544,13 @@ mod tests {
         assert_eq!(renamed.source, SpeakerSource::User);
 
         let m = get_meeting(&c, id).unwrap().unwrap();
-        let labels: Vec<_> = m
-            .segments
-            .iter()
-            .map(|s| m.speaker_label_for(s))
-            .collect();
+        let labels: Vec<_> = m.segments.iter().map(|s| m.speaker_label_for(s)).collect();
         assert_eq!(
             labels,
-            [Some("Priya Shah".to_string()), Some("Priya Shah".to_string())]
+            [
+                Some("Priya Shah".to_string()),
+                Some("Priya Shah".to_string())
+            ]
         );
 
         // An automatic source does not overwrite the user's name...

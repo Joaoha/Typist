@@ -185,7 +185,11 @@ pub fn attach_in_background(app: &AppHandle, meeting_id: i64, call: Option<CallA
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if let Err(e) = attach(&app, meeting_id, call).await {
-            log::info!("Meeting {} was not matched to a calendar event: {}", meeting_id, e);
+            log::info!(
+                "Meeting {} was not matched to a calendar event: {}",
+                meeting_id,
+                e
+            );
         }
     });
 }
@@ -320,10 +324,21 @@ mod tests {
 
     #[test]
     fn join_links_name_their_app() {
-        assert_eq!(event_app(&event("a", 0, 30, Some(TEAMS))), Some(CallApp::Teams));
-        assert_eq!(event_app(&event("a", 0, 30, Some(ZOOM))), Some(CallApp::Zoom));
         assert_eq!(
-            event_app(&event("a", 0, 30, Some("https://meet.google.com/abc-defg-hij"))),
+            event_app(&event("a", 0, 30, Some(TEAMS))),
+            Some(CallApp::Teams)
+        );
+        assert_eq!(
+            event_app(&event("a", 0, 30, Some(ZOOM))),
+            Some(CallApp::Zoom)
+        );
+        assert_eq!(
+            event_app(&event(
+                "a",
+                0,
+                30,
+                Some("https://meet.google.com/abc-defg-hij")
+            )),
             Some(CallApp::Meet)
         );
         assert_eq!(
