@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Bật phụ đề trực tiếp trong Teams để đặt tên người nói",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Chú thích sau khi chụp màn hình",
         "description": "Sau mỗi ảnh chụp màn hình trong cuộc họp, mở trình chỉnh sửa để đặt tiêu đề và vẽ lên ảnh."
+      },
+      "teamsCaptions": {
+        "label": "Dùng phụ đề Teams để đặt tên người nói",
+        "description": "Trong cuộc gọi Microsoft Teams, đọc tên người đang nói từ phụ đề trực tiếp của Teams và ghi tên vào bản chép lời. Phụ đề chỉ dùng để lấy tên và không bao giờ được lưu."
       }
     },
     "debug": {

@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Slå på livetextning i Teams för att namnge talare",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Kommentera efter en skärmbild",
         "description": "Öppna redigeraren efter varje mötesskärmbild för att ge den en titel och rita på den."
+      },
+      "teamsCaptions": {
+        "label": "Använd Teams-undertexter för att namnge talare",
+        "description": "Läs under ett Microsoft Teams-samtal av vem som pratar i Teams livetextning och sätt namnen i transkriptionen. Textningen används bara för namnen och sparas aldrig."
       }
     },
     "debug": {

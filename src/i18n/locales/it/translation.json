@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Attiva i sottotitoli in tempo reale in Teams per dare un nome a chi parla",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Annota dopo uno screenshot",
         "description": "Dopo ogni screenshot di una riunione, apri l'editor per dargli un titolo e disegnarci sopra."
+      },
+      "teamsCaptions": {
+        "label": "Usa i sottotitoli di Teams per dare un nome a chi parla",
+        "description": "Durante una chiamata Microsoft Teams, legge chi sta parlando dai sottotitoli in tempo reale di Teams e ne mette il nome nella trascrizione. I sottotitoli servono solo per i nomi e non vengono mai salvati."
       }
     },
     "debug": {

@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Schalte in Teams die Live-Untertitel ein, um Sprecher zu benennen",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Nach einem Screenshot beschriften",
         "description": "Öffnet nach jedem Meeting-Screenshot den Editor, damit du ihm einen Titel geben und darauf zeichnen kannst."
+      },
+      "teamsCaptions": {
+        "label": "Teams-Untertitel zum Benennen der Sprecher verwenden",
+        "description": "Liest während eines Microsoft-Teams-Anrufs aus den Live-Untertiteln von Teams, wer spricht, und setzt die Namen ins Transkript. Die Untertitel dienen nur für die Namen und werden nie gespeichert."
       }
     },
     "debug": {

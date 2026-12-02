@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Включете надписите на живо в Teams, за да се показват имената на говорещите",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Добавяне на бележки след екранна снимка",
         "description": "След всяка екранна снимка от среща да се отваря редакторът, за да ѝ дадете заглавие и да рисувате върху нея."
+      },
+      "teamsCaptions": {
+        "label": "Използване на надписите в Teams за имената на говорещите",
+        "description": "По време на разговор в Microsoft Teams да се чете кой говори от надписите на живо в Teams и имената да се поставят в преписа. Надписите се използват само за имената и никога не се запазват."
       }
     },
     "debug": {

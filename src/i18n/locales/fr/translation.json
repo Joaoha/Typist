@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Activez les sous-titres en direct dans Teams pour nommer les intervenants",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Annoter après une capture d'écran",
         "description": "Après chaque capture d'écran de réunion, ouvrir l'éditeur pour lui donner un titre et dessiner dessus."
+      },
+      "teamsCaptions": {
+        "label": "Utiliser les sous-titres de Teams pour nommer les intervenants",
+        "description": "Pendant un appel Microsoft Teams, lire qui parle dans les sous-titres en direct de Teams et ajouter les noms à la transcription. Les sous-titres ne servent qu'aux noms et ne sont jamais enregistrés."
       }
     },
     "debug": {

@@ -118,6 +118,7 @@ export const installTauriMock = async (
       agent_system_after_meeting: "ask",
       meeting_screenshot_target: "region",
       meeting_screenshot_editor: true,
+      meeting_teams_captions: true,
     };
     const server = opts.brandName ? "https://agent.example.com" : null;
     const agentSystemStatus = {
@@ -412,6 +413,17 @@ export const installTauriMock = async (
         settings.meeting_screenshot_editor = enabled;
         return null;
       },
+      change_meeting_teams_captions_setting: ({ enabled }) => {
+        settings.meeting_teams_captions = enabled;
+        return null;
+      },
+      // No Teams call until a test emits `meeting-captions-status`.
+      get_meeting_captions_status: () => ({
+        meeting_id: null,
+        teams_call: false,
+        captions_found: false,
+        show_hint: false,
+      }),
       // The snip overlay window.
       get_snip_frame: () =>
         snipFrame ? { ...snipFrame, data_base64: PIXEL } : null,

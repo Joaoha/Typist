@@ -6,6 +6,7 @@ use crate::managers::call_detect::{
     clamp_auto_stop_grace_secs, MeetingAutoRecordApps, MeetingAutoRecordMode,
 };
 use crate::managers::history::HistoryManager;
+use crate::managers::meeting::teams_captions::{self, MeetingCaptionsStatus};
 use crate::managers::meeting::types::{
     MeetingAsset, MeetingAssetData, MeetingNote, MeetingPeople, MeetingScreenshotTarget,
     ScreenshotEditorData, SnipFrame, SnipSelection,
@@ -827,6 +828,24 @@ pub fn change_meeting_screenshot_target_setting(
     settings.meeting_screenshot_target = target;
     write_settings(&app, settings);
     Ok(())
+}
+
+/// Whether Teams live captions name the people on a Teams call (Windows).
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_teams_captions_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_teams_captions = enabled;
+    write_settings(&app, settings);
+    Ok(())
+}
+
+/// Whether the meeting being recorded is a Teams call and its live captions
+/// pane is open. Changes arrive as `meeting-captions-status` events.
+#[tauri::command]
+#[specta::specta]
+pub fn get_meeting_captions_status() -> MeetingCaptionsStatus {
+    teams_captions::current_status()
 }
 
 /// Whether the screenshot editor opens after each meeting screenshot.

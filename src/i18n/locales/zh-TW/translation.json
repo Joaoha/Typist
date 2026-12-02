@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "在 Teams 中開啟即時字幕即可標示發言者",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "截圖後加上註解",
         "description": "每次會議截圖後開啟編輯器，為截圖加上標題並在上面繪圖。"
+      },
+      "teamsCaptions": {
+        "label": "使用 Teams 字幕標示發言者",
+        "description": "在 Microsoft Teams 通話期間，從 Teams 即時字幕辨識誰在發言，並在逐字稿中標示姓名。字幕僅用於姓名，絕不會被儲存。"
       }
     },
     "debug": {

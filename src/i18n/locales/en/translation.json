@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Turn on live captions in Teams to name speakers",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Annotate after a screenshot",
         "description": "After each meeting screenshot, open the editor to give it a title and draw on it."
+      },
+      "teamsCaptions": {
+        "label": "Use Teams captions to name speakers",
+        "description": "During a Microsoft Teams call, read who is talking from Teams live captions and put their names on the transcript. Captions are only used for names and are never saved."
       }
     },
     "debug": {

@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "話者に名前を付けるには、Teams でライブキャプションをオンにしてください",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "スクリーンショットの後に注釈を付ける",
         "description": "会議のスクリーンショットを撮るたびにエディターを開き、タイトルを付けたり書き込んだりできるようにします。"
+      },
+      "teamsCaptions": {
+        "label": "Teams の字幕で話者に名前を付ける",
+        "description": "Microsoft Teams の通話中、Teams のライブキャプションから話している人を読み取り、文字起こしに名前を付けます。字幕は名前にのみ使われ、保存されることはありません。"
       }
     },
     "debug": {

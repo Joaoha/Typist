@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Включите живые субтитры в Teams, чтобы подписать говорящих",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Добавлять пометки после скриншота",
         "description": "После каждого скриншота встречи открывать редактор, чтобы дать ему название и рисовать на нём."
+      },
+      "teamsCaptions": {
+        "label": "Подписывать говорящих по субтитрам Teams",
+        "description": "Во время звонка в Microsoft Teams определять, кто говорит, по живым субтитрам Teams и подписывать имена в расшифровке. Субтитры используются только для имён и никогда не сохраняются."
       }
     },
     "debug": {

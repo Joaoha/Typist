@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Konuşmacıları adlandırmak için Teams'te canlı altyazıları aç",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Ekran görüntüsünden sonra işaretle",
         "description": "Her toplantı ekran görüntüsünden sonra, başlık vermek ve üzerine çizim yapmak için düzenleyiciyi aç."
+      },
+      "teamsCaptions": {
+        "label": "Konuşmacıları adlandırmak için Teams altyazılarını kullan",
+        "description": "Microsoft Teams görüşmesi sırasında kimin konuştuğunu Teams canlı altyazılarından okur ve adları dökümde gösterir. Altyazılar yalnızca adlar için kullanılır ve hiçbir zaman kaydedilmez."
       }
     },
     "debug": {

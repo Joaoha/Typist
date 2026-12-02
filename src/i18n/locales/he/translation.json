@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "הפעל כתוביות חיות ב-Teams כדי לזהות את הדוברים בשמם",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "הוספת סימונים אחרי צילום מסך",
         "description": "אחרי כל צילום מסך בפגישה, העורך נפתח כדי לתת לו כותרת ולצייר עליו."
+      },
+      "teamsCaptions": {
+        "label": "שימוש בכתוביות של Teams לזיהוי הדוברים",
+        "description": "במהלך שיחת Microsoft Teams, מי שמדבר נקרא מהכתוביות החיות של Teams והשם שלו נוסף לתמליל. הכתוביות משמשות רק לשמות ולעולם אינן נשמרות."
       }
     },
     "debug": {

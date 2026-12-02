@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "在 Teams 中打开实时字幕即可标注发言人",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "截图后进行标注",
         "description": "每次会议截图后打开编辑器，为截图添加标题并在上面绘制。"
+      },
+      "teamsCaptions": {
+        "label": "使用 Teams 字幕标注发言人",
+        "description": "在 Microsoft Teams 通话期间，从 Teams 实时字幕中识别谁在发言，并在转录中标注姓名。字幕仅用于姓名，绝不会被保存。"
       }
     },
     "debug": {

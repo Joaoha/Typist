@@ -550,6 +550,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "شغّل الترجمة المباشرة في Teams لتسمية المتحدثين",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -685,6 +686,10 @@
       "screenshotEditor": {
         "label": "إضافة تعليقات توضيحية بعد لقطة الشاشة",
         "description": "بعد كل لقطة شاشة في الاجتماع، يُفتح المحرر لإعطائها عنوانًا والرسم عليها."
+      },
+      "teamsCaptions": {
+        "label": "استخدام ترجمة Teams لتسمية المتحدثين",
+        "description": "أثناء مكالمة Microsoft Teams، يُقرأ اسم المتحدث من الترجمة المباشرة في Teams ويُضاف إلى النص. تُستخدم الترجمة للأسماء فقط ولا تُحفظ أبدًا."
       }
     },
     "debug": {

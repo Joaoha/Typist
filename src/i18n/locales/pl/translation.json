@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Włącz napisy na żywo w Teams, aby nazwać mówców",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -707,6 +708,10 @@
       "screenshotEditor": {
         "label": "Dodawaj adnotacje po zrzucie ekranu",
         "description": "Po każdym zrzucie ekranu ze spotkania otwieraj edytor, aby nadać mu tytuł i po nim rysować."
+      },
+      "teamsCaptions": {
+        "label": "Używaj napisów z Teams do nazywania mówców",
+        "description": "Podczas rozmowy w Microsoft Teams odczytuj z napisów na żywo w Teams, kto mówi, i dodawaj imiona do transkrypcji. Napisy służą tylko do imion i nigdy nie są zapisywane."
       }
     },
     "debug": {

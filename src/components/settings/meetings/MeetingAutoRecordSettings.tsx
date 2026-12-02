@@ -42,6 +42,7 @@ export const MeetingAutoRecordSettings: React.FC = () => {
   const target: MeetingScreenshotTarget =
     getSetting("meeting_screenshot_target") ?? "region";
   const openEditor = getSetting("meeting_screenshot_editor") ?? true;
+  const teamsCaptions = getSetting("meeting_teams_captions") ?? true;
   const off = mode === "off";
   // Google Meet is only detected on Windows, from the browser's microphone
   // session; elsewhere a tab title alone is not trusted.
@@ -170,6 +171,21 @@ export const MeetingAutoRecordSettings: React.FC = () => {
         }
         isUpdating={isUpdating("meeting_screenshot_editor")}
       />
+
+      {/* Teams captions are read through Windows UI Automation. */}
+      {osType === "windows" && (
+        <ToggleSwitch
+          label={t("settings.meetings.teamsCaptions.label")}
+          description={t("settings.meetings.teamsCaptions.description")}
+          descriptionMode="tooltip"
+          grouped
+          checked={teamsCaptions}
+          onChange={(enabled) =>
+            updateSetting("meeting_teams_captions", enabled)
+          }
+          isUpdating={isUpdating("meeting_teams_captions")}
+        />
+      )}
     </SettingsGroup>
   );
 };

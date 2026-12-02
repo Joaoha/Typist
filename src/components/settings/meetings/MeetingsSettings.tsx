@@ -6,6 +6,7 @@ import {
   commands,
   type MeetingAsset,
   type MeetingAttendee,
+  type MeetingCaptionsStatus,
   type MeetingNote,
   type MeetingScreenshotTarget,
   type MeetingSegment,
@@ -25,6 +26,7 @@ import { ToggleSwitch } from "../../ui/ToggleSwitch";
 import { Page } from "../../shell/Page";
 import { sentKey, useAgentSystemStore } from "@/stores/agentSystemStore";
 import {
+  applySegmentSpeakers,
   listenMeetingAsset,
   listenMeetingAssetRemoved,
   listenMeetingAssetUpdated,
@@ -32,6 +34,8 @@ import {
   listenMeetingPeople,
   listenMeetingSegment,
   listenMeetingStatus,
+  listenMeetingCaptionsStatus,
+  listenSegmentSpeakers,
   mergeAsset,
   mergeNote,
   mergeSegment,
@@ -65,6 +69,8 @@ export const MeetingsSettings: React.FC = () => {
   const [liveTitle, setLiveTitle] = useState("");
   const [liveSpeakers, setLiveSpeakers] = useState<MeetingSpeaker[]>([]);
   const [liveAttendees, setLiveAttendees] = useState<MeetingAttendee[]>([]);
+  const [captionsStatus, setCaptionsStatus] =
+    useState<MeetingCaptionsStatus | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<MeetingSummary[] | null>(
@@ -216,7 +222,21 @@ export const MeetingsSettings: React.FC = () => {
       setLiveSpeakers(people.speakers);
       setLiveAttendees(people.attendees);
     });
+    // Teams live captions name the people on the call as it goes.
+    const unlistenSegmentSpeakers = listenSegmentSpeakers((changed) => {
+      if (changed.meeting_id !== liveMeetingIdRef.current) return;
+      setLiveSegments((prev) => applySegmentSpeakers(prev, changed));
+    });
+    const unlistenCaptions = listenMeetingCaptionsStatus(setCaptionsStatus);
+    commands
+      .getMeetingCaptionsStatus()
+      .then(setCaptionsStatus)
+      .catch((error) =>
+        console.error("Failed to get the captions status:", error),
+      );
     return () => {
+      unlistenSegmentSpeakers.then((fn) => fn());
+      unlistenCaptions.then((fn) => fn());
       unlistenPeople.then((fn) => fn());
       unlistenStatus.then((fn) => fn());
       unlistenSegment.then((fn) => fn());
@@ -401,6 +421,10 @@ export const MeetingsSettings: React.FC = () => {
         speakers={liveSpeakers}
         attendees={liveAttendees}
         onRenameSpeaker={handleLiveRenameSpeaker}
+        captionsHint={
+          captionsStatus?.show_hint === true &&
+          captionsStatus.meeting_id === status.meeting_id
+        }
         assets={liveAssets}
         notes={liveNotes}
         busy={busy}

@@ -510,6 +510,9 @@ pub struct AppSettings {
     // Open the annotation editor after each screenshot.
     #[serde(default = "default_meeting_screenshot_editor")]
     pub meeting_screenshot_editor: bool,
+    // Name the people on a Teams call from its live captions (Windows).
+    #[serde(default = "default_meeting_teams_captions")]
+    pub meeting_teams_captions: bool,
     // Agent System: offer to send a meeting when its recording stops.
     #[serde(default)]
     pub agent_system_after_meeting: crate::agent_system::types::AgentSystemAfterMeeting,
@@ -540,6 +543,10 @@ fn default_update_checks_enabled() -> bool {
 }
 
 fn default_meeting_screenshot_editor() -> bool {
+    true
+}
+
+fn default_meeting_teams_captions() -> bool {
     true
 }
 
@@ -1072,6 +1079,7 @@ pub fn get_default_settings() -> AppSettings {
         meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
         meeting_screenshot_target: Default::default(),
         meeting_screenshot_editor: true,
+        meeting_teams_captions: true,
         agent_system_after_meeting: Default::default(),
     }
 }
@@ -1338,13 +1346,16 @@ mod tests {
         let defaults = get_default_settings();
         assert_eq!(defaults.meeting_screenshot_target, Target::Region);
         assert!(defaults.meeting_screenshot_editor);
+        assert!(defaults.meeting_teams_captions);
 
         // A store written before these settings existed gets the new defaults.
         let mut value = serde_json::to_value(&defaults).unwrap();
         let map = value.as_object_mut().unwrap();
         map.remove("meeting_screenshot_target");
         map.remove("meeting_screenshot_editor");
+        map.remove("meeting_teams_captions");
         let parsed: AppSettings = serde_json::from_value(value).unwrap();
+        assert!(parsed.meeting_teams_captions);
         assert_eq!(parsed.meeting_screenshot_target, Target::Region);
         assert!(parsed.meeting_screenshot_editor);
 

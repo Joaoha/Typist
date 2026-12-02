@@ -140,6 +140,19 @@ fn run(app: AppHandle) {
     }
 }
 
+/// Initialise COM for a thread that reads audio sessions or UI Automation,
+/// for as long as the returned guard lives (Windows).
+#[cfg(target_os = "windows")]
+pub(crate) use platform::init_thread as init_com_thread;
+
+/// Whether Microsoft Teams holds the microphone, so a Teams call is going
+/// on (Windows; from the same capture sessions as call detection). COM must
+/// be initialised on the calling thread.
+#[cfg(target_os = "windows")]
+pub(crate) fn teams_in_call() -> bool {
+    platform::teams_in_call()
+}
+
 fn meeting_manager(app: &AppHandle) -> Option<Arc<MeetingManager>> {
     app.try_state::<Arc<MeetingManager>>()
         .map(|m| m.inner().clone())
@@ -311,6 +324,15 @@ mod platform {
             detected: rules::detect_from_capture(&capturing, &windows, apps),
             keep_alive,
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    pub fn teams_in_call() -> bool {
+        win::capture_processes().is_ok_and(|processes| {
+            processes
+                .iter()
+                .any(|p| rules::native_app_for_process(&p.name) == Some(CallApp::Teams))
+        })
     }
 
     #[cfg(not(target_os = "windows"))]

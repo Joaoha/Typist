@@ -40,6 +40,10 @@ pub mod notes;
 // Who spoke: speakers, and the calendar event and attendees of a meeting.
 pub mod speakers;
 
+// Naming speakers from Teams live captions (read on Windows only).
+pub mod captions;
+pub mod teams_captions;
+
 pub use types::{MeetingDetail, MeetingSegment, MeetingState, MeetingStatus, MeetingSummary};
 
 use crate::managers::call_detect::rules::CallApp;
