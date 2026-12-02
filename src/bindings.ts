@@ -1742,7 +1742,14 @@ created_at: number;
  */
 updated_at: number }
 export type MeetingScreenshotTarget = "region" | "screen" | "active_window"
-export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string }
+export type MeetingSegment = { meeting_id: number; start_ms: number; end_ms: number; text: string;
+/**
+ * Who spoke: [`SPEAKER_YOU`] (microphone) or [`SPEAKER_OTHERS`] (system
+ * audio). Unset for microphone-only meetings, where one microphone
+ * hears everyone in the room, and for meetings recorded before this
+ * was tracked.
+ */
+speaker: string | null }
 export type MeetingState = "idle" | "recording" | "finalising"
 export type MeetingStatus = { state: MeetingState; meeting_id: number | null; started_at: number | null; elapsed_secs: number; system_audio: boolean; segments_transcribed: number }
 export type MeetingSummary = { id: number; title: string; started_at: number; duration_secs: number; preview: string; has_summary: boolean; 

@@ -5,7 +5,7 @@
 //! in that file. Functions here take a plain connection so they can be tested
 //! against an in-memory database.
 
-use super::types::{MeetingDetail, MeetingSegment, MeetingSummary};
+use super::types::{speaker_label, MeetingDetail, MeetingSegment, MeetingSummary};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -32,6 +32,13 @@ CREATE INDEX IF NOT EXISTS idx_meeting_segments_meeting
     ON meeting_segments(meeting_id, start_ms);
 ";
 
+/// Migration that records who spoke each segment (`you` for the microphone,
+/// `others` for system audio, NULL when unknown). Appended last to the
+/// history DB's migration list; never edit it once released.
+pub const MEETING_SEGMENT_SPEAKER_MIGRATION: &str = "
+ALTER TABLE meeting_segments ADD COLUMN speaker TEXT;
+";
+
 /// Maximum characters in a list preview.
 pub const PREVIEW_CHARS: usize = 160;
 
@@ -47,12 +54,18 @@ fn to_u32(v: i64) -> u32 {
     u32::try_from(v).unwrap_or(0)
 }
 
-/// Join segment texts into one transcript (one segment per line).
+/// Join segment texts into one transcript (one segment per line, in time
+/// order), each line led by its speaker (`You: ...`) when that is known.
 pub fn transcript_text(segments: &[MeetingSegment]) -> String {
-    segments
-        .iter()
-        .map(|s| s.text.trim())
-        .filter(|t| !t.is_empty())
+    let mut ordered: Vec<&MeetingSegment> = segments.iter().collect();
+    ordered.sort_by_key(|s| s.start_ms);
+    ordered
+        .into_iter()
+        .filter(|s| !s.text.trim().is_empty())
+        .map(|s| match speaker_label(s.speaker.as_deref()) {
+            Some(label) => format!("{label}: {}", s.text.trim()),
+            None => s.text.trim().to_string(),
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -88,13 +101,14 @@ pub fn create_meeting(
 pub fn insert_segment(conn: &mut Connection, segment: &MeetingSegment) -> Result<()> {
     let tx = conn.transaction()?;
     tx.execute(
-        "INSERT INTO meeting_segments (meeting_id, start_ms, end_ms, text)
-         VALUES (?1, ?2, ?3, ?4)",
+        "INSERT INTO meeting_segments (meeting_id, start_ms, end_ms, text, speaker)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
         params![
             segment.meeting_id,
             to_i64(segment.start_ms),
             to_i64(segment.end_ms),
-            segment.text
+            segment.text,
+            segment.speaker
         ],
     )?;
     tx.execute(
@@ -151,7 +165,7 @@ pub fn list_meetings(conn: &Connection) -> Result<Vec<MeetingSummary>> {
 
 pub fn get_segments(conn: &Connection, meeting_id: i64) -> Result<Vec<MeetingSegment>> {
     let mut stmt = conn.prepare(
-        "SELECT meeting_id, start_ms, end_ms, text FROM meeting_segments
+        "SELECT meeting_id, start_ms, end_ms, text, speaker FROM meeting_segments
          WHERE meeting_id = ?1 ORDER BY start_ms, id",
     )?;
     let rows = stmt.query_map(params![meeting_id], |row| {
@@ -160,6 +174,7 @@ pub fn get_segments(conn: &Connection, meeting_id: i64) -> Result<Vec<MeetingSeg
             start_ms: to_u64(row.get(1)?),
             end_ms: to_u64(row.get(2)?),
             text: row.get(3)?,
+            speaker: row.get(4)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -356,6 +371,8 @@ mod tests {
             .expect("migrate notes");
         conn.execute_batch(super::super::assets::MEETING_ASSET_TITLE_MIGRATION)
             .expect("migrate asset titles");
+        conn.execute_batch(MEETING_SEGMENT_SPEAKER_MIGRATION)
+            .expect("migrate segment speakers");
         conn
     }
 
@@ -365,6 +382,20 @@ mod tests {
             start_ms,
             end_ms,
             text: text.to_string(),
+            speaker: None,
+        }
+    }
+
+    fn spoken(
+        meeting_id: i64,
+        start_ms: u64,
+        end_ms: u64,
+        text: &str,
+        speaker: &str,
+    ) -> MeetingSegment {
+        MeetingSegment {
+            speaker: Some(speaker.to_string()),
+            ..seg(meeting_id, start_ms, end_ms, text)
         }
     }
 
@@ -490,6 +521,61 @@ mod tests {
             seg(1, 2, 3, "two"),
         ];
         assert_eq!(transcript_text(&segs), "one\ntwo");
+    }
+
+    #[test]
+    fn speakers_are_stored_and_overlapping_segments_ordered_by_start() {
+        let mut c = conn();
+        let id = create_meeting(&c, "Call", 100, true).unwrap();
+        // The two sources are transcribed separately, so a later "others"
+        // segment can be saved before an earlier, overlapping "you" one.
+        insert_segment(&mut c, &spoken(id, 2_000, 6_000, "and the plan", "others")).unwrap();
+        insert_segment(&mut c, &spoken(id, 0, 4_000, "so what's next", "you")).unwrap();
+        insert_segment(&mut c, &seg(id, 7_000, 8_000, "unknown")).unwrap();
+
+        let m = get_meeting(&c, id).unwrap().unwrap();
+        let got: Vec<_> = m
+            .segments
+            .iter()
+            .map(|s| (s.start_ms, s.speaker.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            [(0, Some("you")), (2_000, Some("others")), (7_000, None)]
+        );
+        assert_eq!(
+            transcript_text(&m.segments),
+            "You: so what's next\nOthers: and the plan\nunknown"
+        );
+    }
+
+    #[test]
+    fn transcript_text_orders_by_start() {
+        let segs = [
+            spoken(1, 5_000, 6_000, "second", "others"),
+            spoken(1, 1_000, 9_000, "first", "you"),
+        ];
+        assert_eq!(transcript_text(&segs), "You: first\nOthers: second");
+    }
+
+    #[test]
+    fn speaker_migration_keeps_existing_segments() {
+        let mut c = Connection::open_in_memory().expect("open in-memory db");
+        c.execute_batch(MEETINGS_MIGRATION).expect("migrate");
+        let id = create_meeting(&c, "Old", 1, false).unwrap();
+        c.execute(
+            "INSERT INTO meeting_segments (meeting_id, start_ms, end_ms, text)
+             VALUES (?1, 0, 1000, 'before speakers')",
+            [id],
+        )
+        .unwrap();
+        c.execute_batch(MEETING_SEGMENT_SPEAKER_MIGRATION)
+            .expect("migrate segment speakers");
+        insert_segment(&mut c, &spoken(id, 1_000, 2_000, "after", "you")).unwrap();
+        let segs = get_segments(&c, id).unwrap();
+        assert_eq!(segs[0].text, "before speakers");
+        assert_eq!(segs[0].speaker, None);
+        assert_eq!(segs[1].speaker.as_deref(), Some("you"));
     }
 
     #[test]

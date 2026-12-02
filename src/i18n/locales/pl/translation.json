@@ -543,6 +543,10 @@
     "meetings": {
       "title": "Spotkania",
       "untitled": "Untitled meeting",
+      "speaker": {
+        "you": "Ty",
+        "others": "Inni"
+      },
       "recorder": {
         "title": "Meeting recording",
         "description": "Records your microphone, and optionally your computer's audio, and transcribes it in chunks while the meeting runs.",

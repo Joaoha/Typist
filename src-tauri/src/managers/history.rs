@@ -72,6 +72,8 @@ static MIGRATIONS: &[M] = &[
     M::up(crate::managers::meeting::notes::MEETING_NOTES_MIGRATION),
     // Meeting mode: a title for each screenshot, and its annotations.
     M::up(crate::managers::meeting::assets::MEETING_ASSET_TITLE_MIGRATION),
+    // Meeting mode: who spoke each segment (microphone or system audio).
+    M::up(crate::managers::meeting::store::MEETING_SEGMENT_SPEAKER_MIGRATION),
 ];
 
 /// Per-dictation statistics (counts only, never text), keyed by the history

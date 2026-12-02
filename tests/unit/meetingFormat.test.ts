@@ -85,11 +85,61 @@ describe("formatOffsetMs", () => {
 describe("buildTranscriptText", () => {
   test("orders segments, prefixes offsets and skips empty ones", () => {
     const text = buildTranscriptText([
-      { meeting_id: 1, start_ms: 30_000, end_ms: 55_000, text: " second " },
-      { meeting_id: 1, start_ms: 0, end_ms: 30_000, text: "first" },
-      { meeting_id: 1, start_ms: 55_000, end_ms: 60_000, text: "   " },
+      {
+        meeting_id: 1,
+        start_ms: 30_000,
+        end_ms: 55_000,
+        text: " second ",
+        speaker: null,
+      },
+      {
+        meeting_id: 1,
+        start_ms: 0,
+        end_ms: 30_000,
+        text: "first",
+        speaker: null,
+      },
+      {
+        meeting_id: 1,
+        start_ms: 55_000,
+        end_ms: 60_000,
+        text: "   ",
+        speaker: null,
+      },
     ]);
     expect(text).toBe("[0:00] first\n[0:30] second");
+  });
+
+  test("leads each line with its speaker when one is set", () => {
+    const label = (speaker: string) =>
+      speaker === "you" ? "You" : speaker === "others" ? "Others" : null;
+    const text = buildTranscriptText(
+      [
+        {
+          meeting_id: 1,
+          start_ms: 2_000,
+          end_ms: 6_000,
+          text: "sure",
+          speaker: "others",
+        },
+        {
+          meeting_id: 1,
+          start_ms: 0,
+          end_ms: 4_000,
+          text: "ready?",
+          speaker: "you",
+        },
+        {
+          meeting_id: 1,
+          start_ms: 7_000,
+          end_ms: 8_000,
+          text: "hm",
+          speaker: null,
+        },
+      ],
+      label,
+    );
+    expect(text).toBe("[0:00] You: ready?\n[0:02] Others: sure\n[0:07] hm");
   });
 });
 

@@ -521,6 +521,10 @@
     "meetings": {
       "title": "الاجتماعات",
       "untitled": "Untitled meeting",
+      "speaker": {
+        "you": "أنت",
+        "others": "الآخرون"
+      },
       "recorder": {
         "title": "Meeting recording",
         "description": "Records your microphone, and optionally your computer's audio, and transcribes it in chunks while the meeting runs.",

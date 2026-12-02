@@ -5,7 +5,7 @@
 //! database stores only the file name, so moving the data directory (portable
 //! installs) keeps working; [`MeetingAsset::file_path`] is resolved on read.
 
-use super::types::{MeetingAsset, MeetingDetail, MeetingNote};
+use super::types::{speaker_label, MeetingAsset, MeetingDetail, MeetingNote};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -443,7 +443,7 @@ where
     F: Fn(&MeetingAsset) -> String,
 {
     enum Item<'a> {
-        Text(u64, &'a str),
+        Text(u64, Option<&'static str>, &'a str),
         Note(u64, &'a str),
         Image(u64, &'a MeetingAsset),
     }
@@ -473,7 +473,8 @@ where
     for segment in &meeting.segments {
         let text = segment.text.trim();
         if !text.is_empty() {
-            items.push(Item::Text(segment.start_ms, text));
+            let speaker = speaker_label(segment.speaker.as_deref());
+            items.push(Item::Text(segment.start_ms, speaker, text));
         }
     }
     for note in notes {
@@ -488,7 +489,7 @@ where
     // Stable sort: at equal offsets speech comes first, then notes, then
     // images, and each kind keeps the order it was listed in.
     items.sort_by_key(|item| match item {
-        Item::Text(ms, _) | Item::Note(ms, _) | Item::Image(ms, _) => *ms,
+        Item::Text(ms, _, _) | Item::Note(ms, _) | Item::Image(ms, _) => *ms,
     });
 
     out.push_str("\n## Transcript\n\n");
@@ -498,8 +499,13 @@ where
     }
     for item in items {
         match item {
-            Item::Text(ms, text) => {
-                out.push_str(&format!("**[{}]** {}\n\n", format_offset(ms), text));
+            Item::Text(ms, speaker, text) => {
+                out.push_str(&format!("**[{}]** ", format_offset(ms)));
+                if let Some(speaker) = speaker {
+                    out.push_str(&format!("**{speaker}:** "));
+                }
+                out.push_str(text);
+                out.push_str("\n\n");
             }
             Item::Note(ms, text) => {
                 out.push_str(&note_markdown(&format_offset(ms), text));
@@ -560,6 +566,8 @@ mod tests {
             .expect("migrate assets");
         conn.execute_batch(MEETING_ASSET_TITLE_MIGRATION)
             .expect("migrate asset titles");
+        conn.execute_batch(crate::managers::meeting::store::MEETING_SEGMENT_SPEAKER_MIGRATION)
+            .expect("migrate segment speakers");
         conn
     }
 
@@ -677,6 +685,7 @@ mod tests {
             start_ms,
             end_ms: start_ms + 1000,
             text: text.to_string(),
+            speaker: None,
         }
     }
 
@@ -722,6 +731,36 @@ _[0:30] The [roadmap]_\n\n\
 ![Screenshot at 1:35](images/2.png)\n\
 _[1:35] Screenshot_\n\n";
         assert_eq!(md, expected);
+    }
+
+    #[test]
+    fn markdown_labels_speakers_in_time_order() {
+        let spoken = |start_ms: u64, text: &str, speaker: &str| MeetingSegment {
+            speaker: Some(speaker.to_string()),
+            ..seg(start_ms, text)
+        };
+        let meeting = MeetingDetail {
+            id: 1,
+            title: "Call".to_string(),
+            started_at: 0,
+            duration_secs: 10,
+            system_audio: true,
+            // Listed out of order, as two sources can be saved.
+            segments: vec![
+                spoken(4_000, "Sounds good.", "others"),
+                spoken(0, "Shall we start?", "you"),
+                seg(8_000, "unlabelled"),
+            ],
+            summary: None,
+        };
+        let md = build_meeting_markdown(&meeting, "27 Nov 2026", &[], &[], |_| String::new());
+        let transcript = md.split("## Transcript\n\n").nth(1).unwrap();
+        assert_eq!(
+            transcript,
+            "**[0:00]** **You:** Shall we start?\n\n\
+**[0:04]** **Others:** Sounds good.\n\n\
+**[0:08]** unlabelled\n\n"
+        );
     }
 
     #[test]

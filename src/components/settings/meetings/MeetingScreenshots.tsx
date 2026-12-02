@@ -26,6 +26,9 @@ import { Input } from "../../ui/Input";
 import {
   buildTimeline,
   filterTimeline,
+  segmentSpeaker,
+  speakerLabelShown,
+  type SegmentSpeaker,
   type TimelineFilter,
   type TimelineItem,
 } from "@/utils/meetingTimeline";
@@ -573,6 +576,31 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
   );
 };
 
+/**
+ * A transcript row's text, led by who spoke when that is shown: the user
+ * in the accent colour, the other side muted.
+ */
+const SegmentText: React.FC<{
+  text: string;
+  speaker: SegmentSpeaker | null;
+  label: (speaker: SegmentSpeaker) => string;
+}> = ({ text, speaker, label }) => (
+  <p className="max-w-[66ch] select-text whitespace-pre-wrap break-words">
+    {speaker && (
+      <span
+        data-testid="segment-speaker"
+        data-speaker={speaker}
+        className={`mr-2 font-medium ${
+          speaker === "you" ? "text-accent-ink" : "text-muted"
+        }`}
+      >
+        {label(speaker)}
+      </span>
+    )}
+    {text}
+  </p>
+);
+
 interface MeetingTimelineProps {
   segments: MeetingSegment[];
   assets: MeetingAsset[];
@@ -589,7 +617,7 @@ interface MeetingTimelineProps {
 
 const itemKey = (item: TimelineItem): string =>
   item.kind === "segment"
-    ? `s-${item.segment.start_ms}`
+    ? `s-${item.segment.start_ms}-${item.segment.speaker ?? ""}`
     : item.kind === "note"
       ? `n-${item.note.id}`
       : `a-${item.asset.id}`;
@@ -607,15 +635,17 @@ export const MeetingTimeline: React.FC<MeetingTimelineProps> = ({
   onAssetChanged,
   onNoteChanged,
 }) => {
+  const { t } = useTranslation();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const timeline = filterTimeline(
     buildTimeline(segments, assets, notes),
     filter,
   );
+  const labelShown = speakerLabelShown(timeline);
 
   return (
     <>
-      {timeline.map((item) => (
+      {timeline.map((item, index) => (
         <div
           key={itemKey(item)}
           data-testid="timeline-row"
@@ -628,9 +658,11 @@ export const MeetingTimeline: React.FC<MeetingTimelineProps> = ({
             {formatOffsetMs(item.atMs)}
           </span>
           {item.kind === "segment" && (
-            <p className="max-w-[66ch] select-text whitespace-pre-wrap break-words">
-              {item.segment.text}
-            </p>
+            <SegmentText
+              text={item.segment.text}
+              speaker={labelShown[index] ? segmentSpeaker(item.segment) : null}
+              label={(speaker) => t(`settings.meetings.speaker.${speaker}`)}
+            />
           )}
           {item.kind === "note" && (
             <MeetingNoteRow note={item.note} onChanged={onNoteChanged} />

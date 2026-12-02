@@ -543,6 +543,10 @@
     "meetings": {
       "title": "회의",
       "untitled": "Untitled meeting",
+      "speaker": {
+        "you": "나",
+        "others": "상대방"
+      },
       "recorder": {
         "title": "Meeting recording",
         "description": "Records your microphone, and optionally your computer's audio, and transcribes it in chunks while the meeting runs.",

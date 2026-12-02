@@ -234,6 +234,8 @@ mod tests {
             .expect("migrate notes");
         conn.execute_batch(MEETING_ASSET_TITLE_MIGRATION)
             .expect("migrate asset titles");
+        conn.execute_batch(crate::managers::meeting::store::MEETING_SEGMENT_SPEAKER_MIGRATION)
+            .expect("migrate segment speakers");
         conn
     }
 

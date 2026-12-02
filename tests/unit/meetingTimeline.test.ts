@@ -7,6 +7,7 @@ import type {
 import {
   buildTimeline,
   filterTimeline,
+  speakerLabelShown,
   mergeAsset,
   mergeNote,
   replaceAsset,
@@ -18,7 +19,14 @@ const seg = (start_ms: number, text: string): MeetingSegment => ({
   start_ms,
   end_ms: start_ms + 1000,
   text,
+  speaker: null,
 });
+
+const said = (
+  start_ms: number,
+  text: string,
+  speaker: string,
+): MeetingSegment => ({ ...seg(start_ms, text), speaker });
 
 const shot = (id: number, offset_seconds: number): MeetingAsset => ({
   id,
@@ -151,5 +159,47 @@ describe("replaceAsset", () => {
     expect(next[0]).toBe(assets[0]);
     // An asset that is not listed is not added by an edit.
     expect(replaceAsset(assets, shot(9, 1)).map((a) => a.id)).toEqual([1, 2]);
+  });
+});
+
+describe("speakerLabelShown", () => {
+  test("labels the first segment of each run of one speaker", () => {
+    const items = buildTimeline(
+      [
+        said(0, "hi", "you"),
+        said(1_000, "still me", "you"),
+        said(1_000, "hello", "others"),
+        said(5_000, "me again", "you"),
+        seg(9_000, "unknown"),
+        said(9_500, "back", "you"),
+      ],
+      [],
+      [note(3, 6)],
+    );
+    expect(items.map((i) => i.kind)).toEqual([
+      "segment",
+      "segment",
+      "segment",
+      "segment",
+      "note",
+      "segment",
+      "segment",
+    ]);
+    // A note between segments does not break a speaker's run; an unset
+    // speaker is never labelled but does end the run.
+    expect(speakerLabelShown(items)).toEqual([
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  test("mic-only meetings show no labels", () => {
+    const items = buildTimeline([seg(0, "a"), seg(1_000, "b")], []);
+    expect(speakerLabelShown(items)).toEqual([false, false]);
   });
 });

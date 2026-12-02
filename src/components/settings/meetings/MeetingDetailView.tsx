@@ -274,7 +274,11 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
     if (!meeting) return;
     try {
       await navigator.clipboard.writeText(
-        buildTranscriptText(meeting.segments),
+        buildTranscriptText(meeting.segments, (speaker) =>
+          speaker === "you" || speaker === "others"
+            ? t(`settings.meetings.speaker.${speaker}`)
+            : null,
+        ),
       );
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);

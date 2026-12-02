@@ -465,6 +465,7 @@ fn meeting_draft(
             .map(|s| DraftSegment {
                 start_ms: s.start_ms,
                 text: s.text,
+                speaker: s.speaker,
             })
             .collect(),
         notes: notes
@@ -529,7 +530,11 @@ async fn load_dictation_draft(
         recorded_at: entry.timestamp,
         duration_seconds,
         summary: None,
-        segments: vec![DraftSegment { start_ms: 0, text }],
+        segments: vec![DraftSegment {
+            start_ms: 0,
+            text,
+            speaker: None,
+        }],
         notes: Vec::new(),
         original_text,
     })
@@ -750,6 +755,8 @@ mod tests {
             .expect("migrate notes");
         conn.execute_batch(MEETING_ASSET_TITLE_MIGRATION)
             .expect("migrate asset titles");
+        conn.execute_batch(meeting_store::MEETING_SEGMENT_SPEAKER_MIGRATION)
+            .expect("migrate segment speakers");
         conn
     }
 
@@ -761,6 +768,7 @@ mod tests {
             start_ms: 0,
             end_ms: 60_000,
             text: speech.to_string(),
+            speaker: None,
         };
         meeting_store::insert_segment(c, &segment).unwrap();
         add_note(c, id, note, NoteOffset::At(12.5), 0).unwrap();
