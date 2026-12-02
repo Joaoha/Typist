@@ -1,5 +1,6 @@
 # Steps template: build prerequisites for Typist on a hosted Windows agent
-# (windows-2022 already has Rust, Visual Studio Build Tools, CMake and LLVM).
+# (windows-2022 already has Rust, Visual Studio Build Tools, CMake and LLVM;
+# Rust is pinned below to the version GitHub CI builds with).
 # Downloads are pinned and, where the vendor publishes a hash, verified.
 
 steps:
@@ -7,6 +8,19 @@ steps:
       New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force | Out-Null
       git config --system core.longpaths true
     displayName: Enable long paths
+
+  # The image's newest Rust (cargo 1.100) moved build-script output one level
+  # deeper, and ort-sys 2.0.0-rc.12 then copies DirectML.dll into a folder that
+  # does not exist and fails the build. Pin the toolchain GitHub CI uses
+  # (.github/workflows/build.yml) so both build the same way. RUSTUP_TOOLCHAIN
+  # wins over the `rustup default stable` in scripts/build-windows.ps1.
+  - pwsh: |
+      $ErrorActionPreference = "Stop"
+      rustup toolchain install 1.99.1 --profile minimal --no-self-update
+      Write-Host "##vso[task.setvariable variable=RUSTUP_TOOLCHAIN]1.99.1"
+      $env:RUSTUP_TOOLCHAIN = "1.99.1"
+      cargo --version
+    displayName: Pin Rust 1.99.1 (matches GitHub CI)
 
   - pwsh: |
       $ErrorActionPreference = "Stop"
