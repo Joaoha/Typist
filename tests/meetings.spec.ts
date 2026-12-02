@@ -239,9 +239,20 @@ test.describe("Meeting detail", () => {
       "Send the rollout plan to Priya by Friday",
     );
 
-    // Delete it (the confirmation is answered yes).
+    // Delete it: the app's own dialog asks first, and Escape backs out.
     await rows.last().hover();
     await rows.last().getByRole("button", { name: "Delete note" }).click();
+    const confirmDialog = page.getByRole("alertdialog");
+    await expect(confirmDialog).toContainText("Delete note");
+    await expect(page.getByTestId("confirm-dialog-cancel")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirmDialog).toHaveCount(0);
+    expect(await mockCalls(page, "delete_meeting_note")).toHaveLength(0);
+
+    await rows.last().hover();
+    await rows.last().getByRole("button", { name: "Delete note" }).click();
+    await page.getByTestId("confirm-dialog-confirm").click();
+    await expect(confirmDialog).toHaveCount(0);
     await expect(rows).toHaveCount(10);
     await expect(page.getByTestId("meeting-meta")).toContainText("3 notes");
     expect(await mockCalls(page, "delete_meeting_note")).toHaveLength(1);

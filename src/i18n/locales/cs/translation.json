@@ -8,11 +8,14 @@
     "stopMeeting": "Zastavit nahrávání schůzky",
     "model": "Model",
     "quit": "Ukončit",
-    "cancel": "Zrušit",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "Zrušit"
+  },
+  "callPrompt": {
+    "title": "Zjištěn hovor",
+    "message": "Probíhá hovor v aplikaci {{app}}. Chcete jej nahrát jako schůzku?",
+    "record": "Nahrát",
+    "dismiss": "Zavřít",
+    "autoDismiss": "Zavře se za {{seconds}} s"
   },
   "sidebar": {
     "general": "Obecné",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Psaní",
     "connection": {
+      "connected": "Připojeno",
       "notConnected": "Nepřipojeno",
       "open": "Otevřít nastavení {{name}}"
     }
@@ -834,6 +838,7 @@
     "loading": "Načítání...",
     "save": "Uložit",
     "cancel": "Zrušit",
+    "confirm": "Potvrdit",
     "reset": "Obnovit",
     "add": "Přidat",
     "remove": "Odebrat",

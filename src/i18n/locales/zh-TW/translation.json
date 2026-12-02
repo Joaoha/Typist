@@ -8,11 +8,14 @@
     "stopMeeting": "停止會議錄音",
     "model": "模型",
     "quit": "結束",
-    "cancel": "取消",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "取消"
+  },
+  "callPrompt": {
+    "title": "偵測到通話",
+    "message": "{{app}} 通話正在進行。要將其錄製為會議嗎？",
+    "record": "錄製",
+    "dismiss": "略過",
+    "autoDismiss": "{{seconds}} 秒後關閉"
   },
   "sidebar": {
     "general": "一般",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "寫作",
     "connection": {
+      "connected": "已連線",
       "notConnected": "未連線",
       "open": "開啟 {{name}} 設定"
     }
@@ -834,6 +838,7 @@
     "loading": "載入中...",
     "save": "儲存",
     "cancel": "取消",
+    "confirm": "確認",
     "reset": "重設",
     "add": "新增",
     "remove": "移除",

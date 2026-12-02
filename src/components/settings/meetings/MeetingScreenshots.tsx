@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@/hooks/useConfirm";
 import { toast } from "sonner";
 import {
   Check,
@@ -320,15 +320,14 @@ export const ScreenshotLightbox: React.FC<ScreenshotLightboxProps> = ({
 
   const handleDelete = async () => {
     if (!asset) return;
-    const confirmed = await ask(
-      t("settings.meetings.screenshots.deleteConfirm", {
+    const confirmed = await confirm({
+      title: t("settings.meetings.screenshots.deleteTitle"),
+      message: t("settings.meetings.screenshots.deleteConfirm", {
         time: formatOffsetMs(assetTimeMs(asset)),
       }),
-      {
-        title: t("settings.meetings.screenshots.deleteTitle"),
-        kind: "warning",
-      },
-    );
+      confirmLabel: t("common.delete"),
+      destructive: true,
+    });
     if (!confirmed) return;
     try {
       const result = await commands.deleteMeetingAsset(asset.id);

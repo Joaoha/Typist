@@ -220,10 +220,10 @@ export const installTauriMock = async (
       "plugin:window|minimize": null,
       "plugin:window|toggle_maximize": null,
       "plugin:window|close": null,
-      // Confirmation dialogs are answered "yes" (`ask` goes through the
-      // message command and compares the button label).
-      "plugin:dialog|ask": true,
-      "plugin:dialog|message": "Yes",
+      // Confirmations are the app's own dialog; nothing should reach the
+      // native one, but answer "no" if it does.
+      "plugin:dialog|ask": false,
+      "plugin:dialog|message": "No",
       ...(opts.responses ?? {}),
     };
 

@@ -8,11 +8,14 @@
     "stopMeeting": "Dừng ghi cuộc họp",
     "model": "Mô hình",
     "quit": "Thoát",
-    "cancel": "Hủy",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "Hủy"
+  },
+  "callPrompt": {
+    "title": "Phát hiện cuộc gọi",
+    "message": "Đang có cuộc gọi {{app}}. Bạn có muốn ghi lại thành cuộc họp không?",
+    "record": "Ghi",
+    "dismiss": "Bỏ qua",
+    "autoDismiss": "Tự đóng sau {{seconds}} giây"
   },
   "sidebar": {
     "general": "Chung",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Soạn thảo",
     "connection": {
+      "connected": "Đã kết nối",
       "notConnected": "Chưa kết nối",
       "open": "Mở cài đặt {{name}}"
     }
@@ -834,6 +838,7 @@
     "loading": "Đang tải...",
     "save": "Lưu",
     "cancel": "Hủy",
+    "confirm": "Xác nhận",
     "reset": "Đặt lại",
     "add": "Thêm",
     "remove": "Xóa",

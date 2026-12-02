@@ -1,5 +1,6 @@
 // Runs before first paint in every window (main, overlay, scratchpad,
-// transform picker) so the saved colourway is applied without a flash.
+// transform picker, snip, screenshot editor, call prompt) so the saved
+// colourway is applied without a flash.
 // The value is a cache of the `accent_theme` setting, written by
 // src/lib/theme.ts; keep the key and the list in sync with that file.
 (function () {

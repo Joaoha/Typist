@@ -8,11 +8,14 @@
     "stopMeeting": "עצור הקלטת פגישה",
     "model": "מודל",
     "quit": "יציאה",
-    "cancel": "ביטול",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "ביטול"
+  },
+  "callPrompt": {
+    "title": "זוהתה שיחה",
+    "message": "שיחת {{app}} מתקיימת. להקליט אותה כפגישה?",
+    "record": "הקלטה",
+    "dismiss": "ביטול",
+    "autoDismiss": "ייסגר בעוד {{seconds}} שנ׳"
   },
   "sidebar": {
     "general": "כללי",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "כתיבה",
     "connection": {
+      "connected": "מחובר",
       "notConnected": "לא מחובר",
       "open": "פתיחת ההגדרות של {{name}}"
     }
@@ -834,6 +838,7 @@
     "loading": "טוען...",
     "save": "שמור",
     "cancel": "ביטול",
+    "confirm": "אישור",
     "reset": "איפוס",
     "add": "הוסף",
     "remove": "הסר",

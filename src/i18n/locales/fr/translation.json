@@ -8,11 +8,14 @@
     "stopMeeting": "Arrêter l'enregistrement de la réunion",
     "model": "Modèle",
     "quit": "Quitter",
-    "cancel": "Annuler",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "Annuler"
+  },
+  "callPrompt": {
+    "title": "Appel détecté",
+    "message": "Un appel {{app}} est en cours. Voulez-vous l'enregistrer comme réunion ?",
+    "record": "Enregistrer",
+    "dismiss": "Ignorer",
+    "autoDismiss": "Fermeture dans {{seconds}} s"
   },
   "sidebar": {
     "general": "Général",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "Écriture",
     "connection": {
+      "connected": "Connecté",
       "notConnected": "Non connecté",
       "open": "Ouvrir les réglages de {{name}}"
     }
@@ -834,6 +838,7 @@
     "loading": "Chargement...",
     "save": "Enregistrer",
     "cancel": "Annuler",
+    "confirm": "Confirmer",
     "reset": "Réinitialiser",
     "add": "Ajouter",
     "remove": "Supprimer",

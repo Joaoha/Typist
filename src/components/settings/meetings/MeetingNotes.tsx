@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@/hooks/useConfirm";
 import { toast } from "sonner";
 import { Pencil, SquarePen, Trash2 } from "lucide-react";
 import { commands, type MeetingNote } from "@/bindings";
@@ -128,9 +128,11 @@ export const MeetingNoteRow: React.FC<MeetingNoteRowProps> = ({
   };
 
   const remove = async () => {
-    const confirmed = await ask(t("settings.meetings.notes.deleteConfirm"), {
+    const confirmed = await confirm({
       title: t("settings.meetings.notes.deleteTitle"),
-      kind: "warning",
+      message: t("settings.meetings.notes.deleteConfirm"),
+      confirmLabel: t("common.delete"),
+      destructive: true,
     });
     if (!confirmed) return;
     setBusy(true);

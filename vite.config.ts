@@ -18,7 +18,8 @@ export default defineConfig(async () => ({
   },
 
   // Multiple entry points: main app, overlay, scratchpad, transform picker,
-  // the screenshot snip overlay and the screenshot editor
+  // the screenshot snip overlay, the screenshot editor and the auto-record
+  // call prompt
   build: {
     rollupOptions: {
       input: {
@@ -31,6 +32,7 @@ export default defineConfig(async () => ({
           __dirname,
           "src/screenshot-editor/index.html",
         ),
+        callPrompt: resolve(__dirname, "src/call-prompt/index.html"),
       },
     },
   },

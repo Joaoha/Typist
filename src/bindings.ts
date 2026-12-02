@@ -1534,6 +1534,31 @@ async changeMeetingScreenshotEditorSetting(enabled: boolean) : Promise<Result<nu
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * The prompt the call prompt window should show, or `null` when nothing is
+ * waiting for an answer.
+ */
+async getCallPrompt() : Promise<Result<CallPrompt | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_call_prompt") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Answer the call prompt `id`: `record` starts a meeting recording for the
+ * call, otherwise the call is left unrecorded. An answer to a prompt that
+ * is no longer pending does nothing.
+ */
+async answerCallPrompt(id: number, record: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("answer_call_prompt", { id, record }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1602,6 +1627,22 @@ export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AvailableAccelerators = { whisper: string[]; ort: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+/**
+ * What the prompt window shows.
+ */
+export type CallPrompt = { 
+/**
+ * Identifies this prompt in answer_call_prompt.
+ */
+id: number; 
+/**
+ * Product name of the meeting app, e.g. "Microsoft Teams".
+ */
+app: string; 
+/**
+ * Seconds left before the prompt dismisses itself.
+ */
+remaining_secs: number }
 export type CleanupLevel = "none" | "light" | "medium" | "high"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }

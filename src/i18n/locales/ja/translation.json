@@ -8,11 +8,14 @@
     "stopMeeting": "会議の録音を停止",
     "model": "モデル",
     "quit": "終了",
-    "cancel": "キャンセル",
-    "callDetectedTitle": "Call detected",
-    "callDetectedMessage": "A {{app}} call is in progress. Do you want to record it as a meeting?",
-    "callDetectedRecord": "Record",
-    "callDetectedDismiss": "Dismiss"
+    "cancel": "キャンセル"
+  },
+  "callPrompt": {
+    "title": "通話を検出しました",
+    "message": "{{app}} の通話が進行中です。会議として録音しますか？",
+    "record": "録音",
+    "dismiss": "閉じる",
+    "autoDismiss": "{{seconds}} 秒後に閉じます"
   },
   "sidebar": {
     "general": "一般",
@@ -34,6 +37,7 @@
     "scratchpad": "Scratchpad",
     "writing": "ライティング",
     "connection": {
+      "connected": "接続済み",
       "notConnected": "未接続",
       "open": "{{name}} の設定を開く"
     }
@@ -834,6 +838,7 @@
     "loading": "読み込み中...",
     "save": "保存",
     "cancel": "キャンセル",
+    "confirm": "確認",
     "reset": "リセット",
     "add": "追加",
     "remove": "削除",

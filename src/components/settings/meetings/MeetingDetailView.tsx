@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ask, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
+import { confirm } from "@/hooks/useConfirm";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -345,12 +346,14 @@ export const MeetingDetailView: React.FC<MeetingDetailViewProps> = ({
 
   const handleDelete = async () => {
     if (!meeting) return;
-    const confirmed = await ask(
-      t("settings.meetings.detail.deleteConfirm", {
+    const confirmed = await confirm({
+      title: t("settings.meetings.detail.deleteTitle"),
+      message: t("settings.meetings.detail.deleteConfirm", {
         title: displayTitle(meeting),
       }),
-      { title: t("settings.meetings.detail.deleteTitle"), kind: "warning" },
-    );
+      confirmLabel: t("common.delete"),
+      destructive: true,
+    });
     if (!confirmed) return;
     try {
       const result = await commands.deleteMeeting(meeting.id);
