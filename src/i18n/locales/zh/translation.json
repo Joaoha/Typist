@@ -709,6 +709,25 @@
         "label": "截图后进行标注",
         "description": "每次会议截图后打开编辑器，为截图添加标题并在上面绘制。"
       },
+      "voices": {
+        "title": "声音",
+        "toggle": {
+          "label": "在通话中区分不同的声音",
+          "description": "在本设备上识别通话音频中是谁在说话。开启后会一次性下载一个 28 MB 的声音模型。"
+        },
+        "downloading": "正在下载声音模型… {{percent}}%",
+        "verifying": "正在检查声音模型…",
+        "downloadError": "无法下载声音模型：{{error}}",
+        "remembered": {
+          "title": "已记住的声音",
+          "description": "在会议中为说话人命名后，其声音会被记住，之后的通话会自动为你标注姓名。声音数据不会离开本设备。",
+          "empty": "还没有记住的声音。在会议中为说话人命名即可记住其声音。",
+          "meetingCount_one": "会议：{{count}}",
+          "meetingCount": "会议：{{count}}",
+          "forget": "忘记 {{name}} 的声音",
+          "forgetError": "无法忘记该声音：{{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "使用 Teams 字幕标注发言人",
         "description": "在 Microsoft Teams 通话期间，从 Teams 实时字幕中识别谁在发言，并在转录中标注姓名。字幕仅用于姓名，绝不会被保存。"

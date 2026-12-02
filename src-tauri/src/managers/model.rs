@@ -27,6 +27,17 @@ pub enum EngineType {
     GigaAM,
     Canary,
     Cohere,
+    /// Not a transcription model: the speaker embedding model meetings use
+    /// to tell voices apart. Downloaded on demand like the others, but never
+    /// listed, selected or loaded for transcription.
+    SpeakerEmbedding,
+}
+
+impl ModelInfo {
+    /// An optional component (not a transcription model).
+    pub fn is_component(&self) -> bool {
+        matches!(self.engine_type, EngineType::SpeakerEmbedding)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -610,6 +621,42 @@ impl ModelManager {
             },
         );
 
+        // Meetings: the speaker embedding model that tells voices apart on
+        // calls. 3D-Speaker CAM++ trained on VoxCeleb
+        // (modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k,
+        // Apache-2.0), as exported to ONNX by sherpa-onnx (release
+        // "speaker-recongition-models", upstream's spelling). Only
+        // downloaded when "Tell voices apart on calls" is turned on.
+        available_models.insert(
+            crate::managers::meeting::voices::embed::VOICE_MODEL_ID.to_string(),
+            ModelInfo {
+                id: crate::managers::meeting::voices::embed::VOICE_MODEL_ID.to_string(),
+                name: "Voice recognition (CAM++)".to_string(),
+                description: "Tells the voices on a call apart. Runs on this device.".to_string(),
+                filename: "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx".to_string(),
+                url: Some(
+                    "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
+                        .to_string(),
+                ),
+                sha256: Some(
+                    "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5".to_string(),
+                ),
+                size_mb: 28,
+                is_downloaded: false,
+                is_downloading: false,
+                partial_size: 0,
+                is_directory: false,
+                engine_type: EngineType::SpeakerEmbedding,
+                accuracy_score: 0.0,
+                speed_score: 0.0,
+                supports_translation: false,
+                is_recommended: false,
+                supported_languages: vec![],
+                supports_language_selection: false,
+                is_custom: false,
+            },
+        );
+
         // Auto-discover custom Whisper models (.bin files) in the models directory
         if let Err(e) = Self::discover_custom_whisper_models(&models_dir, &mut available_models) {
             warn!("Failed to discover custom models: {}", e);
@@ -638,9 +685,15 @@ impl ModelManager {
         Ok(manager)
     }
 
+    /// Transcription models (components such as the voice model are left
+    /// out; ask for them with [`Self::get_model_info`]).
     pub fn get_available_models(&self) -> Vec<ModelInfo> {
         let models = self.available_models.lock().unwrap();
-        models.values().cloned().collect()
+        models
+            .values()
+            .filter(|m| !m.is_component())
+            .cloned()
+            .collect()
     }
 
     pub fn get_model_info(&self, model_id: &str) -> Option<ModelInfo> {
@@ -795,7 +848,10 @@ impl ModelManager {
         if settings.selected_model.is_empty() {
             // Find the first available (downloaded) model
             let models = self.available_models.lock().unwrap();
-            if let Some(available_model) = models.values().find(|model| model.is_downloaded) {
+            if let Some(available_model) = models
+                .values()
+                .find(|model| model.is_downloaded && !model.is_component())
+            {
                 info!(
                     "Auto-selecting model: {} ({})",
                     available_model.id, available_model.name

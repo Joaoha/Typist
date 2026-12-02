@@ -7407,6 +7407,7 @@ dependencies = [
  "natural",
  "objc2-app-kit",
  "once_cell",
+ "ort",
  "plist",
  "rdev 0.5.0-2",
  "regex",

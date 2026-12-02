@@ -709,6 +709,25 @@
         "label": "Nach einem Screenshot beschriften",
         "description": "Öffnet nach jedem Meeting-Screenshot den Editor, damit du ihm einen Titel geben und darauf zeichnen kannst."
       },
+      "voices": {
+        "title": "Stimmen",
+        "toggle": {
+          "label": "Stimmen in Anrufen unterscheiden",
+          "description": "Erkennt auf diesem Gerät, wer im Anruf-Audio spricht. Beim Einschalten wird einmalig ein 28-MB-Stimmmodell heruntergeladen."
+        },
+        "downloading": "Stimmmodell wird heruntergeladen… {{percent}} %",
+        "verifying": "Stimmmodell wird geprüft…",
+        "downloadError": "Das Stimmmodell konnte nicht heruntergeladen werden: {{error}}",
+        "remembered": {
+          "title": "Gespeicherte Stimmen",
+          "description": "Wenn du in einem Meeting einen Sprecher benennst, wird seine Stimme gespeichert, damit spätere Anrufe ihn für dich benennen. Stimmen verlassen dieses Gerät nie.",
+          "empty": "Noch keine Stimmen gespeichert. Benenne in einem Meeting einen Sprecher, um seine Stimme zu speichern.",
+          "meetingCount_one": "Meetings: {{count}}",
+          "meetingCount": "Meetings: {{count}}",
+          "forget": "Stimme von {{name}} vergessen",
+          "forgetError": "Die Stimme konnte nicht vergessen werden: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Teams-Untertitel zum Benennen der Sprecher verwenden",
         "description": "Liest während eines Microsoft-Teams-Anrufs aus den Live-Untertiteln von Teams, wer spricht, und setzt die Namen ins Transkript. Die Untertitel dienen nur für die Namen und werden nie gespeichert."

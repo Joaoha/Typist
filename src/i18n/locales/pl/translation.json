@@ -709,6 +709,25 @@
         "label": "Dodawaj adnotacje po zrzucie ekranu",
         "description": "Po każdym zrzucie ekranu ze spotkania otwieraj edytor, aby nadać mu tytuł i po nim rysować."
       },
+      "voices": {
+        "title": "Głosy",
+        "toggle": {
+          "label": "Rozróżniaj głosy w rozmowach",
+          "description": "Rozpoznaje na tym urządzeniu, kto mówi w dźwięku rozmowy. Po włączeniu jednorazowo pobierany jest model głosu o rozmiarze 28 MB."
+        },
+        "downloading": "Pobieranie modelu głosu… {{percent}}%",
+        "verifying": "Sprawdzanie modelu głosu…",
+        "downloadError": "Nie udało się pobrać modelu głosu: {{error}}",
+        "remembered": {
+          "title": "Zapamiętane głosy",
+          "description": "Gdy nazwiesz rozmówcę na spotkaniu, jego głos zostanie zapamiętany, aby kolejne rozmowy nazywały go za Ciebie. Głosy nigdy nie opuszczają tego urządzenia.",
+          "empty": "Brak zapamiętanych głosów. Nazwij rozmówcę na spotkaniu, aby zapamiętać jego głos.",
+          "meetingCount_one": "Spotkania: {{count}}",
+          "meetingCount": "Spotkania: {{count}}",
+          "forget": "Zapomnij głos: {{name}}",
+          "forgetError": "Nie udało się zapomnieć głosu: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Używaj napisów z Teams do nazywania mówców",
         "description": "Podczas rozmowy w Microsoft Teams odczytuj z napisów na żywo w Teams, kto mówi, i dodawaj imiona do transkrypcji. Napisy służą tylko do imion i nigdy nie są zapisywane."

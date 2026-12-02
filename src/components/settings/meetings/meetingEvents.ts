@@ -24,6 +24,37 @@ export const listenMeetingSegment = (cb: (segment: MeetingSegment) => void) =>
 export const listenMeetingPeople = (cb: (people: MeetingPeople) => void) =>
   listen<MeetingPeople>(MEETING_PEOPLE_EVENT, (event) => cb(event.payload));
 
+// A stored segment moved to another speaker: telling voices apart works a
+// moment behind the transcript.
+export const MEETING_SEGMENT_SPEAKER_EVENT = "meeting-segment-speaker";
+
+export type SegmentSpeakerChange = {
+  meeting_id: number;
+  segment_id: number;
+  speaker_id: number;
+};
+
+export const listenMeetingSegmentSpeaker = (
+  cb: (change: SegmentSpeakerChange) => void,
+) =>
+  listen<SegmentSpeakerChange>(MEETING_SEGMENT_SPEAKER_EVENT, (event) =>
+    cb(event.payload),
+  );
+
+/** Point a shown segment at its new speaker (unchanged when not shown). */
+export const applySegmentSpeaker = (
+  segments: MeetingSegment[],
+  change: SegmentSpeakerChange,
+): MeetingSegment[] =>
+  segments.some(
+    (s) => s.id === change.segment_id && s.speaker_id !== change.speaker_id,
+  )
+    ? segments.map((s) =>
+        s.id === change.segment_id
+          ? { ...s, speaker_id: change.speaker_id }
+          : s,
+      )
+    : segments;
 // Teams live captions (Windows): whether the meeting being recorded is a
 // Teams call with its captions pane open, and segments they named.
 export const MEETING_CAPTIONS_STATUS_EVENT = "meeting-captions-status";

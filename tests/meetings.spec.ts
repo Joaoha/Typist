@@ -115,6 +115,18 @@ const askToSend = async (page: Page, prompt: MockSendPrompt = PROMPT) => {
   }).toPass();
 };
 
+/** The speaker label shown on each timeline row (null when not repeated). */
+const speakerLabels = (page: Page, testId: string) =>
+  page
+    .getByTestId(testId)
+    .getByTestId("timeline-row")
+    .evaluateAll((rows) =>
+      rows.map((row) => {
+        const label = row.querySelector("[data-testid='segment-speaker']");
+        return label?.textContent ?? null;
+      }),
+    );
+
 test.describe("Meetings list", () => {
   test("the header records a meeting and rows count notes and screenshots", async ({
     page,
@@ -285,17 +297,6 @@ test.describe("Meeting detail", () => {
 });
 
 test.describe("Speaker labels", () => {
-  const speakerLabels = (page: Page, testId: string) =>
-    page
-      .getByTestId(testId)
-      .getByTestId("timeline-row")
-      .evaluateAll((rows) =>
-        rows.map((row) => {
-          const label = row.querySelector("[data-testid='segment-speaker']");
-          return label?.textContent ?? null;
-        }),
-      );
-
   test("a call's timeline names each speaker once per turn", async ({
     page,
   }) => {
@@ -577,6 +578,141 @@ test.describe("Speaker labels", () => {
       "change_meeting_teams_captions_setting",
     );
     expect(call.args).toEqual({ enabled: false });
+  });
+});
+
+test.describe("Telling voices apart", () => {
+  const toggle = (page: Page) =>
+    page.getByRole("checkbox", { name: "Tell voices apart on calls" });
+
+  test("turning it on downloads the voice model once, then saves the setting", async ({
+    page,
+  }) => {
+    await openMeetings(page, { meetings: [MEETING] });
+    await expect(toggle(page)).not.toBeChecked();
+    await expect(page.getByTestId("remembered-voice")).toHaveCount(0);
+
+    await toggle(page).click({ force: true });
+    await expect(
+      page.getByText(/Downloading the voice model… 50%/),
+    ).toBeVisible();
+    await expect(toggle(page)).toBeChecked();
+    expect(await mockCalls(page, "download_model")).toEqual([
+      { cmd: "download_model", args: { modelId: "voice-campplus-en" } },
+    ]);
+    expect(
+      (await mockCalls(page, "change_meeting_voice_speakers_setting")).map(
+        (c) => c.args,
+      ),
+    ).toEqual([{ enabled: true }]);
+    // Nothing remembered yet: the empty list says how voices get there.
+    await expect(page.getByTestId("remembered-voices-empty")).toBeVisible();
+
+    // Off and on again: the model is already here.
+    await toggle(page).click({ force: true });
+    await expect(toggle(page)).not.toBeChecked();
+    await toggle(page).click({ force: true });
+    await expect(toggle(page)).toBeChecked();
+    expect(await mockCalls(page, "download_model")).toHaveLength(1);
+  });
+
+  test("remembered voices are listed and can be forgotten", async ({
+    page,
+  }) => {
+    await openMeetings(page, {
+      meetings: [MEETING],
+      voiceSpeakers: true,
+      voiceModelDownloaded: true,
+      rememberedVoices: [
+        {
+          id: 7,
+          name: "Priya Shah",
+          email: "priya@example.com",
+          meeting_count: 2,
+        },
+        { id: 8, name: "Lee Chan", meeting_count: 1 },
+      ],
+    });
+    const rows = page.getByTestId("remembered-voice");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("Priya Shah");
+    await expect(rows.nth(0)).toContainText(
+      "priya@example.com · Heard in 2 meetings",
+    );
+    await expect(rows.nth(1)).toContainText("Heard in 1 meeting");
+
+    await page
+      .getByRole("button", { name: "Forget Priya Shah's voice" })
+      .click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.nth(0)).toContainText("Lee Chan");
+    expect(
+      (await mockCalls(page, "delete_remembered_voice")).map((c) => c.args),
+    ).toEqual([{ id: 7 }]);
+  });
+
+  test("a voice told apart during a call relabels its segment", async ({
+    page,
+  }) => {
+    await openMeetings(page, {
+      meetings: [{ ...CALL, segments: CALL.segments?.slice(0, 3) }],
+      recordingMeetingId: CALL.id,
+    });
+    await expect
+      .poll(() => speakerLabels(page, "live-transcript"))
+      .toEqual(["You", "Others", null]);
+
+    // The voice thread finds a second voice in the system audio.
+    await mockEmit(page, "meeting-people-changed", {
+      meeting_id: CALL.id,
+      title: CALL.title,
+      calendar_event_title: null,
+      speakers: [
+        {
+          id: 301,
+          meeting_id: CALL.id,
+          key: "you",
+          display_name: null,
+          source: "self",
+          email: null,
+        },
+        {
+          id: 302,
+          meeting_id: CALL.id,
+          key: "others",
+          display_name: null,
+          source: "system",
+          email: null,
+        },
+        {
+          id: 303,
+          meeting_id: CALL.id,
+          key: "voice:2",
+          display_name: null,
+          source: "voice",
+          email: null,
+        },
+      ],
+      attendees: [],
+    });
+    await mockEmit(page, "meeting-segment-speaker", {
+      meeting_id: CALL.id,
+      segment_id: 3,
+      speaker_id: 303,
+    });
+    await expect
+      .poll(() => speakerLabels(page, "live-transcript"))
+      .toEqual(["You", "Others", "Speaker 2"]);
+
+    // Another meeting's change is ignored.
+    await mockEmit(page, "meeting-segment-speaker", {
+      meeting_id: 99,
+      segment_id: 2,
+      speaker_id: 303,
+    });
+    await expect
+      .poll(() => speakerLabels(page, "live-transcript"))
+      .toEqual(["You", "Others", "Speaker 2"]);
   });
 });
 

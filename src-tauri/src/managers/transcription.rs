@@ -445,6 +445,11 @@ impl TranscriptionManager {
                 })?;
                 LoadedEngine::Cohere(engine)
             }
+            EngineType::SpeakerEmbedding => {
+                let error_msg = format!("{} is not a transcription model", model_id);
+                emit_loading_failed(&error_msg);
+                return Err(anyhow::anyhow!(error_msg));
+            }
         };
 
         // Update the current engine and model ID

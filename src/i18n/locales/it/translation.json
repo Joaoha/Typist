@@ -709,6 +709,25 @@
         "label": "Annota dopo uno screenshot",
         "description": "Dopo ogni screenshot di una riunione, apri l'editor per dargli un titolo e disegnarci sopra."
       },
+      "voices": {
+        "title": "Voci",
+        "toggle": {
+          "label": "Distingui le voci nelle chiamate",
+          "description": "Riconosce chi parla nell'audio della chiamata, su questo dispositivo. Attivandolo viene scaricato una sola volta un modello vocale da 28 MB."
+        },
+        "downloading": "Download del modello vocale… {{percent}}%",
+        "verifying": "Verifica del modello vocale…",
+        "downloadError": "Impossibile scaricare il modello vocale: {{error}}",
+        "remembered": {
+          "title": "Voci memorizzate",
+          "description": "Quando dai un nome a un interlocutore in una riunione, la sua voce viene memorizzata così le chiamate successive lo riconoscono per te. Le voci non lasciano mai questo dispositivo.",
+          "empty": "Nessuna voce memorizzata. Dai un nome a un interlocutore in una riunione per memorizzarne la voce.",
+          "meetingCount_one": "Riunioni: {{count}}",
+          "meetingCount": "Riunioni: {{count}}",
+          "forget": "Dimentica la voce di {{name}}",
+          "forgetError": "Impossibile dimenticare la voce: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Usa i sottotitoli di Teams per dare un nome a chi parla",
         "description": "Durante una chiamata Microsoft Teams, legge chi sta parlando dai sottotitoli in tempo reale di Teams e ne mette il nome nella trascrizione. I sottotitoli servono solo per i nomi e non vengono mai salvati."

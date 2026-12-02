@@ -19,6 +19,7 @@ import { formatDurationShort, formatMeetingWhen } from "@/utils/meetingFormat";
 import { MeetingDetailView } from "./MeetingDetailView";
 import { MeetingRecorder } from "./MeetingRecorder";
 import { MeetingAutoRecordSettings } from "./MeetingAutoRecordSettings";
+import { MeetingVoiceSettings } from "./MeetingVoiceSettings";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
 import { SettingsGroup } from "../../ui/SettingsGroup";
@@ -26,6 +27,7 @@ import { ToggleSwitch } from "../../ui/ToggleSwitch";
 import { Page } from "../../shell/Page";
 import { sentKey, useAgentSystemStore } from "@/stores/agentSystemStore";
 import {
+  applySegmentSpeaker,
   applySegmentSpeakers,
   listenMeetingAsset,
   listenMeetingAssetRemoved,
@@ -33,6 +35,7 @@ import {
   listenMeetingNote,
   listenMeetingPeople,
   listenMeetingSegment,
+  listenMeetingSegmentSpeaker,
   listenMeetingStatus,
   listenMeetingCaptionsStatus,
   listenSegmentSpeakers,
@@ -197,6 +200,11 @@ export const MeetingsSettings: React.FC = () => {
       liveMeetingIdRef.current = segment.meeting_id;
       setLiveSegments((prev) => mergeSegment(prev, segment));
     });
+    // A voice was told apart after its segment was shown.
+    const unlistenSegmentSpeaker = listenMeetingSegmentSpeaker((change) => {
+      if (change.meeting_id !== liveMeetingIdRef.current) return;
+      setLiveSegments((prev) => applySegmentSpeaker(prev, change));
+    });
     const unlistenAsset = listenMeetingAsset((asset) => {
       if (isOther(asset.meeting_id)) return;
       setLiveAssets((prev) => mergeAsset(prev, asset));
@@ -240,6 +248,7 @@ export const MeetingsSettings: React.FC = () => {
       unlistenPeople.then((fn) => fn());
       unlistenStatus.then((fn) => fn());
       unlistenSegment.then((fn) => fn());
+      unlistenSegmentSpeaker.then((fn) => fn());
       unlistenAsset.then((fn) => fn());
       unlistenAssetUpdated.then((fn) => fn());
       unlistenAssetRemoved.then((fn) => fn());
@@ -611,6 +620,8 @@ export const MeetingsSettings: React.FC = () => {
         </SettingsGroup>
 
         <MeetingAutoRecordSettings />
+
+        <MeetingVoiceSettings />
       </div>
     </Page>
   );

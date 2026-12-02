@@ -709,6 +709,25 @@
         "label": "Chú thích sau khi chụp màn hình",
         "description": "Sau mỗi ảnh chụp màn hình trong cuộc họp, mở trình chỉnh sửa để đặt tiêu đề và vẽ lên ảnh."
       },
+      "voices": {
+        "title": "Giọng nói",
+        "toggle": {
+          "label": "Phân biệt giọng nói trong cuộc gọi",
+          "description": "Xác định ai đang nói trong âm thanh cuộc gọi, ngay trên thiết bị này. Khi bật, một mô hình giọng nói 28 MB sẽ được tải xuống một lần."
+        },
+        "downloading": "Đang tải mô hình giọng nói… {{percent}}%",
+        "verifying": "Đang kiểm tra mô hình giọng nói…",
+        "downloadError": "Không thể tải mô hình giọng nói: {{error}}",
+        "remembered": {
+          "title": "Giọng nói đã ghi nhớ",
+          "description": "Khi bạn đặt tên cho một người nói trong cuộc họp, giọng của họ sẽ được ghi nhớ để các cuộc gọi sau tự đặt tên cho bạn. Giọng nói không bao giờ rời khỏi thiết bị này.",
+          "empty": "Chưa có giọng nói nào được ghi nhớ. Đặt tên cho một người nói trong cuộc họp để ghi nhớ giọng của họ.",
+          "meetingCount_one": "Cuộc họp: {{count}}",
+          "meetingCount": "Cuộc họp: {{count}}",
+          "forget": "Quên giọng của {{name}}",
+          "forgetError": "Không thể quên giọng nói: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Dùng phụ đề Teams để đặt tên người nói",
         "description": "Trong cuộc gọi Microsoft Teams, đọc tên người đang nói từ phụ đề trực tiếp của Teams và ghi tên vào bản chép lời. Phụ đề chỉ dùng để lấy tên và không bao giờ được lưu."

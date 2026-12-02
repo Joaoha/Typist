@@ -709,6 +709,25 @@
         "label": "Přidat poznámky po pořízení snímku",
         "description": "Po každém snímku obrazovky ze schůzky otevřít editor, kde mu můžeš dát název a kreslit do něj."
       },
+      "voices": {
+        "title": "Hlasy",
+        "toggle": {
+          "label": "Rozlišovat hlasy při hovorech",
+          "description": "Na tomto zařízení rozpozná, kdo mluví ve zvuku hovoru. Po zapnutí se jednou stáhne hlasový model o velikosti 28 MB."
+        },
+        "downloading": "Stahování hlasového modelu… {{percent}} %",
+        "verifying": "Kontrola hlasového modelu…",
+        "downloadError": "Hlasový model se nepodařilo stáhnout: {{error}}",
+        "remembered": {
+          "title": "Zapamatované hlasy",
+          "description": "Když na schůzce pojmenujete mluvčího, jeho hlas se zapamatuje a další hovory ho pojmenují za vás. Hlasy nikdy neopustí toto zařízení.",
+          "empty": "Zatím žádné zapamatované hlasy. Pojmenujte mluvčího na schůzce a jeho hlas se zapamatuje.",
+          "meetingCount_one": "Schůzky: {{count}}",
+          "meetingCount": "Schůzky: {{count}}",
+          "forget": "Zapomenout hlas: {{name}}",
+          "forgetError": "Hlas se nepodařilo zapomenout: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Pojmenovat mluvčí podle titulků v Teams",
         "description": "Během hovoru v Microsoft Teams číst z živých titulků v Teams, kdo mluví, a doplnit jména do přepisu. Titulky slouží jen ke jménům a nikdy se neukládají."

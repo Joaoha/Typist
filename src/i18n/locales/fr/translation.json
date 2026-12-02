@@ -709,6 +709,25 @@
         "label": "Annoter après une capture d'écran",
         "description": "Après chaque capture d'écran de réunion, ouvrir l'éditeur pour lui donner un titre et dessiner dessus."
       },
+      "voices": {
+        "title": "Voix",
+        "toggle": {
+          "label": "Distinguer les voix pendant les appels",
+          "description": "Identifie qui parle dans l'audio de l'appel, sur cet appareil. L'activation télécharge une seule fois un modèle vocal de 28 Mo."
+        },
+        "downloading": "Téléchargement du modèle vocal… {{percent}} %",
+        "verifying": "Vérification du modèle vocal…",
+        "downloadError": "Impossible de télécharger le modèle vocal : {{error}}",
+        "remembered": {
+          "title": "Voix mémorisées",
+          "description": "Quand vous nommez un intervenant dans une réunion, sa voix est mémorisée pour que les appels suivants le nomment pour vous. Les voix ne quittent jamais cet appareil.",
+          "empty": "Aucune voix mémorisée pour l'instant. Nommez un intervenant dans une réunion pour mémoriser sa voix.",
+          "meetingCount_one": "Réunions : {{count}}",
+          "meetingCount": "Réunions : {{count}}",
+          "forget": "Oublier la voix de {{name}}",
+          "forgetError": "Impossible d'oublier la voix : {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Utiliser les sous-titres de Teams pour nommer les intervenants",
         "description": "Pendant un appel Microsoft Teams, lire qui parle dans les sous-titres en direct de Teams et ajouter les noms à la transcription. Les sous-titres ne servent qu'aux noms et ne sont jamais enregistrés."

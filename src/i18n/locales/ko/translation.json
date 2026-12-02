@@ -709,6 +709,25 @@
         "label": "스크린샷 후 주석 추가",
         "description": "회의 스크린샷을 찍을 때마다 편집기를 열어 제목을 붙이고 그 위에 그릴 수 있습니다."
       },
+      "voices": {
+        "title": "음성",
+        "toggle": {
+          "label": "통화에서 음성 구분하기",
+          "description": "이 기기에서 통화 오디오의 화자를 구분합니다. 켜면 28MB 음성 모델을 한 번 다운로드합니다."
+        },
+        "downloading": "음성 모델 다운로드 중… {{percent}}%",
+        "verifying": "음성 모델 확인 중…",
+        "downloadError": "음성 모델을 다운로드하지 못했습니다: {{error}}",
+        "remembered": {
+          "title": "기억된 음성",
+          "description": "회의에서 화자 이름을 지정하면 그 음성이 기억되어 이후 통화에서 자동으로 이름이 붙습니다. 음성은 이 기기를 벗어나지 않습니다.",
+          "empty": "아직 기억된 음성이 없습니다. 회의에서 화자 이름을 지정하면 음성이 기억됩니다.",
+          "meetingCount_one": "회의 {{count}}개",
+          "meetingCount": "회의 {{count}}개",
+          "forget": "{{name}}의 음성 삭제",
+          "forgetError": "음성을 삭제하지 못했습니다: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Teams 자막으로 화자 이름 표시",
         "description": "Microsoft Teams 통화 중에 Teams 실시간 자막에서 누가 말하는지 읽어 녹취록에 이름을 붙입니다. 자막은 이름에만 사용되며 저장되지 않습니다."

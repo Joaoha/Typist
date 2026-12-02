@@ -709,6 +709,25 @@
         "label": "Anotar después de una captura",
         "description": "Después de cada captura de pantalla de una reunión, abre el editor para ponerle un título y dibujar sobre ella."
       },
+      "voices": {
+        "title": "Voces",
+        "toggle": {
+          "label": "Distinguir voces en las llamadas",
+          "description": "Identifica quién habla en el audio de la llamada, en este dispositivo. Al activarlo se descarga una vez un modelo de voz de 28 MB."
+        },
+        "downloading": "Descargando el modelo de voz… {{percent}} %",
+        "verifying": "Comprobando el modelo de voz…",
+        "downloadError": "No se pudo descargar el modelo de voz: {{error}}",
+        "remembered": {
+          "title": "Voces recordadas",
+          "description": "Cuando nombras a un hablante en una reunión, se recuerda su voz para que las llamadas posteriores lo nombren por ti. Las voces nunca salen de este dispositivo.",
+          "empty": "Aún no hay voces recordadas. Nombra a un hablante en una reunión para recordar su voz.",
+          "meetingCount_one": "Reuniones: {{count}}",
+          "meetingCount": "Reuniones: {{count}}",
+          "forget": "Olvidar la voz de {{name}}",
+          "forgetError": "No se pudo olvidar la voz: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Usar los subtítulos de Teams para nombrar a los participantes",
         "description": "Durante una llamada de Microsoft Teams, lee quién habla en los subtítulos en directo de Teams y pone su nombre en la transcripción. Los subtítulos solo se usan para los nombres y nunca se guardan."

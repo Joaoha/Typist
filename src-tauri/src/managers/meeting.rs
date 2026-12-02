@@ -18,6 +18,10 @@
 //! Stopping closes the captures, which ends the chunker thread (it flushes
 //! the tails into last chunks), which ends the worker once the queue is
 //! drained.
+//! With "Tell voices apart on calls" on, the worker also hands each stored
+//! system-audio segment's audio to the `meeting-voices` thread
+//! ([`voices`]), which works out who on the call said it; it ends after the
+//! worker.
 //! Dictation keeps working meanwhile: it has its own recorder stream, and
 //! `TranscriptionManager::transcribe` serialises the two callers.
 
@@ -40,6 +44,8 @@ pub mod notes;
 // Who spoke: speakers, and the calendar event and attendees of a meeting.
 pub mod speakers;
 
+// Telling voices apart on calls, and remembered voices.
+pub mod voices;
 // Naming speakers from Teams live captions (read on Windows only).
 pub mod captions;
 pub mod teams_captions;
@@ -129,6 +135,8 @@ struct Running {
     system: Option<CaptureStream>,
     chunker: JoinHandle<()>,
     worker: JoinHandle<()>,
+    /// Works out who spoke on the call (system audio only, when on).
+    voices: Option<JoinHandle<()>>,
 }
 
 struct Session {
@@ -369,6 +377,14 @@ impl MeetingManager {
                 .spawn(move || run_chunker(audio_rx, mic_rate, system_rate, queue_tx))
                 .map_err(|e| format!("Failed to start the meeting chunker: {e}"))?;
 
+            // Voices are told apart on the system audio only: the
+            // microphone is the user.
+            let (voice_tx, voices) = if has_system && settings.meeting_voice_speakers {
+                voices::start(&self.app, meeting_id).unzip()
+            } else {
+                (None, None)
+            };
+
             self.segments.store(0, Ordering::SeqCst);
             let worker_app = self.app.clone();
             let worker_segments = self.segments.clone();
@@ -381,6 +397,7 @@ impl MeetingManager {
                         has_system,
                         queue_rx,
                         worker_segments,
+                        voice_tx,
                     )
                 })
                 .map_err(|e| format!("Failed to start the meeting transcriber: {e}"))?;
@@ -397,6 +414,7 @@ impl MeetingManager {
                     system,
                     chunker,
                     worker,
+                    voices,
                 }),
             };
             self.active.store(true, Ordering::SeqCst);
@@ -438,6 +456,7 @@ impl MeetingManager {
             system,
             chunker,
             worker,
+            voices,
         } = running;
         // Closing the captures drops their senders, which lets the chunker
         // flush its tails and exit, which in turn ends the worker's queue.
@@ -448,6 +467,13 @@ impl MeetingManager {
         }
         if worker.join().is_err() {
             error!("Meeting transcription thread panicked");
+        }
+        // The worker held the voice queue's sender: the voice thread now
+        // finishes what is queued and ends.
+        if let Some(voices) = voices {
+            if voices.join().is_err() {
+                error!("Meeting voice thread panicked");
+            }
         }
 
         if let Err(e) = self
@@ -676,13 +702,14 @@ fn transcribe_chunk(
     Some(text)
 }
 
-/// Store a segment and announce it (with its row id and speaker).
+/// Store a segment and announce it (with its row id and speaker). Returns
+/// the stored segment, or `None` when it could not be saved.
 fn publish_segment(
     app: &AppHandle,
     hm: &HistoryManager,
     segments: &AtomicU32,
     segment: &MeetingSegment,
-) {
+) -> Option<MeetingSegment> {
     let stored = match hm
         .open_connection()
         .and_then(|mut conn| store::insert_segment(&mut conn, segment))
@@ -693,7 +720,7 @@ fn publish_segment(
                 "Failed to save meeting {} segment: {}",
                 segment.meeting_id, e
             );
-            return;
+            return None;
         }
     };
     segments.fetch_add(1, Ordering::SeqCst);
@@ -707,16 +734,20 @@ fn publish_segment(
             warn!("Failed to emit {}: {}", STATUS_EVENT, e);
         }
     }
+    Some(stored)
 }
 
 /// Transcribe queued chunks, store them as segments, and announce them.
 /// With separate sources, microphone segments pass the echo guard first.
+/// With `voice_tx`, each stored system-audio segment long enough to tell the
+/// voice is queued there with its audio.
 fn run_worker(
     app: AppHandle,
     meeting_id: i64,
     separate_sources: bool,
     queue_rx: mpsc::Receiver<QueueItem>,
     segments: Arc<AtomicU32>,
+    voice_tx: Option<mpsc::Sender<voices::VoiceJob>>,
 ) {
     let tm = app.state::<Arc<TranscriptionManager>>().inner().clone();
     let hm = app.state::<Arc<HistoryManager>>().inner().clone();
@@ -754,6 +785,17 @@ fn run_worker(
                         queue.len()
                     );
                 }
+                // Kept for the voice thread (the chunk itself is consumed by
+                // transcription).
+                let voice_audio = match (&voice_tx, source) {
+                    (Some(_), Source::System)
+                        if chunk.samples.len() >= voices::cluster::MIN_VOICE_SAMPLES =>
+                    {
+                        let keep = chunk.samples.len().min(voices::cluster::MAX_VOICE_SAMPLES);
+                        Some(chunk.samples[..keep].to_vec())
+                    }
+                    _ => None,
+                };
                 let Some(text) =
                     transcribe_chunk(&tm, &app, meeting_id, chunk, &mut reported_failure)
                 else {
@@ -769,9 +811,22 @@ fn run_worker(
                     speaker_id: None,
                 };
                 match (separate_sources, source) {
-                    (false, _) => publish(&segment),
-                    (true, Source::System) => {
+                    (false, _) => {
                         publish(&segment);
+                    }
+                    (true, Source::System) => {
+                        let stored = publish(&segment);
+                        if let (Some(tx), Some(stored), Some(samples)) =
+                            (voice_tx.as_ref(), stored, voice_audio)
+                        {
+                            let job = voices::VoiceJob {
+                                segment_id: stored.id,
+                                samples,
+                            };
+                            if tx.send(job).is_err() {
+                                debug!("Meeting {} voice thread is gone", meeting_id);
+                            }
+                        }
                         guard.add_system(segment);
                     }
                     (true, Source::Mic) => {

@@ -317,6 +317,7 @@ pub fn people(conn: &Connection, meeting_id: i64) -> Result<MeetingPeople> {
 
 /// Remove a meeting's speakers and attendees (part of deleting a meeting).
 pub fn delete_for_meeting(conn: &Connection, meeting_id: i64) -> Result<()> {
+    super::voices::delete_for_meeting(conn, meeting_id)?;
     conn.execute(
         "DELETE FROM meeting_attendees WHERE meeting_id = ?1",
         params![meeting_id],
@@ -434,6 +435,8 @@ mod tests {
             .expect("migrate segment speakers");
         conn.execute_batch(MEETING_SPEAKERS_MIGRATION)
             .expect("migrate speakers");
+        conn.execute_batch(crate::managers::meeting::voices::MEETING_VOICES_MIGRATION)
+            .expect("migrate voices");
         conn
     }
 

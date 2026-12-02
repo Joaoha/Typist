@@ -709,6 +709,25 @@
         "label": "Ekran görüntüsünden sonra işaretle",
         "description": "Her toplantı ekran görüntüsünden sonra, başlık vermek ve üzerine çizim yapmak için düzenleyiciyi aç."
       },
+      "voices": {
+        "title": "Sesler",
+        "toggle": {
+          "label": "Aramalarda sesleri ayırt et",
+          "description": "Arama sesinde kimin konuştuğunu bu cihazda belirler. Açıldığında 28 MB'lık bir ses modeli bir kez indirilir."
+        },
+        "downloading": "Ses modeli indiriliyor… %{{percent}}",
+        "verifying": "Ses modeli denetleniyor…",
+        "downloadError": "Ses modeli indirilemedi: {{error}}",
+        "remembered": {
+          "title": "Hatırlanan sesler",
+          "description": "Bir toplantıda bir konuşmacıya ad verdiğinizde sesi hatırlanır, böylece sonraki aramalar onu sizin için adlandırır. Sesler bu cihazdan asla çıkmaz.",
+          "empty": "Henüz hatırlanan ses yok. Sesini hatırlamak için bir toplantıda bir konuşmacıya ad verin.",
+          "meetingCount_one": "Toplantılar: {{count}}",
+          "meetingCount": "Toplantılar: {{count}}",
+          "forget": "{{name}} sesini unut",
+          "forgetError": "Ses unutulamadı: {{error}}"
+        }
+      },
       "teamsCaptions": {
         "label": "Konuşmacıları adlandırmak için Teams altyazılarını kullan",
         "description": "Microsoft Teams görüşmesi sırasında kimin konuştuğunu Teams canlı altyazılarından okur ve adları dökümde gösterir. Altyazılar yalnızca adlar için kullanılır ve hiçbir zaman kaydedilmez."

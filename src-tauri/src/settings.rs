@@ -510,6 +510,10 @@ pub struct AppSettings {
     // Open the annotation editor after each screenshot.
     #[serde(default = "default_meeting_screenshot_editor")]
     pub meeting_screenshot_editor: bool,
+    // Tell the voices on a call's system audio apart (local speaker
+    // embeddings; downloads the voice model when first turned on).
+    #[serde(default)]
+    pub meeting_voice_speakers: bool,
     // Name the people on a Teams call from its live captions (Windows).
     #[serde(default = "default_meeting_teams_captions")]
     pub meeting_teams_captions: bool,
@@ -1079,6 +1083,7 @@ pub fn get_default_settings() -> AppSettings {
         meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
         meeting_screenshot_target: Default::default(),
         meeting_screenshot_editor: true,
+        meeting_voice_speakers: false,
         meeting_teams_captions: true,
         agent_system_after_meeting: Default::default(),
     }

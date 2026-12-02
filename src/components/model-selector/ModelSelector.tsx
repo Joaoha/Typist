@@ -102,6 +102,12 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
       "model-download-complete",
       (event) => {
         const modelId = event.payload;
+        // Only transcription models: components such as the meeting voice
+        // model are downloaded through the same path but never selected.
+        const isTranscriptionModel = useModelStore
+          .getState()
+          .models.some((m) => m.id === modelId);
+        if (!isTranscriptionModel) return;
         setTimeout(async () => {
           try {
             const isRecording = await commands.isRecording();
