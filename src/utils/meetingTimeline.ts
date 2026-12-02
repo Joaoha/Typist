@@ -1,4 +1,10 @@
-import type { MeetingAsset, MeetingNote, MeetingSegment } from "@/bindings";
+import type {
+  MeetingAsset,
+  MeetingAttendee,
+  MeetingNote,
+  MeetingSegment,
+  MeetingSpeaker,
+} from "@/bindings";
 
 /** Insert an asset keeping time order and ignoring duplicates (same id). */
 export const mergeAsset = (
@@ -103,18 +109,86 @@ export const segmentSpeaker = (
 /**
  * For each item, whether it is a segment whose speaker label should show:
  * the speaker is set and differs from the previous segment's, so a run of
- * segments from one speaker is labelled once.
+ * segments from one speaker is labelled once. `identity` says who a
+ * segment's speaker is (by default its capture channel).
  */
-export const speakerLabelShown = (items: TimelineItem[]): boolean[] => {
-  let previous: SegmentSpeaker | null = null;
+export const speakerLabelShown = (
+  items: TimelineItem[],
+  identity: (segment: MeetingSegment) => string | null = segmentSpeaker,
+): boolean[] => {
+  let previous: string | null = null;
   return items.map((item) => {
     if (item.kind !== "segment") return false;
-    const speaker = segmentSpeaker(item.segment);
+    const speaker = identity(item.segment);
     const shown = speaker !== null && speaker !== previous;
     previous = speaker;
     return shown;
   });
 };
+
+/**
+ * The speaker row a segment belongs to: by `speaker_id`, else the row whose
+ * key is the segment's capture channel (a live segment can arrive before
+ * the view has the latest speakers). `null` when there is none.
+ */
+export const findSegmentSpeaker = (
+  segment: MeetingSegment,
+  speakers: MeetingSpeaker[],
+): MeetingSpeaker | null => {
+  const id = segment.speaker_id ?? null;
+  if (id !== null) {
+    const byId = speakers.find((s) => s.id === id);
+    if (byId) return byId;
+  }
+  const channel = segmentSpeaker(segment);
+  return channel ? (speakers.find((s) => s.key === channel) ?? null) : null;
+};
+
+/**
+ * Who a segment's speaker is, for grouping runs: the speaker row's key, else
+ * the capture channel. `null` when unknown.
+ */
+export const segmentSpeakerKey = (
+  segment: MeetingSegment,
+  speakers: MeetingSpeaker[],
+): string | null =>
+  findSegmentSpeaker(segment, speakers)?.key ?? segmentSpeaker(segment);
+
+/**
+ * The name a speaker shows: the stored name, else the default for its key
+ * (`labels` gives the translated "You", "Others" and "Speaker n").
+ */
+export const speakerName = (
+  key: string,
+  speaker: MeetingSpeaker | null,
+  labels: {
+    you: string;
+    others: string;
+    numbered: (n: string) => string;
+  },
+): string => {
+  const name = speaker?.display_name?.trim();
+  if (name) return name;
+  if (key === "you") return labels.you;
+  if (key === "others") return labels.others;
+  if (key.startsWith("caption:")) {
+    const caption = key.slice("caption:".length).trim();
+    if (caption) return caption;
+  }
+  if (key.startsWith("voice:")) return labels.numbered(key.slice(6).trim());
+  return labels.others;
+};
+
+/** Attendees other than the user who did not decline, in stored order. */
+export const otherAttendees = (
+  attendees: MeetingAttendee[],
+): MeetingAttendee[] =>
+  attendees.filter(
+    (a) =>
+      !a.is_self &&
+      a.name.trim().length > 0 &&
+      (a.response ?? "").trim().toLowerCase() !== "declined",
+  );
 
 /** Keep the items a filter shows; the order is unchanged. */
 export const filterTimeline = (

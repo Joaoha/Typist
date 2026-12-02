@@ -549,7 +549,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "你",
-        "others": "其他人"
+        "others": "其他人",
+        "numbered": "發言者 {{n}}",
+        "rename": "為此發言者命名",
+        "pickerTitle": "這是誰?",
+        "typeName": "輸入姓名",
+        "save": "儲存姓名",
+        "reset": "使用預設名稱",
+        "appliesToAll": "將重新命名此發言者說的所有內容。",
+        "renameError": "無法重新命名發言者:{{error}}",
+        "with": "參與者:{{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

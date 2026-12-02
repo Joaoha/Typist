@@ -549,7 +549,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Bạn",
-        "others": "Người khác"
+        "others": "Người khác",
+        "numbered": "Người nói {{n}}",
+        "rename": "Đặt tên người nói này",
+        "pickerTitle": "Đây là ai?",
+        "typeName": "Nhập tên",
+        "save": "Lưu tên",
+        "reset": "Dùng tên mặc định",
+        "appliesToAll": "Đổi tên mọi lời người nói này đã nói.",
+        "renameError": "Không thể đổi tên người nói: {{error}}",
+        "with": "Cùng: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

@@ -101,13 +101,16 @@ export const formatOffsetMs = (ms: number): string =>
  */
 export const buildTranscriptText = (
   segments: MeetingSegment[],
-  speakerLabel: (speaker: string) => string | null = () => null,
+  speakerLabel: (
+    speaker: string,
+    segment: MeetingSegment,
+  ) => string | null = () => null,
 ): string =>
   [...segments]
     .sort((a, b) => a.start_ms - b.start_ms)
     .filter((seg) => seg.text.trim().length > 0)
     .map((seg) => {
-      const label = seg.speaker ? speakerLabel(seg.speaker) : null;
+      const label = seg.speaker ? speakerLabel(seg.speaker, seg) : null;
       const who = label ? `${label}: ` : "";
       return `[${formatOffsetMs(seg.start_ms)}] ${who}${seg.text.trim()}`;
     })

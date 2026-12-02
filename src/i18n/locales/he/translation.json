@@ -549,7 +549,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "את/ה",
-        "others": "אחרים"
+        "others": "אחרים",
+        "numbered": "דובר {{n}}",
+        "rename": "מתן שם לדובר",
+        "pickerTitle": "מי זה?",
+        "typeName": "הקלדת שם",
+        "save": "שמירת שם",
+        "reset": "שימוש בשם ברירת המחדל",
+        "appliesToAll": "משנה את השם בכל מה שהדובר הזה אמר.",
+        "renameError": "לא ניתן היה לשנות את שם הדובר: {{error}}",
+        "with": "עם: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

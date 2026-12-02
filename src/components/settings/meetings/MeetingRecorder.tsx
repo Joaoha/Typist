@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 import { AppWindow, Crop, Loader2, Monitor, Square } from "lucide-react";
 import type {
   MeetingAsset,
+  MeetingAttendee,
   MeetingNote,
   MeetingScreenshotTarget,
   MeetingSegment,
+  MeetingSpeaker,
   MeetingStatus,
 } from "@/bindings";
 import { computeElapsedSecs, formatDuration } from "@/utils/meetingFormat";
@@ -14,6 +16,10 @@ import { Page } from "../../shell/Page";
 import { AddNoteInput, type NoteChangeHandler } from "./MeetingNotes";
 import { MeetingTimeline } from "./MeetingScreenshots";
 import { MeetingViewBar } from "./MeetingViewBar";
+import {
+  MeetingAttendeesLine,
+  type SpeakerRenameHandler,
+} from "./SpeakerLabel";
 
 interface MeetingRecorderProps {
   /** The running (or finalising) meeting. */
@@ -21,6 +27,9 @@ interface MeetingRecorderProps {
   statusReceivedAt: number;
   title: string;
   segments: MeetingSegment[];
+  speakers: MeetingSpeaker[];
+  attendees: MeetingAttendee[];
+  onRenameSpeaker: SpeakerRenameHandler;
   assets: MeetingAsset[];
   notes: MeetingNote[];
   busy: boolean;
@@ -43,6 +52,9 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
   statusReceivedAt,
   title,
   segments,
+  speakers,
+  attendees,
+  onRenameSpeaker,
   assets,
   notes,
   busy,
@@ -109,6 +121,7 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
               ? t("settings.meetings.recorder.withSystemAudio")
               : t("settings.meetings.recorder.micOnly")}
           </span>
+          <MeetingAttendeesLine attendees={attendees} />
         </span>
       }
       actions={
@@ -184,7 +197,13 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
             className="max-h-[calc(100vh-18rem)] min-h-24 overflow-y-auto"
           >
             {segments.some((s) => s.text.trim().length > 0) ? (
-              <MeetingTimeline segments={segments} assets={[]} />
+              <MeetingTimeline
+                segments={segments}
+                assets={[]}
+                speakers={speakers}
+                attendees={attendees}
+                onRenameSpeaker={onRenameSpeaker}
+              />
             ) : (
               <p className="py-3 text-muted">
                 {t("settings.meetings.recorder.waitingForSegments")}

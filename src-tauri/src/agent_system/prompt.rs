@@ -192,6 +192,8 @@ mod tests {
             .expect("migrate asset titles");
         conn.execute_batch(store::MEETING_SEGMENT_SPEAKER_MIGRATION)
             .expect("migrate segment speakers");
+        conn.execute_batch(crate::managers::meeting::speakers::MEETING_SPEAKERS_MIGRATION)
+            .expect("migrate speakers");
         conn
     }
 
@@ -287,11 +289,13 @@ mod tests {
         assert_eq!((empty.note_count, empty.screenshot_count), (0, 0));
 
         let segment = MeetingSegment {
+            id: 0,
             meeting_id: id,
             start_ms: 0,
             end_ms: 90_000,
             text: "hello".to_string(),
             speaker: None,
+            speaker_id: None,
         };
         store::insert_segment(&mut c, &segment).unwrap();
         notes::add_note(&c, id, "one", notes::NoteOffset::End, 0).unwrap();
@@ -323,11 +327,13 @@ mod tests {
         let mut c = conn();
         let id = store::create_meeting(&c, "Quiet", 100, false).unwrap();
         let segment = MeetingSegment {
+            id: 0,
             meeting_id: id,
             start_ms: 0,
             end_ms: 1000,
             text: "   ".to_string(),
             speaker: None,
+            speaker_id: None,
         };
         store::insert_segment(&mut c, &segment).unwrap();
         // Notes alone do not make a transcript.

@@ -61,7 +61,7 @@ Typist is a cross-platform desktop speech-to-text application built with Tauri 2
   - `model.rs` - Model downloading and management
   - `transcription.rs` - Speech-to-text processing pipeline
   - `history.rs` - Transcription history storage
-  - `meeting/` - Meeting mode: `chunker.rs` (cuts audio into few-second chunks at pauses), `sources.rs` (mic and system audio are transcribed apart: speaker labels, clock alignment, backlog merging, echo guard), `screenshot.rs` (capture), `snip.rs` (the region overlay: freeze a monitor, crop the dragged area), `editor.rs` (title and annotations; the original image is kept and a flattened copy is rendered beside it), `assets.rs` (asset store and Markdown)
+  - `meeting/` - Meeting mode: `chunker.rs` (cuts audio into few-second chunks at pauses), `sources.rs` (mic and system audio are transcribed apart: speaker labels, clock alignment, backlog merging, echo guard), `screenshot.rs` (capture), `snip.rs` (the region overlay: freeze a monitor, crop the dragged area), `editor.rs` (title and annotations; the original image is kept and a flattened copy is rendered beside it), `assets.rs` (asset store and Markdown), `speakers.rs` (who spoke: a speaker row per voice that segments point at, the matched calendar event and its attendees; `agent_system/calendar_match.rs` fills them in when a meeting starts)
 - `audio_toolkit/` - Low-level audio processing:
   - `audio/` - Device enumeration, recording, resampling
   - `vad/` - Voice Activity Detection (Silero VAD)

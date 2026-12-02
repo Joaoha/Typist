@@ -5,7 +5,7 @@
 //! database stores only the file name, so moving the data directory (portable
 //! installs) keeps working; [`MeetingAsset::file_path`] is resolved on read.
 
-use super::types::{speaker_label, MeetingAsset, MeetingDetail, MeetingNote};
+use super::types::{MeetingAsset, MeetingDetail, MeetingNote};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -408,6 +408,21 @@ fn escape_alt(text: &str) -> String {
 /// Label that marks a typed note in a meeting's markdown.
 pub const NOTE_LABEL: &str = "User note";
 
+/// A speaker's name leading a transcript line: `**Priya Shah:** `. The name
+/// is kept on one line and loses `*`, so it cannot break the bold markers.
+pub fn speaker_markdown(name: &str) -> String {
+    let name = name
+        .replace('*', "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if name.is_empty() {
+        String::new()
+    } else {
+        format!("**{name}:** ")
+    }
+}
+
 /// A typed note as a markdown blockquote, marked as the user's note so it is
 /// never mistaken for speech: `> **[1:05] User note:** text`. Every line of
 /// the note stays inside the quote.
@@ -443,7 +458,7 @@ where
     F: Fn(&MeetingAsset) -> String,
 {
     enum Item<'a> {
-        Text(u64, Option<&'static str>, &'a str),
+        Text(u64, Option<String>, &'a str),
         Note(u64, &'a str),
         Image(u64, &'a MeetingAsset),
     }
@@ -460,6 +475,10 @@ where
         "- Duration: {}\n",
         format_offset(meeting.duration_secs.saturating_mul(1000))
     ));
+    let attendees = meeting.attendee_names();
+    if !attendees.is_empty() {
+        out.push_str(&format!("- Attendees: {}\n", attendees.join(", ")));
+    }
 
     if let Some(summary) = meeting.summary.as_deref().map(str::trim) {
         if !summary.is_empty() {
@@ -473,7 +492,7 @@ where
     for segment in &meeting.segments {
         let text = segment.text.trim();
         if !text.is_empty() {
-            let speaker = speaker_label(segment.speaker.as_deref());
+            let speaker = meeting.speaker_label_for(segment);
             items.push(Item::Text(segment.start_ms, speaker, text));
         }
     }
@@ -502,7 +521,7 @@ where
             Item::Text(ms, speaker, text) => {
                 out.push_str(&format!("**[{}]** ", format_offset(ms)));
                 if let Some(speaker) = speaker {
-                    out.push_str(&format!("**{speaker}:** "));
+                    out.push_str(&speaker_markdown(&speaker));
                 }
                 out.push_str(text);
                 out.push_str("\n\n");
@@ -557,7 +576,9 @@ pub fn export_folder_name(title: &str, date: &str) -> String {
 mod tests {
     use super::*;
     use crate::managers::meeting::store::{create_meeting, MEETINGS_MIGRATION};
-    use crate::managers::meeting::types::MeetingSegment;
+    use crate::managers::meeting::types::{
+        MeetingAttendee, MeetingSegment, MeetingSpeaker, SpeakerSource,
+    };
 
     fn conn() -> Connection {
         let conn = Connection::open_in_memory().expect("open in-memory db");
@@ -568,6 +589,8 @@ mod tests {
             .expect("migrate asset titles");
         conn.execute_batch(crate::managers::meeting::store::MEETING_SEGMENT_SPEAKER_MIGRATION)
             .expect("migrate segment speakers");
+        conn.execute_batch(crate::managers::meeting::speakers::MEETING_SPEAKERS_MIGRATION)
+            .expect("migrate speakers");
         conn
     }
 
@@ -681,11 +704,13 @@ mod tests {
 
     fn seg(start_ms: u64, text: &str) -> MeetingSegment {
         MeetingSegment {
+            id: 0,
             meeting_id: 1,
             start_ms,
             end_ms: start_ms + 1000,
             text: text.to_string(),
             speaker: None,
+            speaker_id: None,
         }
     }
 
@@ -714,6 +739,9 @@ mod tests {
             system_audio: false,
             segments: vec![seg(0, "hello"), seg(60_000, "  "), seg(90_000, "bye")],
             summary: Some("  All good. ".to_string()),
+            calendar_event_title: None,
+            speakers: Vec::new(),
+            attendees: Vec::new(),
         };
         let assets = [shot(2, 95.0, None), shot(1, 30.0, Some("The [roadmap]"))];
         let md = build_meeting_markdown(&meeting, "27 Nov 2026", &[], &assets, |a| {
@@ -752,6 +780,9 @@ _[1:35] Screenshot_\n\n";
                 seg(8_000, "unlabelled"),
             ],
             summary: None,
+            calendar_event_title: None,
+            speakers: Vec::new(),
+            attendees: Vec::new(),
         };
         let md = build_meeting_markdown(&meeting, "27 Nov 2026", &[], &[], |_| String::new());
         let transcript = md.split("## Transcript\n\n").nth(1).unwrap();
@@ -760,6 +791,66 @@ _[1:35] Screenshot_\n\n";
             "**[0:00]** **You:** Shall we start?\n\n\
 **[0:04]** **Others:** Sounds good.\n\n\
 **[0:08]** unlabelled\n\n"
+        );
+    }
+
+    #[test]
+    fn markdown_uses_speaker_names_and_lists_attendees() {
+        let speaker = |id: i64, key: &str, name: Option<&str>| MeetingSpeaker {
+            id,
+            meeting_id: 1,
+            key: key.to_string(),
+            display_name: name.map(str::to_string),
+            source: SpeakerSource::Calendar,
+            email: None,
+        };
+        let attendee = |name: &str, response: &str, is_self: bool| MeetingAttendee {
+            id: 0,
+            meeting_id: 1,
+            name: name.to_string(),
+            email: None,
+            is_organizer: false,
+            response: Some(response.to_string()),
+            is_self,
+        };
+        let said = |start_ms: u64, text: &str, channel: &str, speaker_id: i64| MeetingSegment {
+            speaker: Some(channel.to_string()),
+            speaker_id: Some(speaker_id),
+            ..seg(start_ms, text)
+        };
+        let meeting = MeetingDetail {
+            id: 1,
+            title: "1:1".to_string(),
+            started_at: 0,
+            duration_secs: 10,
+            system_audio: true,
+            segments: vec![
+                said(0, "Hi Priya.", "you", 1),
+                said(2_000, "Hi Sam.", "others", 2),
+                said(4_000, "Quick one.", "others", 3),
+            ],
+            summary: None,
+            calendar_event_title: Some("1:1".to_string()),
+            speakers: vec![
+                speaker(1, "you", Some("Sam Example")),
+                speaker(2, "others", Some("Priya Shah")),
+                // Moved by a later stream; no name yet.
+                speaker(3, "voice:2", None),
+            ],
+            attendees: vec![
+                attendee("Sam Example", "accepted", true),
+                attendee("Priya Shah", "accepted", false),
+                attendee("Lee Chan", "declined", false),
+            ],
+        };
+        let md = build_meeting_markdown(&meeting, "d", &[], &[], |_| String::new());
+        assert!(md.contains("- Duration: 0:10\n- Attendees: Sam Example, Priya Shah\n"));
+        let transcript = md.split("## Transcript\n\n").nth(1).unwrap();
+        assert_eq!(
+            transcript,
+            "**[0:00]** **Sam Example:** Hi Priya.\n\n\
+**[0:02]** **Priya Shah:** Hi Sam.\n\n\
+**[0:04]** **Speaker 2:** Quick one.\n\n"
         );
     }
 
@@ -773,6 +864,9 @@ _[1:35] Screenshot_\n\n";
             system_audio: false,
             segments: vec![],
             summary: None,
+            calendar_event_title: None,
+            speakers: Vec::new(),
+            attendees: Vec::new(),
         };
         let md = build_meeting_markdown(&meeting, "d", &[], &[], |_| String::new());
         assert!(md.starts_with("# Meeting\n"));
@@ -974,6 +1068,9 @@ _[1:35] Screenshot_\n\n";
             system_audio: false,
             segments: vec![seg(0, "hello")],
             summary: None,
+            calendar_event_title: None,
+            speakers: Vec::new(),
+            attendees: Vec::new(),
         };
         let mut both = shot(1, 10.0, Some("Q3 dates\nmoved"));
         both.title = Some("The [roadmap]".to_string());
@@ -1011,6 +1108,9 @@ _[0:20] Pricing table_\n\n";
             system_audio: false,
             segments: vec![seg(0, "hello"), seg(30_000, "mid"), seg(90_000, "bye")],
             summary: None,
+            calendar_event_title: None,
+            speakers: Vec::new(),
+            attendees: Vec::new(),
         };
         // Listed out of order on purpose; a blank note is left out.
         let notes = [
@@ -1050,6 +1150,9 @@ _[1:35] Screenshot_\n\n\
             system_audio: false,
             segments: vec![],
             summary: None,
+            calendar_event_title: None,
+            speakers: Vec::new(),
+            attendees: Vec::new(),
         };
         let notes = [note(1, 4.0, "nobody spoke")];
         let md = build_meeting_markdown(&meeting, "d", &notes, &[], |_| String::new());

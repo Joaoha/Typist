@@ -549,7 +549,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Ty",
-        "others": "Inni"
+        "others": "Inni",
+        "numbered": "Mówca {{n}}",
+        "rename": "Nazwij tego mówcę",
+        "pickerTitle": "Kto to jest?",
+        "typeName": "Wpisz imię",
+        "save": "Zapisz imię",
+        "reset": "Użyj domyślnej nazwy",
+        "appliesToAll": "Zmienia nazwę we wszystkim, co powiedział ten mówca.",
+        "renameError": "Nie udało się zmienić nazwy mówcy: {{error}}",
+        "with": "Uczestnicy: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",

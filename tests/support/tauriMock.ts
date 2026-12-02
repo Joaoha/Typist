@@ -10,6 +10,15 @@ export type MockMeeting = {
   summary?: string | null;
   /** `speaker` is `"you"` or `"others"` when system audio was recorded. */
   segments?: { start_ms: number; text: string; speaker?: string | null }[];
+  /** Names already given to the `you` / `others` speakers. */
+  speakerNames?: { you?: string | null; others?: string | null };
+  /** Invitees of the matched calendar event. */
+  attendees?: {
+    name: string;
+    email?: string | null;
+    response?: string | null;
+    is_self?: boolean;
+  }[];
   notes?: { id: number; text: string; offset_seconds: number }[];
   screenshots?: {
     id: number;
@@ -126,7 +135,11 @@ export const installTauriMock = async (
       blocked_by_policy: false,
     };
 
-    // In-memory backend state for meetings and the send flow.
+    // In-memory backend state for meetings and the send flow. Like the
+    // backend, each capture channel gets a speaker row its segments point at.
+    let nextSegmentId = 1;
+    const speakerId = (meetingId: number, key: string) =>
+      meetingId * 100 + (key === "you" ? 1 : 2);
     const meetings = (opts.meetings ?? []).map((m) => ({
       id: m.id,
       title: m.title,
@@ -134,12 +147,38 @@ export const installTauriMock = async (
       duration_secs: m.duration_secs,
       system_audio: (m.segments ?? []).some((s) => s.speaker),
       summary: m.summary ?? null,
+      calendar_event_title: m.attendees?.length ? m.title : null,
+      speakers: ["you", "others"]
+        .filter((key) => (m.segments ?? []).some((s) => s.speaker === key))
+        .map((key) => {
+          const name =
+            m.speakerNames?.[key as "you" | "others"]?.trim() || null;
+          return {
+            id: speakerId(m.id, key),
+            meeting_id: m.id,
+            key,
+            display_name: name,
+            source: name ? "calendar" : key === "you" ? "self" : "system",
+            email: null as string | null,
+          };
+        }),
+      attendees: (m.attendees ?? []).map((a, i) => ({
+        id: m.id * 100 + i,
+        meeting_id: m.id,
+        name: a.name,
+        email: a.email ?? null,
+        is_organizer: i === 0,
+        response: a.response ?? null,
+        is_self: a.is_self ?? false,
+      })),
       segments: (m.segments ?? []).map((s) => ({
+        id: nextSegmentId++,
         meeting_id: m.id,
         start_ms: s.start_ms,
         end_ms: s.start_ms + 5000,
         text: s.text,
         speaker: s.speaker ?? null,
+        speaker_id: s.speaker ? speakerId(m.id, s.speaker) : null,
       })),
       notes: (m.notes ?? []).map((n) => ({
         id: n.id,
@@ -229,6 +268,13 @@ export const installTauriMock = async (
 
     type Args = Record<string, unknown>;
     const findMeeting = (id: unknown) => meetings.find((m) => m.id === id);
+    const people = (m: (typeof meetings)[number]) => ({
+      meeting_id: m.id,
+      title: m.title,
+      calendar_event_title: m.calendar_event_title,
+      speakers: m.speakers,
+      attendees: m.attendees,
+    });
     const findNote = (id: unknown) => {
       for (const meeting of meetings) {
         const note = meeting.notes.find((n) => n.id === id);
@@ -294,7 +340,31 @@ export const installTauriMock = async (
           system_audio: m.system_audio,
           segments: m.segments,
           summary: m.summary,
+          calendar_event_title: m.calendar_event_title,
+          speakers: m.speakers,
+          attendees: m.attendees,
         };
+      },
+      get_meeting_people: ({ meetingId }) => {
+        const m = findMeeting(meetingId);
+        if (!m) throw "meeting not found";
+        return people(m);
+      },
+      rename_meeting_speaker: ({ speakerId: id, name, email }) => {
+        const m = meetings.find((x) => x.speakers.some((s) => s.id === id));
+        const speaker = m?.speakers.find((s) => s.id === id);
+        if (!m || !speaker) throw "speaker not found";
+        const clean = typeof name === "string" ? name.trim() : "";
+        speaker.display_name = clean || null;
+        speaker.email = clean && typeof email === "string" ? email : null;
+        speaker.source = clean
+          ? "user"
+          : speaker.key === "you"
+            ? "self"
+            : "system";
+        const result = people(m);
+        emit("meeting-people-changed", result);
+        return result;
       },
       list_meeting_assets: ({ meetingId }) =>
         findMeeting(meetingId)?.assets ?? [],

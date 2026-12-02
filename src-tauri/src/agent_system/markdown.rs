@@ -11,15 +11,15 @@
 use super::contract::TranscriptRequest;
 use super::images::ImageAttachment;
 use super::types::{AgentSystemError, AgentSystemTranscriptKind};
-use crate::managers::meeting::assets::note_markdown;
-use crate::managers::meeting::types::speaker_label;
+use crate::managers::meeting::assets::{note_markdown, speaker_markdown};
 use chrono::{DateTime, SecondsFormat, Utc};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftSegment {
     pub start_ms: u64,
     pub text: String,
-    /// Meetings only: who spoke (`you` or `others`), when known.
+    /// Meetings only: who spoke, as it should read (a name, `You` or
+    /// `Others`), when known.
     pub speaker: Option<String>,
 }
 
@@ -45,6 +45,10 @@ pub struct TranscriptDraft {
     pub notes: Vec<DraftNote>,
     /// Dictation only: the raw transcription when the cleaned text differs.
     pub original_text: Option<String>,
+    /// Meetings only: who was invited (from the matched calendar event),
+    /// leaving out those who declined. Listed in the header and sent as
+    /// `participants`.
+    pub participants: Vec<String>,
 }
 
 impl TranscriptDraft {
@@ -96,6 +100,17 @@ pub fn format_offset(ms: u64) -> String {
 
 fn single_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Participant names on one line each, blanks and repeats dropped.
+fn clean_participants(names: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for name in names.iter().map(|n| single_line(n)) {
+        if !name.is_empty() && !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    out
 }
 
 // Server-side limits, mirrored so a send fails (or is trimmed) before upload.
@@ -195,6 +210,10 @@ pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> St
         date,
         format_duration(draft.duration_seconds)
     ));
+    let participants = clean_participants(&draft.participants);
+    if !participants.is_empty() {
+        out.push_str(&format!("**Attendees:** {}\n", participants.join(", ")));
+    }
 
     if let Some(summary) = clean_summary(draft.summary.as_deref()) {
         out.push_str("\n## Summary\n\n");
@@ -241,8 +260,8 @@ pub fn build_markdown(draft: &TranscriptDraft, images: &[ImageAttachment]) -> St
         }
         if with_offsets {
             out.push_str(&format!("**[{}]** ", format_offset(segment.start_ms)));
-            if let Some(speaker) = speaker_label(segment.speaker.as_deref()) {
-                out.push_str(&format!("**{speaker}:** "));
+            if let Some(speaker) = segment.speaker.as_deref() {
+                out.push_str(&speaker_markdown(speaker));
             }
             out.push_str(segment.text.trim());
             out.push_str("\n\n");
@@ -296,7 +315,10 @@ pub fn build_transcript_request(
         duration_seconds: draft.duration_seconds,
         external_key: external_key(install_id, draft.kind, draft.local_id),
         summary: clean_summary(draft.summary.as_deref()),
-        participants: None,
+        participants: {
+            let names = clean_participants(&draft.participants);
+            (!names.is_empty()).then_some(names)
+        },
         images: if wire_images.is_empty() {
             None
         } else {
@@ -337,6 +359,7 @@ mod tests {
             ],
             notes: Vec::new(),
             original_text: None,
+            participants: Vec::new(),
         }
     }
 
@@ -381,13 +404,39 @@ mod tests {
     #[test]
     fn meeting_segments_carry_their_speaker() {
         let mut draft = meeting();
-        draft.segments[0].speaker = Some("you".into());
-        draft.segments[2].speaker = Some("others".into());
+        draft.segments[0].speaker = Some("You".into());
+        draft.segments[2].speaker = Some("Priya *Shah*".into());
         let md = build_markdown(&draft, &[]);
         let transcript = md.split("## Transcript\n\n").nth(1).unwrap();
         assert_eq!(
             transcript,
-            "**[00:00]** **You:** Hello all.\n\n**[01:30]** **Others:** Next item.\n"
+            "**[00:00]** **You:** Hello all.\n\n**[01:30]** **Priya Shah:** Next item.\n"
+        );
+    }
+
+    #[test]
+    fn attendees_are_listed_in_the_header_and_sent() {
+        let mut draft = meeting();
+        draft.participants = vec![
+            "Sam Example".into(),
+            "Priya\nShah".into(),
+            " ".into(),
+            "Sam Example".into(),
+        ];
+        let md = build_markdown(&draft, &[]);
+        assert!(md.contains(
+            "**Duration:** 12m 05s\n**Attendees:** Sam Example, Priya Shah\n\n## Summary"
+        ));
+        let request = build_transcript_request(&draft, "p", "i", &[]).unwrap();
+        assert_eq!(
+            request.participants,
+            Some(vec!["Sam Example".to_string(), "Priya Shah".to_string()])
+        );
+        assert_eq!(
+            build_transcript_request(&meeting(), "p", "i", &[])
+                .unwrap()
+                .participants,
+            None
         );
     }
 
@@ -523,6 +572,7 @@ mod tests {
             }],
             notes: Vec::new(),
             original_text: Some("cleaned text um".into()),
+            participants: Vec::new(),
         };
         let md = build_markdown(&draft, &[]);
         let expected = "# Note\n\n\

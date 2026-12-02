@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import type {
   MeetingAsset,
   MeetingNote,
+  MeetingPeople,
   MeetingSegment,
   MeetingStatus,
 } from "@/bindings";
@@ -10,12 +11,17 @@ import type {
 // they are not part of the generated `events` object in bindings.ts.
 export const MEETING_STATUS_EVENT = "meeting-status-changed";
 export const MEETING_SEGMENT_EVENT = "meeting-segment";
+export const MEETING_PEOPLE_EVENT = "meeting-people-changed";
 
 export const listenMeetingStatus = (cb: (status: MeetingStatus) => void) =>
   listen<MeetingStatus>(MEETING_STATUS_EVENT, (event) => cb(event.payload));
 
 export const listenMeetingSegment = (cb: (segment: MeetingSegment) => void) =>
   listen<MeetingSegment>(MEETING_SEGMENT_EVENT, (event) => cb(event.payload));
+
+/** A meeting's speakers, attendees or matched calendar event changed. */
+export const listenMeetingPeople = (cb: (people: MeetingPeople) => void) =>
+  listen<MeetingPeople>(MEETING_PEOPLE_EVENT, (event) => cb(event.payload));
 
 /**
  * Insert a segment keeping time order and ignoring duplicates (same start
@@ -26,6 +32,7 @@ export const mergeSegment = (
   segments: MeetingSegment[],
   segment: MeetingSegment,
 ): MeetingSegment[] => {
+  if (segment.id && segments.some((s) => s.id === segment.id)) return segments;
   const speaker = segment.speaker ?? null;
   if (
     segments.some(

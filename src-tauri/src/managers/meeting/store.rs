@@ -5,6 +5,7 @@
 //! in that file. Functions here take a plain connection so they can be tested
 //! against an in-memory database.
 
+use super::speakers;
 use super::types::{speaker_label, MeetingDetail, MeetingSegment, MeetingSummary};
 use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -55,14 +56,29 @@ fn to_u32(v: i64) -> u32 {
 }
 
 /// Join segment texts into one transcript (one segment per line, in time
-/// order), each line led by its speaker (`You: ...`) when that is known.
+/// order), each line led by its capture channel (`You: ...`) when that is
+/// known. [`meeting_transcript_text`] uses the speakers' names instead.
 pub fn transcript_text(segments: &[MeetingSegment]) -> String {
+    transcript_text_with(segments, |s| {
+        speaker_label(s.speaker.as_deref()).map(str::to_string)
+    })
+}
+
+/// The transcript of a meeting with each line led by its speaker's name.
+pub fn meeting_transcript_text(meeting: &MeetingDetail) -> String {
+    transcript_text_with(&meeting.segments, |s| meeting.speaker_label_for(s))
+}
+
+fn transcript_text_with<F>(segments: &[MeetingSegment], label: F) -> String
+where
+    F: Fn(&MeetingSegment) -> Option<String>,
+{
     let mut ordered: Vec<&MeetingSegment> = segments.iter().collect();
     ordered.sort_by_key(|s| s.start_ms);
     ordered
         .into_iter()
         .filter(|s| !s.text.trim().is_empty())
-        .map(|s| match speaker_label(s.speaker.as_deref()) {
+        .map(|s| match label(s) {
             Some(label) => format!("{label}: {}", s.text.trim()),
             None => s.text.trim().to_string(),
         })
@@ -98,25 +114,40 @@ pub fn create_meeting(
 
 /// Store a transcribed segment and extend the meeting's duration to cover it,
 /// so the duration is right even if the app exits before the meeting stops.
-pub fn insert_segment(conn: &mut Connection, segment: &MeetingSegment) -> Result<()> {
+/// A segment without a `speaker_id` gets its capture channel's speaker
+/// (created on first use). Returns the segment as stored, with its row id.
+pub fn insert_segment(conn: &mut Connection, segment: &MeetingSegment) -> Result<MeetingSegment> {
     let tx = conn.transaction()?;
+    let speaker_id = match (segment.speaker_id, segment.speaker.as_deref()) {
+        (Some(id), _) => Some(id),
+        (None, Some(channel)) if !channel.trim().is_empty() => {
+            Some(speakers::ensure_speaker(&tx, segment.meeting_id, channel)?)
+        }
+        (None, _) => None,
+    };
     tx.execute(
-        "INSERT INTO meeting_segments (meeting_id, start_ms, end_ms, text, speaker)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO meeting_segments (meeting_id, start_ms, end_ms, text, speaker, speaker_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             segment.meeting_id,
             to_i64(segment.start_ms),
             to_i64(segment.end_ms),
             segment.text,
-            segment.speaker
+            segment.speaker,
+            speaker_id
         ],
     )?;
+    let id = tx.last_insert_rowid();
     tx.execute(
         "UPDATE meetings SET duration_secs = MAX(duration_secs, ?2) WHERE id = ?1",
         params![segment.meeting_id, to_i64(segment.end_ms / 1000)],
     )?;
     tx.commit()?;
-    Ok(())
+    Ok(MeetingSegment {
+        id,
+        speaker_id,
+        ..segment.clone()
+    })
 }
 
 pub fn finish_meeting(conn: &Connection, id: i64, ended_at: i64, duration_secs: u64) -> Result<()> {
@@ -165,16 +196,19 @@ pub fn list_meetings(conn: &Connection) -> Result<Vec<MeetingSummary>> {
 
 pub fn get_segments(conn: &Connection, meeting_id: i64) -> Result<Vec<MeetingSegment>> {
     let mut stmt = conn.prepare(
-        "SELECT meeting_id, start_ms, end_ms, text, speaker FROM meeting_segments
+        "SELECT meeting_id, start_ms, end_ms, text, speaker, id, speaker_id
+         FROM meeting_segments
          WHERE meeting_id = ?1 ORDER BY start_ms, id",
     )?;
     let rows = stmt.query_map(params![meeting_id], |row| {
         Ok(MeetingSegment {
+            id: row.get(5)?,
             meeting_id: row.get(0)?,
             start_ms: to_u64(row.get(1)?),
             end_ms: to_u64(row.get(2)?),
             text: row.get(3)?,
             speaker: row.get(4)?,
+            speaker_id: row.get(6)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -201,6 +235,7 @@ pub fn get_meeting(conn: &Connection, id: i64) -> Result<Option<MeetingDetail>> 
     let Some((id, title, started_at, duration_secs, system_audio, summary)) = head else {
         return Ok(None);
     };
+    let people = speakers::people(conn, id)?;
     Ok(Some(MeetingDetail {
         id,
         title,
@@ -209,6 +244,9 @@ pub fn get_meeting(conn: &Connection, id: i64) -> Result<Option<MeetingDetail>> 
         system_audio,
         segments: get_segments(conn, id)?,
         summary,
+        calendar_event_title: people.calendar_event_title,
+        speakers: people.speakers,
+        attendees: people.attendees,
     }))
 }
 
@@ -231,6 +269,7 @@ pub fn delete_meeting(conn: &mut Connection, id: i64) -> Result<bool> {
         "DELETE FROM meeting_notes WHERE meeting_id = ?1",
         params![id],
     )?;
+    speakers::delete_for_meeting(&tx, id)?;
     let removed = tx.execute("DELETE FROM meetings WHERE id = ?1", params![id])?;
     tx.commit()?;
     Ok(removed > 0)
@@ -373,16 +412,20 @@ mod tests {
             .expect("migrate asset titles");
         conn.execute_batch(MEETING_SEGMENT_SPEAKER_MIGRATION)
             .expect("migrate segment speakers");
+        conn.execute_batch(speakers::MEETING_SPEAKERS_MIGRATION)
+            .expect("migrate speakers");
         conn
     }
 
     fn seg(meeting_id: i64, start_ms: u64, end_ms: u64, text: &str) -> MeetingSegment {
         MeetingSegment {
+            id: 0,
             meeting_id,
             start_ms,
             end_ms,
             text: text.to_string(),
             speaker: None,
+            speaker_id: None,
         }
     }
 
@@ -571,6 +614,8 @@ mod tests {
         .unwrap();
         c.execute_batch(MEETING_SEGMENT_SPEAKER_MIGRATION)
             .expect("migrate segment speakers");
+        c.execute_batch(speakers::MEETING_SPEAKERS_MIGRATION)
+            .expect("migrate speakers");
         insert_segment(&mut c, &spoken(id, 1_000, 2_000, "after", "you")).unwrap();
         let segs = get_segments(&c, id).unwrap();
         assert_eq!(segs[0].text, "before speakers");

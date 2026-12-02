@@ -549,7 +549,16 @@
       "untitled": "Untitled meeting",
       "speaker": {
         "you": "Вы",
-        "others": "Другие"
+        "others": "Другие",
+        "numbered": "Говорящий {{n}}",
+        "rename": "Назвать говорящего",
+        "pickerTitle": "Кто это?",
+        "typeName": "Введите имя",
+        "save": "Сохранить имя",
+        "reset": "Использовать имя по умолчанию",
+        "appliesToAll": "Переименует всё, что сказал этот говорящий.",
+        "renameError": "Не удалось переименовать говорящего: {{error}}",
+        "with": "Участники: {{names}}"
       },
       "recorder": {
         "title": "Meeting recording",
