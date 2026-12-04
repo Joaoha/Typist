@@ -3,9 +3,13 @@ export { GeneralSettings } from "./general/GeneralSettings";
 export { AdvancedSettings } from "./advanced/AdvancedSettings";
 export { DebugSettings } from "./debug/DebugSettings";
 export { HistorySettings } from "./history/HistorySettings";
+export { MeetingsSettings } from "./meetings/MeetingsSettings";
 export { AboutSettings } from "./about/AboutSettings";
 export { PostProcessingSettings } from "./post-processing/PostProcessingSettings";
 export { ModelsSettings } from "./models/ModelsSettings";
+export { SnippetsSettings } from "./snippets/SnippetsSettings";
+export { DictionarySettings } from "./dictionary/DictionarySettings";
+export { StyleSettings } from "./style/StyleSettings";
 
 // Individual setting components
 export { MicrophoneSelector } from "./MicrophoneSelector";
@@ -30,3 +34,7 @@ export { HistoryLimit } from "./HistoryLimit";
 export { RecordingRetentionPeriodSelector } from "./RecordingRetentionPeriod";
 export { AutostartToggle } from "./AutostartToggle";
 export { UpdateChecksToggle } from "./UpdateChecksToggle";
+
+// Transforms and Scratchpad (S6)
+export { TransformsSettings } from "./transforms/TransformsSettings";
+export { ScratchpadSettings } from "./scratchpad/ScratchpadSettings";

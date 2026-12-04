@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Screenshot</title>
+    <!-- Applies the saved colourway before first paint. -->
+    <script src="/theme-init.js"></script>
+    <style>
+      /* The window is see-through until the frozen screen has loaded, so
+         nothing flashes over the desktop. */
+      :root,
+      body {
+        background: transparent !important;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/snip/main.tsx"></script>
+  </body>
+</html>

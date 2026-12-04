@@ -2,13 +2,24 @@ import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  AgentSystemAfterMeeting,
   AppSettings as Settings,
   AudioDevice,
+  MeetingAutoRecordApps,
+  MeetingAutoRecordMode,
+  MeetingScreenshotTarget,
   WhisperAcceleratorSetting,
   OrtAcceleratorSetting,
   PhraseCorrection,
+  Snippet,
+  AccentTheme,
+  CleanupLevel,
+  StyleTones,
+  AppCategoryRule,
 } from "@/bindings";
 import { commands } from "@/bindings";
+import { toast } from "sonner";
+import i18n from "@/i18n";
 
 interface SettingsStore {
   settings: Settings | null;
@@ -158,6 +169,48 @@ const settingUpdaters: {
     commands.changeWhisperGpuDevice(value as number),
   extra_recording_buffer_ms: (value) =>
     commands.changeExtraRecordingBufferSetting(value as number),
+  snippets: (value) => commands.updateSnippets(value as Snippet[]),
+  starred_words: (value) => commands.updateStarredWords(value as string[]),
+  dictionary_auto_add: (value) =>
+    commands.changeDictionaryAutoAddSetting(value as boolean),
+  backtrack_enabled: (value) =>
+    commands.changeBacktrackEnabledSetting(value as boolean),
+  cleanup_level: (value) =>
+    commands.changeCleanupLevelSetting(value as CleanupLevel),
+  style_tones: (value) => commands.updateStyleTones(value as StyleTones),
+  app_category_rules: (value) =>
+    commands.updateAppCategoryRules(value as AppCategoryRule[]),
+  // Transforms and Command Mode (S6). Errors throw so the store rolls back.
+  command_mode_enabled: async (value) => {
+    const result = await commands.changeCommandModeEnabledSetting(
+      value as boolean,
+    );
+    if (result.status === "error") throw new Error(result.error);
+  },
+  transform_after_dictation_id: async (value) => {
+    const result = await commands.setTransformAfterDictation(
+      (value as string | null) ?? null,
+    );
+    if (result.status === "error") throw new Error(result.error);
+  },
+  accent_theme: (value) =>
+    commands.changeAccentThemeSetting(value as AccentTheme),
+  meeting_auto_record: (value) =>
+    commands.changeMeetingAutoRecordSetting(value as MeetingAutoRecordMode),
+  meeting_auto_record_apps: (value) =>
+    commands.changeMeetingAutoRecordAppsSetting(value as MeetingAutoRecordApps),
+  meeting_auto_stop_grace_secs: (value) =>
+    commands.changeMeetingAutoStopGraceSetting(value as number),
+  meeting_screenshot_target: (value) =>
+    commands.changeMeetingScreenshotTargetSetting(
+      value as MeetingScreenshotTarget,
+    ),
+  meeting_screenshot_editor: (value) =>
+    commands.changeMeetingScreenshotEditorSetting(value as boolean),
+  agent_system_after_meeting: (value) =>
+    commands.changeAgentSystemAfterMeetingSetting(
+      value as AgentSystemAfterMeeting,
+    ),
 };
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -449,12 +502,28 @@ export const useSettingsStore = create<SettingsStore>()(
       setUpdating(updateKey, true);
 
       try {
+        let result: { status: "ok" | "error"; error?: string } | undefined;
         if (settingType === "base_url") {
-          await commands.changePostProcessBaseUrlSetting(providerId, value);
+          result = await commands.changePostProcessBaseUrlSetting(
+            providerId,
+            value,
+          );
         } else if (settingType === "api_key") {
-          await commands.changePostProcessApiKeySetting(providerId, value);
+          result = await commands.changePostProcessApiKeySetting(
+            providerId,
+            value,
+          );
         } else if (settingType === "model") {
-          await commands.changePostProcessModelSetting(providerId, value);
+          result = await commands.changePostProcessModelSetting(
+            providerId,
+            value,
+          );
+        }
+        if (result?.status === "error") {
+          // Backend messages are content-free (no keys or URLs echoed).
+          toast.error(i18n.t("errors.settingNotSaved"), {
+            description: result.error,
+          });
         }
         await refreshSettings();
       } catch (error) {
@@ -481,6 +550,9 @@ export const useSettingsStore = create<SettingsStore>()(
         );
         if (urlResult.status === "error") {
           console.error("Failed to persist base URL:", urlResult.error);
+          toast.error(i18n.t("errors.settingNotSaved"), {
+            description: urlResult.error,
+          });
           return;
         }
 

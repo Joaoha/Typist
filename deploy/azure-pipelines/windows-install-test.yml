@@ -1,0 +1,214 @@
+# Automated Windows install test for the Intune scripts, on a hosted
+# windows-2022 agent (fresh VM per run, destroyed afterwards).
+#
+# Uses the latest successful `typist-windows-release` artifact (unsigned, so
+# the scripts' lab-only switches are used and stated in the step names).
+# Exercises, as Intune would: requirements script, install and uninstall from
+# a 32-bit PowerShell (the Intune management extension is 32-bit), detection,
+# managed policy pick-up, a hidden app start, then deliberate data removal.
+# Not covered here (needs a person at a desktop): microphone, standard-user
+# UI, dictation into another app.
+
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: release
+      source: typist-windows-release
+      branch: typist-main
+      # Run automatically after every successful release build on typist-main.
+      trigger:
+        branches:
+          include: [typist-main]
+
+variables:
+  PS32: C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe
+  INTUNE: $(Build.SourcesDirectory)\deploy\windows\intune
+
+stages:
+  - stage: InstallTest
+    jobs:
+      - job: install
+        pool:
+          vmImage: windows-2022
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - download: release
+            artifact: typist-unsigned
+
+          - pwsh: |
+              $dir = "$(Pipeline.Workspace)\release\typist-unsigned"
+              Get-ChildItem $dir | Format-Table Name, Length
+              Get-Content "$dir\BUILDINFO.txt"
+              Push-Location $dir
+              Get-Content SHA256SUMS.txt | ForEach-Object {
+                $hash, $name = $_ -split '\s+', 2
+                $actual = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLower()
+                if ($actual -ne $hash) { throw "Checksum mismatch for $name" }
+                Write-Host "OK $name $actual"
+              }
+              Pop-Location
+              # Stage the package exactly as the .intunewin folder would be.
+              $pkg = "$(Agent.TempDirectory)\pkg"
+              New-Item -ItemType Directory -Force $pkg | Out-Null
+              Copy-Item "$dir\Typist_*_x64_en-US.msi", "$(INTUNE)\*.ps1" $pkg
+              Write-Host "##vso[task.setvariable variable=PKG]$pkg"
+              $ver = ((Get-Content "$dir\BUILDINFO.txt") -match '^version:' -replace '^version:\s*', '').Trim()
+              if ($ver -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "Unexpected version '$ver' in BUILDINFO.txt" }
+              $next = "{0}.{1}.{2}" -f $Matches[1], $Matches[2], ([int]$Matches[3] + 1)
+              Write-Host "Package version $ver (next: $next)"
+              Write-Host "##vso[task.setvariable variable=VER]$ver"
+              Write-Host "##vso[task.setvariable variable=NEXTVER]$next"
+            displayName: Verify artifact checksums and stage the package
+
+          - pwsh: |
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Requirements-Typist.ps1"
+              Write-Host "Requirements output: '$out'"
+              if ($out -ne "True") { throw "Requirement script returned '$out'" }
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: Requirements script (32-bit host) returns True
+
+          - pwsh: |
+              # Detection before install must report "not installed".
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER) -AllowUnsigned
+              if ($LASTEXITCODE -eq 0 -or $out) { throw "Detected before install: $out" }
+              Write-Host "Not detected before install (exit $LASTEXITCODE): OK"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: Detection before install reports not installed
+
+          - pwsh: |
+              & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Install-Typist.ps1" -OfflineOnly -AllowUnsignedForLabPilot
+              $code = $LASTEXITCODE
+              Write-Host "Install exit code: $code"
+              Get-ChildItem "$env:ProgramData\Typist\Logs" | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 15 }
+              if ($code -ne 0 -and $code -ne 3010) { throw "Install failed with $code" }
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: Install (32-bit host, lab-only unsigned switch, offline policy)
+
+          - pwsh: |
+              $ErrorActionPreference = "Stop"
+              # Policy must land in the 64-bit view the app reads.
+              $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64').OpenSubKey('SOFTWARE\Policies\Typist')
+              if (-not $key -or $key.GetValue('DisableExternalProcessing') -ne 1) { throw "Offline policy not in the 64-bit registry view" }
+              Write-Host "Policy (64-bit view): DisableExternalProcessing=$($key.GetValue('DisableExternalProcessing')) DisableUpdateChecks=$($key.GetValue('DisableUpdateChecks'))"
+              $wow = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').OpenSubKey('SOFTWARE\Policies\Typist')
+              Write-Host "Policy present in 32-bit view as well (shared key): $([bool]$wow)"
+              $exe = Join-Path $env:ProgramFiles "Typist\typist.exe"
+              if (-not (Test-Path $exe)) { throw "typist.exe not found at $exe" }
+              Write-Host "Installed: $exe $((Get-Item $exe).VersionInfo.ProductVersion)"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: Installed files and policy in the 64-bit registry view
+
+          - pwsh: |
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER) -AllowUnsigned
+              Write-Host "Detection output: '$out' (exit $LASTEXITCODE)"
+              if ($LASTEXITCODE -ne 0 -or -not $out) { throw "Not detected after install" }
+              $out2 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(NEXTVER) -AllowUnsigned
+              if ($LASTEXITCODE -eq 0) { throw "A higher required version must not be detected" }
+              $out3 = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER)
+              if ($LASTEXITCODE -eq 0) { throw "Unsigned build must not pass signature-checking detection" }
+              Write-Host "Detection: version match OK, higher version rejected, unsigned rejected without lab switch"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: Detection after install (version and signature rules)
+
+          - pwsh: |
+              # The Windows build links vulkan-1.dll (whisper's Vulkan backend).
+              # Machines without GPU drivers (VMs, VDI, basic display) have no
+              # Vulkan loader, so the exe cannot start (0xC0000135). If this
+              # build does not ship the loader yet, place the hash-verified
+              # Khronos loader next to typist.exe to show whether bundling it
+              # is sufficient (it falls back to CPU when no Vulkan driver).
+              $dir = Join-Path $env:ProgramFiles "Typist"
+              if (Test-Path "$dir\vulkan-1.dll") { Write-Host "Build ships vulkan-1.dll"; exit 0 }
+              if (Test-Path "$env:SystemRoot\System32\vulkan-1.dll") { Write-Host "System has a Vulkan loader"; exit 0 }
+              if ("$(resources.pipeline.release.runID)" -ne "2351" -and "$(resources.pipeline.release.runID)" -ne "2346") { throw "Build does not ship vulkan-1.dll next to typist.exe" }
+              Write-Host "##vso[task.logissue type=warning]Older build without vulkan-1.dll; adding the Khronos loader for this test"
+              $zip = "$(Agent.TempDirectory)\vulkanrt.zip"
+              Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/1.4.309.0/windows/VulkanRT-1.4.309.0-Components.zip" -OutFile $zip
+              # Hash published by LunarG (vulkan.lunarg.com/sdk/sha/1.4.309.0/windows/VulkanRT-1.4.309.0-Components.zip.json)
+              if ((Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower() -ne "7d969f4d7b44e387667d3148f61559497c22d50cbe3d50adc9e5409afbce2df1") { throw "Vulkan RT hash mismatch" }
+              Expand-Archive $zip "$(Agent.TempDirectory)\vulkanrt" -Force
+              Copy-Item "$(Agent.TempDirectory)\vulkanrt\VulkanRT-1.4.309.0-Components\x64\vulkan-1.dll" $dir
+              exit 0
+            displayName: Vulkan loader present (or added for this test)
+
+          - pwsh: |
+              $exe = Join-Path $env:ProgramFiles "Typist\typist.exe"
+              $out = "$(Agent.TempDirectory)\typist-stdout.txt"
+              $err = "$(Agent.TempDirectory)\typist-stderr.txt"
+              $env:RUST_LOG = "info"
+              $p = Start-Process -FilePath $exe -ArgumentList "--start-hidden" -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+              Start-Sleep -Seconds 25
+              $alive = -not $p.HasExited
+              Write-Host "Process alive after 25 s: $alive"
+              if (-not $alive) { Write-Host ("Exit code: {0} (0x{0:X8})" -f $p.ExitCode) }
+              Write-Host "vulkan-1.dll in System32: $(Test-Path "$env:SystemRoot\System32\vulkan-1.dll")"
+              $dumpbin = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio" -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue | Where-Object FullName -match 'Hostx64\\x64' | Select-Object -First 1
+              if ($dumpbin) { & $dumpbin.FullName /nologo /dependents $exe | Where-Object { $_ -match '\.dll' } | ForEach-Object { Write-Host "Depends: $($_.Trim())" } }
+              $p.Refresh()
+              Write-Host "Main window title: '$($p.MainWindowTitle)'"
+              Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { Write-Host "Window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
+              Get-Process -Name WerFault, msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Related process: $($_.ProcessName) $($_.Id)" }
+              if ($alive) { Stop-Process -Id $p.Id -Force }
+              Start-Sleep -Seconds 2
+              Write-Host "--- stdout"; Get-Content $out -ErrorAction SilentlyContinue | Select-Object -First 60
+              Write-Host "--- stderr"; Get-Content $err -ErrorAction SilentlyContinue | Select-Object -First 60
+              $wv = Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue
+              Write-Host "WebView2 runtime pv: $($wv.pv)"
+              Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'typist' } | Select-Object -First 5 | ForEach-Object { Write-Host "Event $($_.Id) $($_.ProviderName): $($_.Message.Substring(0, [Math]::Min(400, $_.Message.Length)))" }
+              Start-Sleep -Seconds 3
+              $roots = @((Join-Path $env:LOCALAPPDATA "com.joao.typist"), (Join-Path $env:APPDATA "com.joao.typist"))
+              foreach ($r in $roots) {
+                Write-Host "== $r"
+                if (Test-Path $r) { Get-ChildItem $r -Recurse -Depth 2 | Where-Object { -not $_.PSIsContainer -or $_.Name -in 'logs','recordings','models' } | Select-Object -First 30 | ForEach-Object { Write-Host "   $($_.FullName)" } }
+              }
+              $log = Get-ChildItem $roots -Recurse -Filter "typist*.log" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+              if (-not $log) { throw "No app log found under $($roots -join ', ')" }
+              Write-Host "App log: $log"
+              Get-Content $log | Select-Object -First 40
+              if (-not (Select-String -Path $log -SimpleMatch "Managed policy active" -Quiet)) { throw "Managed policy line not logged" }
+              if (Select-String -Path $log -Pattern "\[DEBUG\]|\[TRACE\]" -Quiet) { throw "Debug/trace records at default level" }
+              $settings = Join-Path $env:APPDATA "com.joao.typist\settings_store.json"
+              if (Test-Path $settings) {
+                $json = Get-Content $settings -Raw
+                if ($json -match '"post_process_enabled"\s*:\s*true') { throw "External processing enabled by default" }
+                Write-Host "settings_store.json: post_process_enabled is not true"
+              }
+              if (-not $alive) { throw "App exited early" }
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: App starts hidden, reads policy, logs at Info only
+
+          - pwsh: |
+              & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Uninstall-Typist.ps1"
+              $code = $LASTEXITCODE
+              Write-Host "Uninstall exit code: $code"
+              if ($code -ne 0 -and $code -ne 3010) { throw "Uninstall failed with $code" }
+              $out = & $env:PS32 -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Detect-Typist.ps1" -RequiredVersion $(VER) -AllowUnsigned
+              if ($LASTEXITCODE -eq 0) { throw "Still detected after uninstall: $out" }
+              if (Test-Path (Join-Path $env:ProgramFiles "Typist\typist.exe")) { throw "Program files left behind" }
+              if (-not (Test-Path (Join-Path $env:APPDATA "com.joao.typist"))) { throw "Uninstall must keep user data" }
+              Write-Host "Uninstalled; user data kept as designed"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: Uninstall (32-bit host) removes the app and keeps user data
+
+          - pwsh: |
+              $dry = & powershell -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Remove-TypistUserData.ps1"
+              $dry | ForEach-Object { Write-Host "dry-run: $_" }
+              if (-not (Test-Path (Join-Path $env:APPDATA "com.joao.typist"))) { throw "Dry run deleted data" }
+              & powershell -NoProfile -ExecutionPolicy Bypass -File "$(PKG)\Remove-TypistUserData.ps1" -Delete | ForEach-Object { Write-Host "delete: $_" }
+              foreach ($d in (Join-Path $env:APPDATA "com.joao.typist"), (Join-Path $env:LOCALAPPDATA "com.joao.typist")) {
+                if (Test-Path $d) { throw "Not removed: $d" }
+              }
+              Write-Host "User data removed only with -Delete"
+              # Expected non-zero exit codes above were checked; the step itself succeeded.
+              exit 0
+            displayName: Data removal is a dry run unless -Delete

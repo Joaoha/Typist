@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "floating-windows",
+  "description": "Scratchpad, transform picker, snip overlay, screenshot editor and call prompt windows: events and window basics only",
+  "windows": [
+    "scratchpad",
+    "transform_picker",
+    "snip_overlay",
+    "screenshot_editor",
+    "call_prompt"
+  ],
+  "permissions": ["core:default"]
+}

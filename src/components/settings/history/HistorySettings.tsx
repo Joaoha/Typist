@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   FolderOpen,
+  Pencil,
   RotateCcw,
   Star,
   Trash2,
@@ -26,6 +27,8 @@ import { formatDateTime } from "@/utils/dateFormat";
 import { AudioPlayer } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
 import { Input } from "../../ui/Input";
+import { HistoryEntryEditor } from "./HistoryEntryEditor";
+import { SendToProject } from "../../agent-system/SendToProject";
 
 const IconButton: React.FC<{
   onClick: () => void;
@@ -250,20 +253,16 @@ export const HistorySettings: React.FC = () => {
 
   if (loading) {
     content = (
-      <div className="px-4 py-3 text-center text-text/60">
-        {t("settings.history.loading")}
-      </div>
+      <div className="py-6 text-muted">{t("settings.history.loading")}</div>
     );
   } else if (entries.length === 0) {
     content = (
-      <div className="px-4 py-3 text-center text-text/60">
-        {t("settings.history.empty")}
-      </div>
+      <div className="py-6 text-muted">{t("settings.history.empty")}</div>
     );
   } else {
     content = (
       <>
-        <div className="divide-y divide-mid-gray/20">
+        <div className="ty-rows">
           {entries.map((entry) => (
             <HistoryEntryComponent
               key={entry.id}
@@ -283,22 +282,15 @@ export const HistorySettings: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
-      <div className="space-y-2">
-        <div className="px-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-medium text-mid-gray uppercase tracking-wide">
-              {t("settings.history.title")}
-            </h2>
-          </div>
+    <div className="flex flex-col gap-9">
+      <div>
+        <div className="mb-1 flex items-center justify-end">
           <OpenRecordingsButton
             onClick={openRecordingsFolder}
             label={t("settings.history.openFolder")}
           />
         </div>
-        <div className="bg-background border border-mid-gray/20 rounded-lg overflow-visible">
-          {content}
-        </div>
+        {content}
       </div>
     </div>
   );
@@ -326,6 +318,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   const [showCopied, setShowCopied] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [showAdder, setShowAdder] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
   const [fromText, setFromText] = useState("");
   const [toText, setToText] = useState("");
 
@@ -333,7 +326,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   // The cleaned (post-processed) text is what got pasted; show it alongside the
   // original so the original mistranscription stays visible and teachable.
   const cleaned = entry.post_processed_text?.trim() ?? "";
-  const hasCleaned = cleaned.length > 0 && cleaned !== entry.transcription_text.trim();
+  const hasCleaned =
+    cleaned.length > 0 && cleaned !== entry.transcription_text.trim();
 
   // Distinct word tokens from the original transcription, for quick "tap to grab".
   const tokens = Array.from(
@@ -449,6 +443,14 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             <BookPlus width={16} height={16} />
           </IconButton>
           <IconButton
+            onClick={() => setShowEditor((v) => !v)}
+            disabled={!hasTranscription || retrying}
+            active={showEditor}
+            title={t("dictation.historyEdit.edit")}
+          >
+            <Pencil width={16} height={16} />
+          </IconButton>
+          <IconButton
             onClick={onToggleSaved}
             disabled={retrying}
             active={entry.saved}
@@ -534,8 +536,15 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
         </div>
       )}
 
+      {showEditor && hasTranscription && !retrying && (
+        <HistoryEntryEditor
+          entry={entry}
+          onClose={() => setShowEditor(false)}
+        />
+      )}
+
       {showAdder && hasTranscription && (
-        <div className="flex flex-col gap-3 rounded-lg border border-mid-gray/20 p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
           <p className="text-xs text-mid-gray">
             {t("settings.history.dictionary.hint")}
           </p>
@@ -544,7 +553,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
               <button
                 key={tok}
                 onClick={() => appendHeard(tok)}
-                className="px-1.5 py-0.5 rounded bg-mid-gray/15 hover:bg-logo-primary/30 text-xs font-mono cursor-pointer transition-colors"
+                className="px-1.5 py-0.5 rounded bg-mid-gray/15 hover:bg-wash text-xs font-mono cursor-pointer transition-colors"
               >
                 {tok}
               </button>
@@ -601,6 +610,12 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       )}
 
       <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
+
+      <SendToProject
+        kind="dictation"
+        localId={entry.id}
+        disabled={!hasTranscription || retrying}
+      />
     </div>
   );
 };

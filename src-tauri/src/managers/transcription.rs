@@ -1,5 +1,8 @@
-use crate::audio_toolkit::{apply_custom_words, apply_phrase_corrections, filter_transcription_output};
+use crate::audio_toolkit::{
+    apply_custom_words, apply_phrase_corrections, filter_transcription_output,
+};
 use crate::managers::audio::AudioRecordingManager;
+use crate::managers::meeting::MeetingManager;
 use crate::managers::model::{EngineType, ModelManager};
 use crate::settings::{
     get_settings, ModelUnloadTimeout, OrtAcceleratorSetting, WhisperAcceleratorSetting,
@@ -73,6 +76,28 @@ pub struct TranscriptionManager {
     watcher_handle: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
     is_loading: Arc<Mutex<bool>>,
     loading_condvar: Arc<Condvar>,
+    /// Serialises `transcribe` calls. The engine is taken out of `engine`
+    /// for the duration of a run, so a second concurrent caller (dictation
+    /// while a meeting chunk is being transcribed) would otherwise see no
+    /// engine and fail; with this lock it waits its turn instead.
+    transcribe_lock: Arc<Mutex<()>>,
+    /// Bumped (under the `engine` lock) whenever the engine slot is replaced
+    /// by a load or unload, so an in-flight `transcribe` can tell that the
+    /// engine it took out is stale and must not be put back over the new one.
+    engine_generation: Arc<AtomicU64>,
+    /// Generation of the engine currently taken out by `transcribe`, or
+    /// `ENGINE_NOT_IN_USE`. Lets `is_model_loaded` report the model as loaded
+    /// while it is being used, instead of triggering a duplicate load.
+    engine_in_use: Arc<AtomicU64>,
+}
+
+const ENGINE_NOT_IN_USE: u64 = u64::MAX;
+
+/// True while a meeting is recording or finalising; the model must stay
+/// loaded for its chunks.
+fn meeting_in_progress(app: &AppHandle) -> bool {
+    app.try_state::<Arc<MeetingManager>>()
+        .map_or(false, |m| m.is_active())
 }
 
 impl TranscriptionManager {
@@ -87,6 +112,9 @@ impl TranscriptionManager {
             watcher_handle: Arc::new(Mutex::new(None)),
             is_loading: Arc::new(Mutex::new(false)),
             loading_condvar: Arc::new(Condvar::new()),
+            transcribe_lock: Arc::new(Mutex::new(())),
+            engine_generation: Arc::new(AtomicU64::new(0)),
+            engine_in_use: Arc::new(AtomicU64::new(ENGINE_NOT_IN_USE)),
         };
 
         // Start the idle watcher
@@ -118,7 +146,8 @@ impl TranscriptionManager {
                     // model is never unloaded mid-session.
                     let is_recording = app_handle_cloned
                         .try_state::<Arc<AudioRecordingManager>>()
-                        .map_or(false, |a| a.is_recording());
+                        .map_or(false, |a| a.is_recording())
+                        || meeting_in_progress(&app_handle_cloned);
                     if is_recording {
                         manager_cloned.touch_activity();
                         continue;
@@ -173,7 +202,11 @@ impl TranscriptionManager {
 
     pub fn is_model_loaded(&self) -> bool {
         let engine = self.lock_engine();
+        // While `transcribe` holds the engine the slot is empty, but the
+        // model is still loaded (unless it was unloaded/replaced meanwhile).
         engine.is_some()
+            || self.engine_in_use.load(Ordering::SeqCst)
+                == self.engine_generation.load(Ordering::SeqCst)
     }
 
     /// Atomically check whether a model load is in progress and, if not, mark
@@ -200,6 +233,7 @@ impl TranscriptionManager {
             let mut engine = self.lock_engine();
             // Dropping the engine frees all resources
             *engine = None;
+            self.engine_generation.fetch_add(1, Ordering::SeqCst);
         }
         {
             let mut current_model = self.current_model_id.lock().unwrap();
@@ -242,6 +276,7 @@ impl TranscriptionManager {
         let settings = get_settings(&self.app_handle);
         if settings.model_unload_timeout == ModelUnloadTimeout::Immediately
             && self.is_model_loaded()
+            && !meeting_in_progress(&self.app_handle)
         {
             info!("Immediately unloading model after {}", context);
             if let Err(e) = self.unload_model() {
@@ -416,6 +451,7 @@ impl TranscriptionManager {
         {
             let mut engine = self.lock_engine();
             *engine = Some(loaded_engine);
+            self.engine_generation.fetch_add(1, Ordering::SeqCst);
         }
         {
             let mut current_model = self.current_model_id.lock().unwrap();
@@ -477,6 +513,12 @@ impl TranscriptionManager {
                 "Simulated transcription failure (TYPIST_FORCE_TRANSCRIPTION_FAILURE)"
             ));
         }
+
+        // One transcription at a time (see `transcribe_lock`).
+        let _serial = self
+            .transcribe_lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
 
         // Update last activity timestamp
         self.touch_activity();
@@ -560,6 +602,9 @@ impl TranscriptionManager {
                 }
             };
 
+            let taken_generation = self.engine_generation.load(Ordering::SeqCst);
+            self.engine_in_use.store(taken_generation, Ordering::SeqCst);
+
             // Release the lock before transcribing — no mutex held during the engine call
             drop(engine_guard);
 
@@ -583,10 +628,19 @@ impl TranscriptionManager {
                             let params = WhisperInferenceParams {
                                 language: whisper_language,
                                 translate: settings.translate_to_english,
+                                // Starred terms go last: Whisper keeps the end
+                                // of an over-long prompt and weights it most.
                                 initial_prompt: if settings.custom_words.is_empty() {
                                     None
                                 } else {
-                                    Some(settings.custom_words.join(", "))
+                                    Some(
+                                        crate::text_pipeline::dictionary::whisper_prompt_terms(
+                                            &settings.custom_words,
+                                            &settings.starred_words,
+                                            &settings.word_use_counts,
+                                        )
+                                        .join(", "),
+                                    )
                                 },
                                 ..Default::default()
                             };
@@ -675,12 +729,25 @@ impl TranscriptionManager {
 
             match transcribe_result {
                 Ok(inner_result) => {
-                    // Success or normal error — put the engine back
+                    // Success or normal error — put the engine back, unless
+                    // it was unloaded or replaced (model switch) meanwhile.
                     let mut engine_guard = self.lock_engine();
-                    *engine_guard = Some(engine);
+                    self.engine_in_use
+                        .store(ENGINE_NOT_IN_USE, Ordering::SeqCst);
+                    if engine_guard.is_none()
+                        && self.engine_generation.load(Ordering::SeqCst) == taken_generation
+                    {
+                        *engine_guard = Some(engine);
+                    } else {
+                        info!("Model changed during transcription; dropping the old engine");
+                        drop(engine_guard);
+                        drop(engine);
+                    }
                     inner_result?
                 }
                 Err(panic_payload) => {
+                    self.engine_in_use
+                        .store(ENGINE_NOT_IN_USE, Ordering::SeqCst);
                     // Engine panicked — do NOT put it back (it's in an unknown state).
                     // The engine is dropped here, effectively unloading it.
                     let panic_msg = if let Some(s) = panic_payload.downcast_ref::<&str>() {
@@ -746,11 +813,12 @@ impl TranscriptionManager {
         };
 
         let corrected_result = if !settings.custom_words.is_empty() && !is_whisper {
-            apply_custom_words(
-                &result_text,
+            // Starred terms first, so they win ties in the fuzzy match.
+            let terms = crate::text_pipeline::dictionary::priority_ordered_terms(
                 &settings.custom_words,
-                settings.word_correction_threshold,
-            )
+                &settings.starred_words,
+            );
+            apply_custom_words(&result_text, &terms, settings.word_correction_threshold)
         } else {
             result_text
         };
@@ -779,7 +847,11 @@ impl TranscriptionManager {
         if final_result.is_empty() {
             info!("Transcription result is empty");
         } else {
-            info!("Transcription result: {}", final_result);
+            // The transcript itself is user content and is never logged.
+            info!(
+                "Transcription result: {}",
+                crate::security::redact::describe_text(&final_result)
+            );
         }
 
         self.maybe_unload_immediately("transcription");

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>AllowCustomProviderEndpoint</key>
+			<false/>
+			<key>DisableDebugMode</key>
+			<true/>
+			<key>DisableExternalProcessing</key>
+			<true/>
+			<key>DisableModelDownloads</key>
+			<true/>
+			<key>DisableUpdateChecks</key>
+			<true/>
+			<key>ForceLaunchAtLogin</key>
+			<true/>
+			<key>MaxLogLevel</key>
+			<string>info</string>
+			<key>PayloadDisplayName</key>
+			<string>Typist managed settings</string>
+			<key>PayloadIdentifier</key>
+			<string>com.joao.typist.policy.offline-only.settings</string>
+			<key>PayloadType</key>
+			<string>com.joao.typist</string>
+			<key>PayloadUUID</key>
+			<string>9DB3A04F-E9ED-547D-A68C-E4F35E13EE96</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>RecordingRetention</key>
+			<string>days3</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Managed preferences for com.joao.typist. Forces offline-only operation (no external AI processing), disables self-update and model downloads, and limits retention. See docs/enterprise/managed-policy.md.</string>
+	<key>PayloadDisplayName</key>
+	<string>Typist: offline-only policy</string>
+	<key>PayloadIdentifier</key>
+	<string>com.joao.typist.policy.offline-only</string>
+	<key>PayloadOrganization</key>
+	<string></string>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>360D02EB-52CF-52C9-92B3-59765D82F6D8</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

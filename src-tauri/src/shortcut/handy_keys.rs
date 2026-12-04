@@ -437,6 +437,9 @@ pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
         if id == "transcribe_with_post_process" && !user_settings.post_process_enabled {
             continue;
         }
+        if !crate::transforms::registry::should_register_default_binding(&id, &user_settings) {
+            continue;
+        }
 
         let binding = user_settings
             .bindings
@@ -449,6 +452,13 @@ pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
                 "Failed to register handy-keys shortcut {} during init: {}",
                 id, e
             );
+        }
+    }
+
+    // Per-transform shortcuts are not default bindings (S6).
+    for binding in crate::transforms::registry::extra_bindings(&user_settings) {
+        if let Err(e) = state.register(&binding) {
+            error!("Failed to register a transform shortcut during init: {}", e);
         }
     }
 

@@ -36,7 +36,9 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
         return this.props.fallback;
       }
 
-      return <ErrorFallback error={this.state.error} onReset={this.handleReset} />;
+      return (
+        <ErrorFallback error={this.state.error} onReset={this.handleReset} />
+      );
     }
 
     return this.props.children;
@@ -50,17 +52,20 @@ const ErrorFallback: React.FC<{
   const { t } = useTranslation();
 
   return (
-    <div className="h-screen flex items-center justify-center bg-background px-4">
+    <div className="h-full flex items-center justify-center bg-background px-4">
       <div className="max-w-md w-full text-center">
-        <h2 className="text-lg font-semibold mb-2 text-error">
+        <h2 className="ty-display text-[21px] mb-2">
           {t("errors.appCrashed", { defaultValue: "Something went wrong" })}
         </h2>
-        <p className="text-sm text-muted-foreground mb-4">
-          {error?.message || t("errors.anErrorOccurred", { defaultValue: "An unexpected error occurred." })}
+        <p className="text-sm text-muted mb-4">
+          {error?.message ||
+            t("errors.anErrorOccurred", {
+              defaultValue: "An unexpected error occurred.",
+            })}
         </p>
         <button
           onClick={onReset}
-          className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
+          className="h-[34px] px-3.5 bg-accent text-on-accent rounded-[9px] text-sm font-medium cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_88%,#000)]"
         >
           {t("errors.reloadApp", { defaultValue: "Reload App" })}
         </button>

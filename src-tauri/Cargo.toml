@@ -30,21 +30,21 @@ serde = { version = "1", features = ["derive"] }
 
 [dependencies]
 once_cell = "1"
-tauri = { version = "2.10.2", features = [
+tauri = { version = "2.12.5", features = [
   "protocol-asset",
   "macos-private-api",
   "tray-icon",
   'image-png',
 ] }
-tauri-plugin-log = "2.7.1"
-tauri-plugin-opener = "2.5.2"
-tauri-plugin-store = "2.4.1"
-tauri-plugin-os = "2.3.2"
-tauri-plugin-clipboard-manager = "2.3.2"
+tauri-plugin-log = "2.10.1"
+tauri-plugin-opener = "2.7.2"
+tauri-plugin-store = "2.5.0"
+tauri-plugin-os = "2.4.0"
+tauri-plugin-clipboard-manager = "2.5.0"
 tauri-plugin-macos-permissions = "2.3.0"
-tauri-plugin-process = "2.3.1"
+tauri-plugin-process = "2.4.0"
 rusqlite_migration = "2.3"
-tauri-plugin-fs = "2.4.4"
+tauri-plugin-fs = "2.7.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rdev = { git = "https://github.com/rustdesk-org/rdev" }
@@ -66,9 +66,13 @@ natural = "0.5.0"
 regex = "1"
 chrono = "0.4"
 rusqlite = { version = "0.37", features = ["bundled"] }
-tar = "0.4.44"
+tar = "0.4.46"
 flate2 = "1.0"
 sha2 = "0.10"
+url = "2"
+# OS credential store for provider API keys (Keychain / Credential Manager /
+# Secret Service). The default `v1` feature selects the platform store.
+keyring = "4"
 transcribe-rs = { version = "0.3.8", features = ["whisper-cpp", "onnx"] }
 handy-keys = "0.2.4"
 ferrous-opencc = "0.2.3"
@@ -76,16 +80,19 @@ clap = { version = "4", features = ["derive"] }
 specta = "=2.0.0-rc.22"
 specta-typescript = "0.0.9"
 tauri-specta = { version = "=2.0.0-rc.21", features = ["derive", "typescript"] }
-tauri-plugin-dialog = "2.6"
+tauri-plugin-dialog = "2.8.3"
+# Meeting screenshots, and window titles for call detection.
+xcap = "0.9.10"
+base64 = "0.22"
 
 [target.'cfg(unix)'.dependencies]
 signal-hook = "0.3"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri-plugin-autostart = "2.5.1"
-tauri-plugin-global-shortcut = "2.3.1"
-tauri-plugin-single-instance = "2.3.2"
-tauri-plugin-updater = "2.10.0"
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-single-instance = "2.5.4"
+tauri-plugin-updater = "2.14.0"
 
 [target.'cfg(windows)'.dependencies]
 transcribe-rs = { version = "0.3.3", features = ["whisper-vulkan", "ort-directml"] }
@@ -95,11 +102,25 @@ windows = { version = "0.61.3", features = [
   "Win32_System_Variant",
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
+  # Process snapshots for meeting call detection.
+  "Win32_System_Diagnostics_ToolHelp",
+  # Frontmost app process image (per-app style, insights).
+  "Win32_System_Threading",
 ] }
 winreg = "0.55"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Managed preferences (MDM policy) are delivered as plists.
+plist = "1"
+libc = "0.2"
 tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
+# Hand focus back to the app a transform's selection came from.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "libc",
+  "NSRunningApplication",
+  "NSWorkspace",
+] }
 transcribe-rs = { version = "0.3.3", features = ["whisper-metal"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -107,10 +128,12 @@ gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
 gtk = "0.18"
 transcribe-rs = { version = "0.3.3", features = ["whisper-vulkan"] }
 
-[patch.crates-io]
-tauri-runtime = { git = "https://github.com/cjpais/tauri.git", branch = "handy-2.10.2" }
-tauri-runtime-wry = { git = "https://github.com/cjpais/tauri.git", branch = "handy-2.10.2" }
-tauri-utils = { git = "https://github.com/cjpais/tauri.git", branch = "handy-2.10.2" }
+# The cjpais/tauri "handy-2.10.2" runtime patch was removed when moving to
+# Tauri 2.12 for GHSA-7gmj-67g7-phm9 (fixed in tauri 2.11.1). Its only runtime
+# change (macOS monitor work-area y offset) is upstream in
+# tauri-runtime-wry 2.12 (crates/tauri-runtime-wry/src/monitor/macos.rs); its
+# other change was to the AppImage bundler, which comes from @tauri-apps/cli,
+# not these crates. See docs/security/dependency-audit.md.
 
 [dev-dependencies]
 tempfile = "3"

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Typist administrative template. Values are written under
+  Software\Policies\Typist (HKLM for Computer Configuration, HKCU for User
+  Configuration; HKLM wins). Import with Intune "Import ADMX" or copy to the
+  Group Policy Central Store. See docs/enterprise/managed-policy.md.
+-->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="typist" namespace="Typist.Policies.Typist" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_Typist_1_0" displayName="$(string.SUPPORTED_Typist_1_0)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="Typist" displayName="$(string.Cat_Typist)" />
+  </categories>
+  <policies>
+    <policy name="DisableExternalProcessing" class="Both" displayName="$(string.DisableExternalProcessing)" explainText="$(string.DisableExternalProcessing_Explain)" key="Software\Policies\Typist" valueName="DisableExternalProcessing">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="AllowCustomProviderEndpoint" class="Both" displayName="$(string.AllowCustomProviderEndpoint)" explainText="$(string.AllowCustomProviderEndpoint_Explain)" key="Software\Policies\Typist" valueName="AllowCustomProviderEndpoint">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="AllowedPostProcessProviders" class="Both" displayName="$(string.AllowedPostProcessProviders)" explainText="$(string.AllowedPostProcessProviders_Explain)" key="Software\Policies\Typist" presentation="$(presentation.AllowedPostProcessProviders)">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <elements>
+        <multiText id="AllowedPostProcessProvidersList" valueName="AllowedPostProcessProviders" />
+      </elements>
+    </policy>
+    <policy name="DisableUpdateChecks" class="Both" displayName="$(string.DisableUpdateChecks)" explainText="$(string.DisableUpdateChecks_Explain)" key="Software\Policies\Typist" valueName="DisableUpdateChecks">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="DisableModelDownloads" class="Both" displayName="$(string.DisableModelDownloads)" explainText="$(string.DisableModelDownloads_Explain)" key="Software\Policies\Typist" valueName="DisableModelDownloads">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="RecordingRetention" class="Both" displayName="$(string.RecordingRetention)" explainText="$(string.RecordingRetention_Explain)" key="Software\Policies\Typist" presentation="$(presentation.RecordingRetention)">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <elements>
+        <enum id="RecordingRetentionValue" valueName="RecordingRetention" required="true">
+          <item displayName="$(string.Retention_days3)"><value><string>days3</string></value></item>
+          <item displayName="$(string.Retention_weeks2)"><value><string>weeks2</string></value></item>
+          <item displayName="$(string.Retention_months3)"><value><string>months3</string></value></item>
+          <item displayName="$(string.Retention_preserve_limit)"><value><string>preserve_limit</string></value></item>
+          <item displayName="$(string.Retention_never)"><value><string>never</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="MaxHistoryEntries" class="Both" displayName="$(string.MaxHistoryEntries)" explainText="$(string.MaxHistoryEntries_Explain)" key="Software\Policies\Typist" presentation="$(presentation.MaxHistoryEntries)">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <elements>
+        <decimal id="MaxHistoryEntriesValue" valueName="MaxHistoryEntries" minValue="0" maxValue="100000" required="true" />
+      </elements>
+    </policy>
+    <policy name="MaxLogLevel" class="Both" displayName="$(string.MaxLogLevel)" explainText="$(string.MaxLogLevel_Explain)" key="Software\Policies\Typist" presentation="$(presentation.MaxLogLevel)">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <elements>
+        <enum id="MaxLogLevelValue" valueName="MaxLogLevel" required="true">
+          <item displayName="$(string.Log_error)"><value><string>error</string></value></item>
+          <item displayName="$(string.Log_warn)"><value><string>warn</string></value></item>
+          <item displayName="$(string.Log_info)"><value><string>info</string></value></item>
+          <item displayName="$(string.Log_debug)"><value><string>debug</string></value></item>
+          <item displayName="$(string.Log_trace)"><value><string>trace</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="DisableDebugMode" class="Both" displayName="$(string.DisableDebugMode)" explainText="$(string.DisableDebugMode_Explain)" key="Software\Policies\Typist" valueName="DisableDebugMode">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ForceLaunchAtLogin" class="Both" displayName="$(string.ForceLaunchAtLogin)" explainText="$(string.ForceLaunchAtLogin_Explain)" key="Software\Policies\Typist" valueName="ForceLaunchAtLogin">
+      <parentCategory ref="Typist" />
+      <supportedOn ref="SUPPORTED_Typist_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

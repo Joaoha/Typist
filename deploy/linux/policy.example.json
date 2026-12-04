@@ -1,0 +1,10 @@
+{
+  "DisableExternalProcessing": true,
+  "AllowCustomProviderEndpoint": false,
+  "DisableUpdateChecks": true,
+  "DisableModelDownloads": true,
+  "RecordingRetention": "days3",
+  "MaxLogLevel": "info",
+  "DisableDebugMode": true,
+  "ForceLaunchAtLogin": true
+}

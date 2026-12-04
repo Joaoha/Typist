@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import type { ModelInfo } from "@/bindings";
 import type { ModelCardStatus } from "./ModelCard";
 import ModelCard from "./ModelCard";
-import TypistTextLogo from "../icons/TypistTextLogo";
+import { Lockup } from "../brand/Lockup";
 import { useModelStore } from "../../stores/modelStore";
 
 interface OnboardingProps {
@@ -24,6 +24,8 @@ const Onboarding: React.FC<OnboardingProps> = ({ onModelSelected }) => {
     downloadStats,
   } = useModelStore();
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  // The model id whose selection has already been requested.
+  const selectingModelRef = useRef<string | null>(null);
 
   const isDownloading = selectedModelId !== null;
 
@@ -42,11 +44,19 @@ const Onboarding: React.FC<OnboardingProps> = ({ onModelSelected }) => {
       !stillVerifying &&
       !stillExtracting
     ) {
+      // The store keeps updating (model list refresh, load events) after the
+      // download finishes, re-running this effect. Select once: a second call
+      // while the first is still loading fails with "Model load already in
+      // progress" and would show a false error toast.
+      if (selectingModelRef.current === selectedModelId) return;
+      selectingModelRef.current = selectedModelId;
+
       // Model is ready — select it and transition
       selectModel(selectedModelId).then((success) => {
         if (success) {
           onModelSelected();
         } else {
+          selectingModelRef.current = null;
           toast.error(t("onboarding.errors.selectModel"));
           setSelectedModelId(null);
         }
@@ -89,9 +99,9 @@ const Onboarding: React.FC<OnboardingProps> = ({ onModelSelected }) => {
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col p-6 gap-4 inset-0">
+    <div className="h-full w-screen flex flex-col p-6 gap-4 inset-0">
       <div className="flex flex-col items-center gap-2 shrink-0">
-        <TypistTextLogo width={200} />
+        <Lockup size={44} className="mb-2" />
         <p className="text-text/70 max-w-md font-medium mx-auto">
           {t("onboarding.subtitle")}
         </p>

@@ -7,6 +7,10 @@ use std::fmt;
 use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
+use crate::text_pipeline::cleanup::CleanupLevel;
+use crate::text_pipeline::snippets::Snippet;
+use crate::text_pipeline::style::{default_app_category_rules, AppCategoryRule, StyleTones};
+
 pub const APPLE_INTELLIGENCE_PROVIDER_ID: &str = "apple_intelligence";
 pub const APPLE_INTELLIGENCE_DEFAULT_MODEL_ID: &str = "Apple Intelligence";
 
@@ -120,6 +124,18 @@ pub enum OverlayPosition {
     None,
     Top,
     Bottom,
+}
+
+// The colourway used by every window. Plain comment, not a doc comment, to
+// keep bindings.ts stable.
+#[derive(Serialize, Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum AccentTheme {
+    #[default]
+    Garnet,
+    Lagoon,
+    Periwinkle,
+    Mulberry,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
@@ -443,6 +459,60 @@ pub struct AppSettings {
     pub whisper_gpu_device: i32,
     #[serde(default)]
     pub extra_recording_buffer_ms: u64,
+    /// Bumped by one-time default migrations (see `migrate_defaults`).
+    #[serde(default)]
+    pub defaults_version: u32,
+    // Snippets, dictionary learning, backtrack, cleanup and style (Wispr
+    // parity). Plain comments, not doc comments, keep bindings.ts stable.
+    #[serde(default)]
+    pub snippets: Vec<Snippet>,
+    // Dictionary terms (from `custom_words`) the user starred as priority.
+    #[serde(default)]
+    pub starred_words: Vec<String>,
+    // How many dictations each dictionary term appeared in.
+    #[serde(default)]
+    pub word_use_counts: HashMap<String, u32>,
+    // Add proper nouns learned from history edits without asking.
+    #[serde(default)]
+    pub dictionary_auto_add: bool,
+    // Stores that predate these two default to off (false / None) so an
+    // upgrade never changes output silently; fresh installs get the values
+    // set in `get_default_settings`.
+    #[serde(default)]
+    pub backtrack_enabled: bool,
+    #[serde(default)]
+    pub cleanup_level: CleanupLevel,
+    #[serde(default)]
+    pub style_tones: StyleTones,
+    #[serde(default = "default_app_category_rules")]
+    pub app_category_rules: Vec<AppCategoryRule>,
+    // Transforms (S6): user-defined transforms; built-ins live in code.
+    #[serde(default)]
+    pub custom_transforms: Vec<crate::transforms::Transform>,
+    // Transform applied to every dictation before it is pasted.
+    #[serde(default)]
+    pub transform_after_dictation_id: Option<String>,
+    // Command Mode is off by default; its shortcut is only registered when on.
+    #[serde(default)]
+    pub command_mode_enabled: bool,
+    // Colourway for the app's windows; stores that predate it get Garnet.
+    #[serde(default)]
+    pub accent_theme: AccentTheme,
+    // Meetings: auto-record on detected calls, and screenshots.
+    #[serde(default)]
+    pub meeting_auto_record: crate::managers::call_detect::MeetingAutoRecordMode,
+    #[serde(default)]
+    pub meeting_auto_record_apps: crate::managers::call_detect::MeetingAutoRecordApps,
+    #[serde(default = "crate::managers::call_detect::default_auto_stop_grace_secs")]
+    pub meeting_auto_stop_grace_secs: u32,
+    #[serde(default)]
+    pub meeting_screenshot_target: crate::managers::meeting::types::MeetingScreenshotTarget,
+    // Open the annotation editor after each screenshot.
+    #[serde(default = "default_meeting_screenshot_editor")]
+    pub meeting_screenshot_editor: bool,
+    // Agent System: offer to send a meeting when its recording stops.
+    #[serde(default)]
+    pub agent_system_after_meeting: crate::agent_system::types::AgentSystemAfterMeeting,
 }
 
 fn default_model() -> String {
@@ -469,6 +539,10 @@ fn default_update_checks_enabled() -> bool {
     true
 }
 
+fn default_meeting_screenshot_editor() -> bool {
+    true
+}
+
 fn default_selected_language() -> String {
     "auto".to_string()
 }
@@ -484,8 +558,11 @@ fn default_debug_mode() -> bool {
     false
 }
 
+/// Info by default: debug-level records are for troubleshooting and are only
+/// written when the user (or `--debug`) asks for them, subject to managed
+/// policy. No log level ever includes transcript, prompt or key content.
 fn default_log_level() -> LogLevel {
-    LogLevel::Debug
+    LogLevel::Info
 }
 
 fn default_word_correction_threshold() -> f64 {
@@ -725,6 +802,62 @@ fn ensure_post_process_defaults(settings: &mut AppSettings) -> bool {
 
 pub const SETTINGS_STORE_PATH: &str = "settings_store.json";
 
+/// Version of the one-time default migrations applied by [`migrate_defaults`].
+pub const CURRENT_DEFAULTS_VERSION: u32 = 2;
+
+/// One-time migrations of defaults on existing installs.
+///
+/// v1: the file log level used to default to Debug. Installs still on that old
+/// default move to Info; anything else is treated as a deliberate choice.
+///
+/// v2: meeting screenshots default to a dragged region. Installs still on the
+/// old default (the whole screen) move to it once. The store cannot tell an
+/// untouched default from "whole screen" picked on purpose, so those move
+/// too; "active window" can only have been chosen and is kept.
+fn migrate_defaults(settings: &mut AppSettings) -> bool {
+    use crate::managers::meeting::types::MeetingScreenshotTarget;
+
+    if settings.defaults_version >= CURRENT_DEFAULTS_VERSION {
+        return false;
+    }
+    if settings.defaults_version < 1 && settings.log_level == LogLevel::Debug {
+        settings.log_level = LogLevel::Info;
+    }
+    if settings.defaults_version < 2
+        && settings.meeting_screenshot_target == MeetingScreenshotTarget::Screen
+    {
+        settings.meeting_screenshot_target = MeetingScreenshotTarget::Region;
+    }
+    settings.defaults_version = CURRENT_DEFAULTS_VERSION;
+    true
+}
+
+/// When the stored settings cannot be parsed they are replaced by defaults.
+/// Before that happens, carry over any legacy plaintext API keys so they are
+/// not silently lost; they are then migrated to secure storage as usual.
+fn rescue_legacy_keys(raw: &serde_json::Value, into: &mut AppSettings) {
+    if let Some(map) = raw.get("post_process_api_keys").and_then(|v| v.as_object()) {
+        for (provider_id, value) in map {
+            if let Some(key) = value.as_str().filter(|k| !k.trim().is_empty()) {
+                into.post_process_api_keys
+                    .insert(provider_id.clone(), key.to_string());
+            }
+        }
+    }
+}
+
+impl AppSettings {
+    /// Copy safe to hand to the webview: API keys are never included.
+    /// (Use the `get_post_process_api_key_status` command for set/unset state.)
+    pub fn for_frontend(&self) -> AppSettings {
+        let mut copy = self.clone();
+        for value in copy.post_process_api_keys.values_mut() {
+            value.clear();
+        }
+        copy
+    }
+}
+
 /// Adopt changed built-in shortcut defaults on existing installs.
 ///
 /// Only bindings the user never customized are moved (`current == stored
@@ -805,6 +938,71 @@ pub fn get_default_settings() -> AppSettings {
         },
     );
 
+    // Transforms, Command Mode and Scratchpad (S6).
+    #[cfg(target_os = "macos")]
+    let (transform_picker_shortcut, command_mode_shortcut, scratchpad_shortcut) =
+        ("ctrl+option+t", "ctrl+option+space", "ctrl+option+s");
+    #[cfg(not(target_os = "macos"))]
+    let (transform_picker_shortcut, command_mode_shortcut, scratchpad_shortcut) =
+        ("ctrl+alt+shift+t", "ctrl+alt+space", "ctrl+alt+shift+s");
+    bindings.insert(
+        "transform_picker".to_string(),
+        ShortcutBinding {
+            id: "transform_picker".to_string(),
+            name: "Transform Selection".to_string(),
+            description: "Choose a transform to rewrite the selected text.".to_string(),
+            default_binding: transform_picker_shortcut.to_string(),
+            current_binding: transform_picker_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "command_mode".to_string(),
+        ShortcutBinding {
+            id: "command_mode".to_string(),
+            name: "Command Mode".to_string(),
+            description: "Hold to speak an instruction for the selected text.".to_string(),
+            default_binding: command_mode_shortcut.to_string(),
+            current_binding: command_mode_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "scratchpad_toggle".to_string(),
+        ShortcutBinding {
+            id: "scratchpad_toggle".to_string(),
+            name: "Scratchpad".to_string(),
+            description: "Shows or hides the floating scratchpad.".to_string(),
+            default_binding: scratchpad_shortcut.to_string(),
+            current_binding: scratchpad_shortcut.to_string(),
+        },
+    );
+    // Meetings. Not ctrl+alt+shift+s off macOS: the scratchpad owns it.
+    #[cfg(target_os = "macos")]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("option+shift+command+m", "option+shift+command+s");
+    #[cfg(not(target_os = "macos"))]
+    let (default_meeting_shortcut, default_screenshot_shortcut) =
+        ("ctrl+alt+shift+m", "ctrl+alt+shift+p");
+    bindings.insert(
+        "toggle_meeting".to_string(),
+        ShortcutBinding {
+            id: "toggle_meeting".to_string(),
+            name: "Toggle Meeting Recording".to_string(),
+            description: "Starts or stops recording a meeting.".to_string(),
+            default_binding: default_meeting_shortcut.to_string(),
+            current_binding: default_meeting_shortcut.to_string(),
+        },
+    );
+    bindings.insert(
+        "meeting_screenshot".to_string(),
+        ShortcutBinding {
+            id: "meeting_screenshot".to_string(),
+            name: "Meeting Screenshot".to_string(),
+            description: "Adds a screenshot to the meeting being recorded.".to_string(),
+            default_binding: default_screenshot_shortcut.to_string(),
+            current_binding: default_screenshot_shortcut.to_string(),
+        },
+    );
+
     AppSettings {
         bindings,
         push_to_talk: true,
@@ -856,6 +1054,25 @@ pub fn get_default_settings() -> AppSettings {
         ort_accelerator: OrtAcceleratorSetting::default(),
         whisper_gpu_device: default_whisper_gpu_device(),
         extra_recording_buffer_ms: 0,
+        defaults_version: CURRENT_DEFAULTS_VERSION,
+        snippets: Vec::new(),
+        starred_words: Vec::new(),
+        word_use_counts: HashMap::new(),
+        dictionary_auto_add: false,
+        backtrack_enabled: true,
+        cleanup_level: CleanupLevel::Light,
+        style_tones: StyleTones::default(),
+        app_category_rules: default_app_category_rules(),
+        custom_transforms: Vec::new(),
+        transform_after_dictation_id: None,
+        command_mode_enabled: false,
+        accent_theme: AccentTheme::default(),
+        meeting_auto_record: Default::default(),
+        meeting_auto_record_apps: Default::default(),
+        meeting_auto_stop_grace_secs: crate::managers::call_detect::default_auto_stop_grace_secs(),
+        meeting_screenshot_target: Default::default(),
+        meeting_screenshot_editor: true,
+        agent_system_after_meeting: Default::default(),
     }
 }
 
@@ -892,7 +1109,14 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         // Parse the entire settings object
         match serde_json::from_value::<AppSettings>(settings_value) {
             Ok(mut settings) => {
-                debug!("Found existing settings: {:?}", settings);
+                // Settings hold prompts, vocabulary and corrections: log
+                // their shape, never their content.
+                debug!(
+                    "Found existing settings ({} prompts, {} custom words, {} corrections)",
+                    settings.post_process_prompts.len(),
+                    settings.custom_words.len(),
+                    settings.transcription_corrections.len()
+                );
                 let default_settings = get_default_settings();
                 let mut updated = false;
 
@@ -913,9 +1137,16 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
                 settings
             }
             Err(e) => {
-                warn!("Failed to parse settings: {}", e);
+                // serde errors can quote the offending value; log the category only.
+                warn!(
+                    "Failed to parse settings ({:?} error); using defaults",
+                    e.classify()
+                );
                 // Fall back to default settings if parsing fails
-                let default_settings = get_default_settings();
+                let mut default_settings = get_default_settings();
+                if let Some(raw) = store.get("settings") {
+                    rescue_legacy_keys(&raw, &mut default_settings);
+                }
                 store.set("settings", serde_json::to_value(&default_settings).unwrap());
                 default_settings
             }
@@ -928,6 +1159,7 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
 
     let mut dirty = ensure_post_process_defaults(&mut settings);
     dirty |= migrate_default_bindings(&mut settings);
+    dirty |= migrate_defaults(&mut settings);
     if dirty {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
@@ -941,8 +1173,9 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
         .expect("Failed to initialize store");
 
     let mut settings = if let Some(settings_value) = store.get("settings") {
-        serde_json::from_value::<AppSettings>(settings_value).unwrap_or_else(|_| {
-            let default_settings = get_default_settings();
+        serde_json::from_value::<AppSettings>(settings_value.clone()).unwrap_or_else(|_| {
+            let mut default_settings = get_default_settings();
+            rescue_legacy_keys(&settings_value, &mut default_settings);
             store.set("settings", serde_json::to_value(&default_settings).unwrap());
             default_settings
         })
@@ -954,6 +1187,7 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
 
     let mut dirty = ensure_post_process_defaults(&mut settings);
     dirty |= migrate_default_bindings(&mut settings);
+    dirty |= migrate_defaults(&mut settings);
     if dirty {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
@@ -983,14 +1217,12 @@ pub fn get_stored_binding(app: &AppHandle, id: &str) -> ShortcutBinding {
     binding
 }
 
-pub fn get_history_limit(app: &AppHandle) -> usize {
+/// Retention actually in force: user settings, overridden or capped by
+/// managed policy.
+pub fn get_effective_retention(app: &AppHandle) -> (RecordingRetentionPeriod, usize) {
     let settings = get_settings(app);
-    settings.history_limit
-}
-
-pub fn get_recording_retention_period(app: &AppHandle) -> RecordingRetentionPeriod {
-    let settings = get_settings(app);
-    settings.recording_retention_period
+    crate::security::managed_policy::current()
+        .effective_retention(settings.recording_retention_period, settings.history_limit)
 }
 
 #[cfg(test)]
@@ -1076,6 +1308,177 @@ mod tests {
         assert!(!debug_output.contains("sk-proj-secret-key-12345"));
         assert!(!debug_output.contains("sk-ant-secret-key-67890"));
         assert!(debug_output.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn default_log_level_is_info_and_old_debug_default_migrates() {
+        let defaults = get_default_settings();
+        assert_eq!(defaults.log_level, LogLevel::Info);
+        assert!(!defaults.post_process_enabled);
+
+        let mut old = get_default_settings();
+        old.defaults_version = 0;
+        old.log_level = LogLevel::Debug;
+        assert!(migrate_defaults(&mut old));
+        assert_eq!(old.log_level, LogLevel::Info);
+        assert!(!migrate_defaults(&mut old));
+
+        // A deliberate non-default choice is kept.
+        let mut chosen = get_default_settings();
+        chosen.defaults_version = 0;
+        chosen.log_level = LogLevel::Trace;
+        migrate_defaults(&mut chosen);
+        assert_eq!(chosen.log_level, LogLevel::Trace);
+    }
+
+    #[test]
+    fn screenshots_default_to_a_region_and_the_old_default_migrates() {
+        use crate::managers::meeting::types::MeetingScreenshotTarget as Target;
+
+        let defaults = get_default_settings();
+        assert_eq!(defaults.meeting_screenshot_target, Target::Region);
+        assert!(defaults.meeting_screenshot_editor);
+
+        // A store written before these settings existed gets the new defaults.
+        let mut value = serde_json::to_value(&defaults).unwrap();
+        let map = value.as_object_mut().unwrap();
+        map.remove("meeting_screenshot_target");
+        map.remove("meeting_screenshot_editor");
+        let parsed: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.meeting_screenshot_target, Target::Region);
+        assert!(parsed.meeting_screenshot_editor);
+
+        // The old default moves to the region once...
+        let mut old = get_default_settings();
+        old.defaults_version = 1;
+        old.meeting_screenshot_target = Target::Screen;
+        assert!(migrate_defaults(&mut old));
+        assert_eq!(old.meeting_screenshot_target, Target::Region);
+        // ...and choosing the whole screen afterwards sticks.
+        old.meeting_screenshot_target = Target::Screen;
+        assert!(!migrate_defaults(&mut old));
+        assert_eq!(old.meeting_screenshot_target, Target::Screen);
+
+        // "Active window" was never a default, so it was chosen: keep it.
+        let mut chosen = get_default_settings();
+        chosen.defaults_version = 0;
+        chosen.meeting_screenshot_target = Target::ActiveWindow;
+        migrate_defaults(&mut chosen);
+        assert_eq!(chosen.meeting_screenshot_target, Target::ActiveWindow);
+    }
+
+    #[test]
+    fn frontend_copy_never_contains_api_keys() {
+        let mut settings = get_default_settings();
+        settings
+            .post_process_api_keys
+            .insert("openai".into(), "sk-proj-frontend-leak".into());
+        let json = serde_json::to_string(&settings.for_frontend()).unwrap();
+        assert!(!json.contains("sk-proj-frontend-leak"));
+    }
+
+    #[test]
+    fn settings_debug_output_has_no_user_content() {
+        let mut settings = get_default_settings();
+        settings.custom_words = vec!["ProjectNightjar".into()];
+        // Only shape is logged at load time; the Debug impl itself is not used
+        // for logging any more, but keys must stay redacted regardless.
+        settings
+            .post_process_api_keys
+            .insert("openai".into(), "sk-should-not-print".into());
+        assert!(!format!("{:?}", settings).contains("sk-should-not-print"));
+    }
+
+    #[test]
+    fn unparseable_settings_keep_legacy_keys() {
+        let raw = serde_json::json!({
+            "bindings": "corrupt",
+            "post_process_api_keys": {"openai": "sk-legacy-rescue", "groq": ""}
+        });
+        assert!(serde_json::from_value::<AppSettings>(raw.clone()).is_err());
+        let mut defaults = get_default_settings();
+        rescue_legacy_keys(&raw, &mut defaults);
+        assert_eq!(defaults.post_process_api_keys["openai"], "sk-legacy-rescue");
+        assert_eq!(defaults.post_process_api_keys["groq"], "");
+    }
+
+    #[test]
+    fn accent_theme_defaults_to_garnet_for_old_stores() {
+        assert_eq!(get_default_settings().accent_theme, AccentTheme::Garnet);
+        let mut value = serde_json::to_value(get_default_settings()).unwrap();
+        value.as_object_mut().unwrap().remove("accent_theme");
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(settings.accent_theme, AccentTheme::Garnet);
+        assert_eq!(
+            serde_json::to_value(AccentTheme::Periwinkle).unwrap(),
+            serde_json::json!("periwinkle")
+        );
+    }
+
+    #[test]
+    fn fresh_installs_get_backtrack_and_light_cleanup() {
+        let settings = get_default_settings();
+        assert!(settings.backtrack_enabled);
+        assert_eq!(settings.cleanup_level, CleanupLevel::Light);
+    }
+
+    #[test]
+    fn dictation_tool_settings_default_for_old_stores() {
+        // A store written before these fields existed still parses. Text
+        // changing features stay off so an upgrade keeps the old output; the
+        // editable app-category defaults are filled in.
+        let mut value = serde_json::to_value(get_default_settings()).unwrap();
+        let object = value.as_object_mut().unwrap();
+        for key in [
+            "snippets",
+            "starred_words",
+            "word_use_counts",
+            "dictionary_auto_add",
+            "backtrack_enabled",
+            "cleanup_level",
+            "style_tones",
+            "app_category_rules",
+        ] {
+            object.remove(key);
+        }
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert!(!settings.backtrack_enabled);
+        assert!(!settings.dictionary_auto_add);
+        assert!(settings.snippets.is_empty());
+        assert_eq!(settings.cleanup_level, CleanupLevel::None);
+        assert_eq!(settings.style_tones, StyleTones::default());
+        assert_eq!(settings.app_category_rules, default_app_category_rules());
+    }
+
+    #[test]
+    fn after_meeting_setting_defaults_to_ask_for_old_stores() {
+        use crate::agent_system::types::AgentSystemAfterMeeting;
+
+        assert_eq!(
+            get_default_settings().agent_system_after_meeting,
+            AgentSystemAfterMeeting::Ask
+        );
+
+        // A store written before the field existed still loads, and asks.
+        let mut value = serde_json::to_value(get_default_settings()).unwrap();
+        let object = value.as_object_mut().unwrap();
+        assert!(object.remove("agent_system_after_meeting").is_some());
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            settings.agent_system_after_meeting,
+            AgentSystemAfterMeeting::Ask
+        );
+
+        // The user's choice survives a round trip.
+        let mut chosen = get_default_settings();
+        chosen.agent_system_after_meeting = AgentSystemAfterMeeting::Never;
+        let value = serde_json::to_value(chosen).unwrap();
+        assert_eq!(value["agent_system_after_meeting"], "never");
+        let settings: AppSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            settings.agent_system_after_meeting,
+            AgentSystemAfterMeeting::Never
+        );
     }
 
     #[test]

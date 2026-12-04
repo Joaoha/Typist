@@ -56,6 +56,8 @@ powershell -ExecutionPolicy Bypass -File build-windows.ps1
   # Ubuntu/Debian
   sudo apt update
   sudo apt install build-essential libasound2-dev pkg-config libssl-dev libvulkan-dev vulkan-tools glslc libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell0 libgtk-layer-shell-dev patchelf cmake
+  # Screen and window capture (xcap, for meeting screenshots)
+  sudo apt install libpipewire-0.3-dev libspa-0.2-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev libclang-dev
 
   # Fedora/RHEL
   sudo dnf groupinstall "Development Tools"
@@ -63,11 +65,16 @@ powershell -ExecutionPolicy Bypass -File build-windows.ps1
     gtk3-devel webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel \
     gtk-layer-shell gtk-layer-shell-devel \
     cmake
+  # Screen and window capture (xcap, for meeting screenshots)
+  sudo dnf install pipewire-devel mesa-libgbm-devel mesa-libEGL-devel \
+    wayland-devel libxcb-devel clang-devel
 
   # Arch Linux
   sudo pacman -S base-devel alsa-lib pkgconf openssl vulkan-devel \
     gtk3 webkit2gtk-4.1 libappindicator-gtk3 librsvg gtk-layer-shell \
     cmake
+  # Screen and window capture (xcap, for meeting screenshots)
+  sudo pacman -S pipewire mesa wayland libxcb clang
   ```
 
 ## Setup Instructions
@@ -98,6 +105,17 @@ bun run tauri build
 ```
 
 This compiles a release binary and generates platform-specific bundles (deb, rpm, AppImage on Linux; dmg on macOS; msi on Windows).
+
+### Brand builds (Agent System)
+
+Two branded builds connect to an Agent System deployment out of the box:
+
+```bash
+bun run tauri:build:agent-purple   # Agent Purple Typist (agent.bashai.io)
+bun run tauri:build:agentx         # AgentX Typist (agentx.xenonapps.net)
+```
+
+Each script sets `TYPIST_BRAND` (compiled in with `option_env!`, selecting the default server and its display name) and merges `src-tauri/tauri.<brand>.conf.json` (product name, identifier, icons under `src-tauri/icons/<brand>/`). Set `TYPIST_API_BASE` to point a build at another deployment. The unbranded `bun run tauri build` has no default server; the user enters it under Advanced settings.
 
 ## Linux Install (from source)
 

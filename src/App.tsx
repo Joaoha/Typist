@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { toast, Toaster } from "sonner";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
@@ -7,23 +7,51 @@ import {
   checkAccessibilityPermission,
   checkMicrophonePermission,
 } from "tauri-plugin-macos-permissions-api";
-import { ModelStateEvent, RecordingErrorEvent } from "./lib/types/events";
+import {
+  MeetingErrorEvent,
+  ModelStateEvent,
+  RecordingErrorEvent,
+} from "./lib/types/events";
 import "./App.css";
 import AccessibilityPermissions from "./components/AccessibilityPermissions";
 import Footer from "./components/footer";
 import Onboarding, { AccessibilityOnboarding } from "./components/onboarding";
-import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
+import {
+  DEFAULT_SECTION,
+  DEFAULT_SETTINGS_SECTION,
+  Sidebar,
+  SidebarSection,
+  SECTIONS_CONFIG,
+  isSettingsSection,
+} from "./components/Sidebar";
+import { SettingsView } from "./components/shell/SettingsView";
+import {
+  NavigationContext,
+  type Navigation,
+} from "./components/shell/NavigationContext";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 import ErrorBoundary from "@/lib/errorBoundary";
+import { useTransformErrorToasts } from "./components/settings/transforms/useTransformErrorToasts";
+import { AfterMeetingPrompt } from "./components/agent-system/AfterMeetingPrompt";
+import { ConfirmDialogHost } from "./components/ui/ConfirmDialog";
 
 type OnboardingStep = "accessibility" | "model" | "done";
 
-const renderSettingsContent = (section: SidebarSection) => {
+const renderSectionContent = (
+  section: SidebarSection,
+  onSettingsTabChange: (tab: SidebarSection) => void,
+) => {
+  if (isSettingsSection(section)) {
+    return (
+      <SettingsView activeTab={section} onTabChange={onSettingsTabChange} />
+    );
+  }
   const ActiveComponent =
-    SECTIONS_CONFIG[section]?.component || SECTIONS_CONFIG.general.component;
+    SECTIONS_CONFIG[section]?.component ||
+    SECTIONS_CONFIG[DEFAULT_SECTION].component;
   return <ActiveComponent />;
 };
 
@@ -36,7 +64,26 @@ function App() {
   // (vs a new user who needs full onboarding including model selection)
   const [isReturningUser, setIsReturningUser] = useState(false);
   const [currentSection, setCurrentSection] =
-    useState<SidebarSection>("general");
+    useState<SidebarSection>(DEFAULT_SECTION);
+  // The Settings entry reopens whichever settings tab was used last.
+  const [lastSettingsSection, setLastSettingsSection] =
+    useState<SidebarSection>(DEFAULT_SETTINGS_SECTION);
+  const changeSection = useCallback((section: SidebarSection) => {
+    setCurrentSection(section);
+    if (isSettingsSection(section)) {
+      setLastSettingsSection(section);
+    }
+  }, []);
+  const navigation = useMemo<Navigation>(
+    () => ({
+      navigate: (section: string) => {
+        if (section in SECTIONS_CONFIG) {
+          changeSection(section as SidebarSection);
+        }
+      },
+    }),
+    [changeSection],
+  );
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
   const refreshAudioDevices = useSettingsStore(
@@ -46,10 +93,21 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
+  useTransformErrorToasts();
 
   useEffect(() => {
     checkOnboardingStatus();
   }, []);
+
+  // Tell the title bar the sidebar is showing, so it can continue its column
+  // (see components/shell/TitleBar.tsx).
+  useEffect(() => {
+    if (onboardingStep !== "done") return;
+    document.documentElement.dataset.shell = "app";
+    return () => {
+      delete document.documentElement.dataset.shell;
+    };
+  }, [onboardingStep]);
 
   // Initialize RTL direction when language changes
   useEffect(() => {
@@ -95,6 +153,26 @@ function App() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [settings?.debug_mode, updateSetting]);
+
+  // Meeting failures that happen outside a command call (tray/CLI toggles,
+  // chunk transcription) arrive as events; surface them as toasts.
+  useEffect(() => {
+    const unlisten = listen<MeetingErrorEvent>("meeting-error", (event) => {
+      const { kind, detail } = event.payload;
+      const key =
+        kind === "start_failed"
+          ? "settings.meetings.errors.startFailed"
+          : kind === "stop_failed"
+            ? "settings.meetings.errors.stopFailed"
+            : kind === "screenshot_failed"
+              ? "settings.meetings.errors.screenshotFailed"
+              : "settings.meetings.errors.transcriptionFailed";
+      toast.error(t(key, { detail }));
+    });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, [t]);
 
   // Listen for recording errors from the backend and show a toast
   useEffect(() => {
@@ -251,7 +329,7 @@ function App() {
   return (
     <div
       dir={direction}
-      className="h-screen flex flex-col select-none cursor-default"
+      className="h-full flex flex-col select-none cursor-default"
     >
       <Toaster
         theme="system"
@@ -259,9 +337,9 @@ function App() {
           unstyled: true,
           classNames: {
             toast:
-              "bg-background border border-mid-gray/20 rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
+              "bg-surface border border-line rounded-lg shadow-lg px-4 py-3 flex items-center gap-3 text-sm",
             title: "font-medium",
-            description: "text-mid-gray",
+            description: "text-muted",
           },
         }}
       />
@@ -269,22 +347,28 @@ function App() {
       <div className="flex-1 flex overflow-hidden">
         <Sidebar
           activeSection={currentSection}
-          onSectionChange={setCurrentSection}
+          onSectionChange={changeSection}
+          onOpenSettings={() => changeSection(lastSettingsSection)}
         />
-        {/* Scrollable content area */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto">
-            <div className="flex flex-col items-center p-4 gap-4">
-              <AccessibilityPermissions />
-              <ErrorBoundary>
-                {renderSettingsContent(currentSection)}
-              </ErrorBoundary>
-            </div>
+        {/* Each section renders the shared Page frame, which owns the
+            scroll area, the column and the header. */}
+        <main className="flex min-w-0 flex-1 flex-col bg-surface">
+          <div className="mx-auto w-full max-w-[1440px] shrink-0 px-10 2xl:px-14 pt-4 empty:hidden">
+            <AccessibilityPermissions />
           </div>
-        </div>
+          <NavigationContext.Provider value={navigation}>
+            <ErrorBoundary key={currentSection}>
+              {renderSectionContent(currentSection, changeSection)}
+            </ErrorBoundary>
+          </NavigationContext.Provider>
+        </main>
       </div>
       {/* Fixed footer at bottom */}
       <Footer />
+      {/* Over the whole app: asks where to send a meeting that just ended. */}
+      <AfterMeetingPrompt />
+      {/* Confirmations asked for through useConfirm(). */}
+      <ConfirmDialogHost />
     </div>
   );
 }

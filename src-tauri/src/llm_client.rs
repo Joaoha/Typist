@@ -1,8 +1,12 @@
+use crate::security::external_gate::ExternalRequest;
+use crate::security::redact::{classify_reqwest_error, ProviderError};
+use crate::security::secret_store::ApiKey;
 use crate::settings::PostProcessProvider;
 use log::debug;
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE, REFERER, USER_AGENT};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::time::Duration;
 
 #[derive(Debug, Serialize)]
 struct ChatMessage {
@@ -60,7 +64,10 @@ struct ChatMessageResponse {
 }
 
 /// Build headers for API requests based on provider type
-fn build_headers(provider: &PostProcessProvider, api_key: &str) -> Result<HeaderMap, String> {
+fn build_headers(
+    provider: &PostProcessProvider,
+    api_key: Option<&ApiKey>,
+) -> Result<HeaderMap, String> {
     let mut headers = HeaderMap::new();
 
     // Common headers
@@ -75,50 +82,70 @@ fn build_headers(provider: &PostProcessProvider, api_key: &str) -> Result<Header
     );
     headers.insert("X-Title", HeaderValue::from_static("Typist"));
 
-    // Provider-specific auth headers
-    if !api_key.is_empty() {
+    // Provider-specific auth headers. Header construction errors never
+    // include the key value.
+    if let Some(key) = api_key.filter(|k| !k.expose().is_empty()) {
         if provider.id == "anthropic" {
-            headers.insert(
-                "x-api-key",
-                HeaderValue::from_str(api_key)
-                    .map_err(|e| format!("Invalid API key header value: {}", e))?,
-            );
+            let mut value = HeaderValue::from_str(key.expose())
+                .map_err(|_| "The API key contains characters that are not allowed".to_string())?;
+            value.set_sensitive(true);
+            headers.insert("x-api-key", value);
             headers.insert("anthropic-version", HeaderValue::from_static("2023-06-01"));
         } else {
-            headers.insert(
-                AUTHORIZATION,
-                HeaderValue::from_str(&format!("Bearer {}", api_key))
-                    .map_err(|e| format!("Invalid authorization header value: {}", e))?,
-            );
+            let mut value = HeaderValue::from_str(&format!("Bearer {}", key.expose()))
+                .map_err(|_| "The API key contains characters that are not allowed".to_string())?;
+            value.set_sensitive(true);
+            headers.insert(AUTHORIZATION, value);
         }
     }
 
     Ok(headers)
 }
 
-/// Create an HTTP client with provider-specific headers
-fn create_client(provider: &PostProcessProvider, api_key: &str) -> Result<reqwest::Client, String> {
-    let headers = build_headers(provider, api_key)?;
-    reqwest::Client::builder()
+/// Create an HTTP client for an authorised request.
+///
+/// Redirects are never followed: a redirect could forward the API key and the
+/// transcript to an origin other than the one the key is bound to.
+fn create_client(request: &ExternalRequest) -> Result<reqwest::Client, String> {
+    let headers = build_headers(request.provider(), request.api_key())?;
+    let mut builder = reqwest::Client::builder();
+    // Plain-HTTP loopback traffic must stay on this machine: a configured
+    // HTTP(S)_PROXY or system proxy would otherwise receive the key and the
+    // transcript in cleartext.
+    if request.endpoint().is_loopback() {
+        builder = builder.no_proxy();
+    }
+    builder
         .default_headers(headers)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(120))
         .build()
-        .map_err(|e| format!("Failed to build HTTP client: {}", e))
+        .map_err(|_| "Failed to build HTTP client".to_string())
+}
+
+/// Turn a non-success response into a content-free error. The body is
+/// discarded unread: providers often echo the prompt or transcript in it.
+fn status_error(status: reqwest::StatusCode) -> ProviderError {
+    if status.is_redirection() {
+        ProviderError::Redirect(status.as_u16())
+    } else {
+        ProviderError::Status(status.as_u16())
+    }
 }
 
 /// Send a chat completion request to an OpenAI-compatible API
 /// Returns Ok(Some(content)) on success, Ok(None) if response has no content,
 /// or Err on actual errors (HTTP, parsing, etc.)
 pub async fn send_chat_completion(
-    provider: &PostProcessProvider,
-    api_key: String,
+    request: &ExternalRequest,
     model: &str,
     prompt: String,
     reasoning_effort: Option<String>,
     reasoning: Option<ReasoningConfig>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, ProviderError> {
     send_chat_completion_with_schema(
-        provider,
-        api_key,
+        request,
         model,
         prompt,
         None,
@@ -135,21 +162,26 @@ pub async fn send_chat_completion(
 /// reasoning_effort sets the OpenAI-style top-level field (e.g., "none", "low", "medium", "high")
 /// reasoning sets the OpenRouter-style nested object (effort + exclude)
 pub async fn send_chat_completion_with_schema(
-    provider: &PostProcessProvider,
-    api_key: String,
+    request: &ExternalRequest,
     model: &str,
     user_content: String,
     system_prompt: Option<String>,
     json_schema: Option<Value>,
     reasoning_effort: Option<String>,
     reasoning: Option<ReasoningConfig>,
-) -> Result<Option<String>, String> {
-    let base_url = provider.base_url.trim_end_matches('/');
-    let url = format!("{}/chat/completions", base_url);
+) -> Result<Option<String>, ProviderError> {
+    let url = request
+        .endpoint()
+        .endpoint_url("/chat/completions")
+        .map_err(|e| ProviderError::Refused(e.to_string()))?;
 
-    debug!("Sending chat completion request to: {}", url);
+    debug!(
+        "Sending chat completion request to provider '{}' at {}",
+        request.provider().id,
+        request.endpoint().origin()
+    );
 
-    let client = create_client(provider, &api_key)?;
+    let client = create_client(request).map_err(ProviderError::Refused)?;
 
     // Build messages vector
     let mut messages = Vec::new();
@@ -187,28 +219,21 @@ pub async fn send_chat_completion_with_schema(
     };
 
     let response = client
-        .post(&url)
+        .post(url)
         .json(&request_body)
         .send()
         .await
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+        .map_err(|e| classify_reqwest_error(&e))?;
 
     let status = response.status();
     if !status.is_success() {
-        let error_text = response
-            .text()
-            .await
-            .unwrap_or_else(|_| "Failed to read error response".to_string());
-        return Err(format!(
-            "API request failed with status {}: {}",
-            status, error_text
-        ));
+        return Err(status_error(status));
     }
 
     let completion: ChatCompletionResponse = response
         .json()
         .await
-        .map_err(|e| format!("Failed to parse API response: {}", e))?;
+        .map_err(|_| ProviderError::InvalidResponse)?;
 
     Ok(completion
         .choices
@@ -218,39 +243,35 @@ pub async fn send_chat_completion_with_schema(
 
 /// Fetch available models from an OpenAI-compatible API
 /// Returns a list of model IDs
-pub async fn fetch_models(
-    provider: &PostProcessProvider,
-    api_key: String,
-) -> Result<Vec<String>, String> {
-    let base_url = provider.base_url.trim_end_matches('/');
-    let url = format!("{}/models", base_url);
+pub async fn fetch_models(request: &ExternalRequest) -> Result<Vec<String>, ProviderError> {
+    let url = request
+        .endpoint()
+        .endpoint_url("/models")
+        .map_err(|e| ProviderError::Refused(e.to_string()))?;
 
-    debug!("Fetching models from: {}", url);
+    debug!(
+        "Fetching models from provider '{}' at {}",
+        request.provider().id,
+        request.endpoint().origin()
+    );
 
-    let client = create_client(provider, &api_key)?;
+    let client = create_client(request).map_err(ProviderError::Refused)?;
 
     let response = client
-        .get(&url)
+        .get(url)
         .send()
         .await
-        .map_err(|e| format!("Failed to fetch models: {}", e))?;
+        .map_err(|e| classify_reqwest_error(&e))?;
 
     let status = response.status();
     if !status.is_success() {
-        let error_text = response
-            .text()
-            .await
-            .unwrap_or_else(|_| "Unknown error".to_string());
-        return Err(format!(
-            "Model list request failed ({}): {}",
-            status, error_text
-        ));
+        return Err(status_error(status));
     }
 
     let parsed: serde_json::Value = response
         .json()
         .await
-        .map_err(|e| format!("Failed to parse response: {}", e))?;
+        .map_err(|_| ProviderError::InvalidResponse)?;
 
     let mut models = Vec::new();
 

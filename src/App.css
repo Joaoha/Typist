@@ -1,28 +1,46 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/fonts.css";
 
 @theme {
-  /* Design tokens */
-  --color-text: #0f0f0f;
-  --color-background: #fbfbfb;
-  --color-background-ui: #5850ec;
-  --color-logo-primary: #8b8ff7;
-  --color-logo-stroke: #272445;
-  --color-text-stroke: #f6f6f6;
-  --color-mid-gray: #808080;
+  /* Brand tokens as Tailwind colours: bg-paper, text-muted, border-line... */
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-line: var(--line);
+  --color-wash: var(--wash);
+  --color-recording: var(--recording);
+
+  /* The app's older token names, mapped onto the brand tokens so existing
+     components follow the colourway without being rewritten. */
+  --color-text: var(--ink);
+  --color-background: var(--surface);
+  --color-background-ui: var(--accent);
+  --color-logo-primary: var(--accent-ink);
+  --color-mid-gray: var(--muted);
+
+  /* Three faces, three jobs. */
+  --font-sans:
+    "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+  --font-display:
+    "Bricolage Grotesque", "Hanken Grotesk", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas,
+    monospace;
 }
 
 :root {
   /* Typography */
-  font-size: 15px;
-  line-height: 24px;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
   font-weight: 400;
-
-  /* Colors - Light Theme */
-  /* --color-text: #0f0f0f;
-  --color-background: #fbfbfb;
-  --color-logo-primary: #FAA2CA;
-  --color-logo-stroke: #382731;
-  --color-text-stroke: #f6f6f6; */
 
   /* Typography settings */
   font-synthesis: none;
@@ -44,8 +62,33 @@
   --color-log-surface: color-mix(in srgb, var(--color-background), black 6%);
 
   /* Apply colors */
-  color: var(--color-text);
-  background-color: var(--color-background);
+  color: var(--ink);
+  background-color: var(--surface);
+}
+
+body {
+  font-size: 14px;
+}
+
+/* The main window is a column: the title bar, then the app filling the rest. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* The title bar continues the sidebar's column while the app shell is showing,
+   and carries the small mark and name on the screens without a sidebar. */
+.ty-titlebar-rail {
+  display: none;
+}
+
+:root[data-shell="app"] .ty-titlebar-rail {
+  display: block;
+}
+
+:root[data-shell="app"] .ty-titlebar-brand {
+  display: none;
 }
 
 .container {
@@ -59,12 +102,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Colors - Dark Theme */
-    --color-text: #fbfbfb;
-    --color-background: #2c2b29;
-    --color-logo-primary: #a5a8fb;
-    --color-logo-stroke: #e4e3ff;
-    /* Just a bit darker than the (already dark) background, keeping its warm tint */
+    /* Just a bit darker than the (already dark) background, keeping its tint */
     --color-log-surface: color-mix(in srgb, var(--color-background), black 15%);
   }
 }
@@ -98,18 +136,121 @@
   background-color: var(--scrollbar-thumb-hover);
 }
 
-@layer utilities {
-  .text-stroke {
-    -webkit-text-stroke: 2px var(--color-text-stroke);
+@layer components {
+  /* Page titles, section titles and figures. */
+  .ty-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  /* Timestamps and shortcuts. */
+  .ty-mono {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Small label above a block of rows. */
+  .ty-eyebrow {
+    font-size: 11px;
+    line-height: 1.5;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* Sidebar and settings navigation. */
+  .ty-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+  }
+  .ty-nav-item:hover {
+    background: var(--wash);
+    color: var(--ink);
+  }
+  .ty-nav-item:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 1px;
+  }
+  .ty-nav-item[data-active="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+  .ty-nav-item[data-active="true"] svg {
+    color: var(--accent-ink);
+  }
+
+  /* A list of hairline rows. Rows keep their own 1rem side padding, so the
+     list is pulled out by the same amount: row content lines up with the page
+     column and the hairlines sit exactly under it. */
+  .ty-rows {
+    margin-inline: -1rem;
+  }
+  .ty-rows > * {
+    position: relative;
+  }
+  .ty-rows > *::after {
+    content: "";
+    position: absolute;
+    inset-inline: 1rem;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
+    pointer-events: none;
+  }
+
+  /* A list row that tints on hover, as in the dictation and meeting lists.
+     Use with `-mx-3 px-3`: the tint reaches a little past the column while
+     the text and the hairline under it stay on the column. */
+  .ty-row-hover {
+    position: relative;
+    border-radius: 8px;
+  }
+  .ty-row-hover::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0.75rem;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
+    pointer-events: none;
+  }
+  .ty-row-hover:hover {
+    background: var(--wash);
+  }
+
+  .ty-rec-dot {
+    width: 9px;
+    height: 9px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--recording);
+    animation: ty-pulse-dot 1.4s ease-in-out infinite;
   }
 }
 
-.logo-primary {
-  fill: var(--color-logo-primary);
-}
-
-.logo-stroke {
-  fill: var(--color-logo-stroke);
-  stroke: var(--color-logo-stroke);
-  stroke-width: 1;
+@keyframes ty-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }

@@ -21,6 +21,7 @@ import { useSettings } from "../../../hooks/useSettings";
 import { KeyboardImplementationSelector } from "../debug/KeyboardImplementationSelector";
 import { AccelerationSelector } from "../AccelerationSelector";
 import { LazyStreamClose } from "../LazyStreamClose";
+import { AgentSystemServerUrl } from "../../agent-system/AgentSystemServerUrl";
 
 export const AdvancedSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -28,7 +29,7 @@ export const AdvancedSettings: React.FC = () => {
   const experimentalEnabled = getSetting("experimental_enabled") || false;
 
   return (
-    <div className="max-w-3xl w-full mx-auto space-y-6">
+    <div className="flex flex-col gap-9">
       <SettingsGroup title={t("settings.advanced.groups.app")}>
         <StartHidden descriptionMode="tooltip" grouped={true} />
         <AutostartToggle descriptionMode="tooltip" grouped={true} />
@@ -70,6 +71,10 @@ export const AdvancedSettings: React.FC = () => {
           <LazyStreamClose descriptionMode="tooltip" grouped={true} />
         </SettingsGroup>
       )}
+
+      <SettingsGroup title={t("agentSystem.serverUrl.groupTitle")}>
+        <AgentSystemServerUrl descriptionMode="tooltip" grouped={true} />
+      </SettingsGroup>
     </div>
   );
 };

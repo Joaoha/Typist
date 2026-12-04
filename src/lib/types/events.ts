@@ -9,3 +9,12 @@ export interface RecordingErrorEvent {
   error_type: string;
   detail?: string;
 }
+
+export interface MeetingErrorEvent {
+  kind:
+    | "start_failed"
+    | "stop_failed"
+    | "transcription_failed"
+    | "screenshot_failed";
+  detail: string;
+}

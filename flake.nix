@@ -47,6 +47,12 @@
         vulkan-loader
         vulkan-headers
         shaderc
+        # xcap (meeting screenshots): PipeWire, X11 and Wayland capture.
+        pipewire
+        libgbm
+        libGL
+        wayland
+        libxcb
       ];
 
       # GStreamer plugins for WebKitGTK audio/video

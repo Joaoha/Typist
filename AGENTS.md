@@ -61,6 +61,7 @@ Typist is a cross-platform desktop speech-to-text application built with Tauri 2
   - `model.rs` - Model downloading and management
   - `transcription.rs` - Speech-to-text processing pipeline
   - `history.rs` - Transcription history storage
+  - `meeting/` - Meeting mode: `chunker.rs` (cuts audio into few-second chunks at pauses), `sources.rs` (mic and system audio are transcribed apart: speaker labels, clock alignment, backlog merging, echo guard), `screenshot.rs` (capture), `snip.rs` (the region overlay: freeze a monitor, crop the dragged area), `editor.rs` (title and annotations; the original image is kept and a flattened copy is rendered beside it), `assets.rs` (asset store and Markdown), `speakers.rs` (who spoke: a speaker row per voice that segments point at, the matched calendar event and its attendees; `agent_system/calendar_match.rs` fills them in when a meeting starts)
 - `audio_toolkit/` - Low-level audio processing:
   - `audio/` - Device enumeration, recording, resampling
   - `vad/` - Voice Activity Detection (Silero VAD)
@@ -86,6 +87,8 @@ Typist is a cross-platform desktop speech-to-text application built with Tauri 2
 - `stores/settingsStore.ts` - Zustand store for settings
 - `bindings.ts` - Auto-generated Tauri type bindings (via tauri-specta)
 - `overlay/` - Recording overlay window entry point
+- `snip/` - Screenshot region overlay window (`snip_overlay`)
+- `screenshot-editor/` - Screenshot title and annotation window (`screenshot_editor`); shapes live in `utils/annotations.ts`
 - `lib/types.ts` - Shared TypeScript type definitions
 
 ### Key Architecture Patterns
@@ -153,6 +156,35 @@ src/i18n/
 
 For translation contribution guidelines, see [CONTRIBUTING_TRANSLATIONS.md](CONTRIBUTING_TRANSLATIONS.md).
 
+## Design System
+
+**Page frame.** Every main section renders `Page` from `src/components/shell/Page.tsx` as its root (`title`, optional `sub`, optional `actions`, `children`). It owns the scroll area, the centred column (`max-w-[1440px] px-10 2xl:px-14`; prose inside keeps its own `max-w-[60ch]`–`[70ch]` measure) and the 104px header, so titles and content start in the same place on every page. Never add another `max-w-*` wrapper or page heading inside a page. Settings tabs render inside the Settings page and add no frame of their own. `tests/shell.spec.ts` checks this.
+
+**Tokens.** Colours come from `src/styles/tokens.css`, keyed on `data-theme` on `:root` (four colourways, each with a light and a dark palette). Use the Tailwind names, not hex values:
+
+| Class stem   | Use                                                              |
+| ------------ | ---------------------------------------------------------------- |
+| `paper`      | Window chrome: sidebar, footer                                   |
+| `surface`    | The page and anything content sits on                            |
+| `ink`        | Text                                                             |
+| `muted`      | Secondary text                                                   |
+| `accent`     | Fill of the one primary action, and "on" controls (white text)   |
+| `accent-ink` | The accent as text, icon or outline (readable in light and dark) |
+| `line`       | Hairline borders and dividers (`border-line`)                    |
+| `wash`       | Hover and quiet fills (`bg-wash`)                                |
+
+The older names (`text`, `background`, `mid-gray`, `logo-primary`, `background-ui`) are mapped onto these in `src/App.css` and still work.
+
+**Type.** `ty-display` (Bricolage Grotesque: titles and figures), the default sans (Hanken Grotesk: everything you read), `ty-mono` or `font-mono` (JetBrains Mono: timestamps and shortcuts), `ty-eyebrow` (small uppercase label above a block). Fonts are bundled in `src/assets/fonts/`; the CSP does not allow remote fonts.
+
+**Rows, not cards.** Lists are hairline rows: `SettingsGroup` + `SettingContainer` for settings, `ty-rows` for a custom list whose rows carry `px-4`, `ty-row-hover -mx-3 px-3` for clickable rows. No nested cards, no pills or badges for decoration, no coloured notice boxes (`Alert` is a neutral box with a coloured icon), hairline borders only. The accent is for the single primary action on a page (`<Button variant="primary">`) and for meaningful state; everything else is `secondary` or `ghost`.
+
+**Title bar.** The main window draws its own title bar, `src/components/shell/TitleBar.tsx`, mounted in `src/main.tsx` above the app. On Windows the window has no native decorations and the bar is the drag region and carries minimise, maximise/restore and close; on macOS the native bar is an overlay and the bar is the strip behind the traffic lights; on Linux the native decorations stay and the bar renders nothing. Anything that fills the main window uses `h-full`, not `h-screen`, so it fits under the bar.
+
+**Icons.** Every app, edition and tray icon is generated from `src-tauri/icons/source/typist-mark.svg` by `bun run icons` (`scripts/generate-icons.mjs`). Change the drawing or the script and regenerate; do not edit the PNG, ICO or ICNS files by hand.
+
+**Theme.** The `accent_theme` setting (`garnet` default, `lagoon`, `periwinkle`, `mulberry`) is applied by `src/lib/theme.ts` in every window, and before first paint by `public/theme-init.js`.
+
 ## Code Style
 
 **Rust:**
@@ -178,6 +210,7 @@ Typist supports command-line parameters on all platforms for integration with sc
 | ------------------------ | ---------------------------------------------------------- |
 | `--toggle-transcription` | Toggle recording on/off on a running instance              |
 | `--toggle-post-process`  | Toggle recording with post-processing on/off               |
+| `--toggle-meeting`       | Start/stop meeting recording on a running instance         |
 | `--cancel`               | Cancel the current operation on a running instance         |
 | `--start-hidden`         | Launch without showing the main window (tray icon visible) |
 | `--no-tray`              | Launch without system tray (closing window quits the app)  |

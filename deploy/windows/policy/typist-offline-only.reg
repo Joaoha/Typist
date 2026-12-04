@@ -1,0 +1,15 @@
+Windows Registry Editor Version 5.00
+
+; Typist offline-only managed policy (see docs/enterprise/managed-policy.md).
+; Prefer deploying the ADMX (Typist.admx) through Intune; this file is for
+; testing or estates without ADMX ingestion. Import as an administrator.
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Typist]
+"DisableExternalProcessing"=dword:00000001
+"AllowCustomProviderEndpoint"=dword:00000000
+"DisableUpdateChecks"=dword:00000001
+"DisableModelDownloads"=dword:00000001
+"RecordingRetention"="days3"
+"MaxLogLevel"="info"
+"DisableDebugMode"=dword:00000001
+"ForceLaunchAtLogin"=dword:00000001

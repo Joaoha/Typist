@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="1024" height="1024">
+  <!-- The Typist mark: speech (three level bars) resolving into a text caret.
+       Keep in step with src/components/brand/Mark.tsx. The tile is Garnet;
+       scripts/generate-icons.mjs recolours it for the other editions. -->
+  <rect id="tile" width="48" height="48" rx="13" fill="#8e2445" />
+  <g id="glyph" fill="#fff">
+    <rect x="9" y="19" width="4" height="10" rx="2" opacity="0.55" />
+    <rect x="16.5" y="13" width="4" height="22" rx="2" opacity="0.55" />
+    <rect x="24" y="17" width="4" height="14" rx="2" opacity="0.55" />
+    <rect x="33.25" y="10" width="3.5" height="28" rx="1" />
+    <rect x="30" y="9" width="10" height="3.5" rx="1.75" />
+    <rect x="30" y="35.5" width="10" height="3.5" rx="1.75" />
+  </g>
+</svg>

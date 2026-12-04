@@ -18,6 +18,24 @@ fn build_ngram(words: &[&str]) -> String {
         .concat()
 }
 
+thread_local! {
+    /// Phrase corrections applied on this thread since the last reset.
+    static CORRECTION_HITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Clears this thread's count of applied phrase corrections. Call before a
+/// transcription whose replacements you want to count.
+pub fn reset_correction_hits() {
+    CORRECTION_HITS.with(|hits| hits.set(0));
+}
+
+/// Phrase corrections applied on this thread since the last reset (and
+/// resets the count). Transcription runs synchronously on the calling
+/// thread, so this reads the corrections of the transcription just made.
+pub fn take_correction_hits() -> u32 {
+    CORRECTION_HITS.with(|hits| hits.replace(0))
+}
+
 /// Apply user-taught exact transcription corrections.
 ///
 /// Each `(from, to)` pair replaces case-insensitive, word-bounded occurrences of
@@ -53,6 +71,8 @@ pub fn apply_phrase_corrections(text: &str, corrections: &[(String, String)]) ->
             if ends_word { r"\b" } else { "" },
         );
         if let Ok(re) = Regex::new(&pattern) {
+            let applied = re.find_iter(&result).count() as u32;
+            CORRECTION_HITS.with(|hits| hits.set(hits.get().saturating_add(applied)));
             result = re.replace_all(&result, regex::NoExpand(to)).into_owned();
         }
     }
@@ -398,6 +418,18 @@ mod tests {
     }
 
     #[test]
+    fn phrase_corrections_are_counted_per_thread() {
+        reset_correction_hits();
+        let corrections = vec![pc("cube an eddies", "Kubernetes"), pc("foo", "bar")];
+        apply_phrase_corrections("cube an eddies and Cube An Eddies, no foo", &corrections);
+        assert_eq!(take_correction_hits(), 3);
+        // Taking resets the count.
+        assert_eq!(take_correction_hits(), 0);
+        apply_phrase_corrections("nothing to fix", &corrections);
+        assert_eq!(take_correction_hits(), 0);
+    }
+
+    #[test]
     fn phrase_correction_replacement_is_literal() {
         // A `$1` in the replacement must be inserted verbatim, not expanded.
         let corrections = vec![pc("foo", "$1 bar")];
@@ -407,10 +439,7 @@ mod tests {
     #[test]
     fn phrase_correction_empty_inputs_are_noops() {
         assert_eq!(apply_phrase_corrections("hello", &[]), "hello");
-        assert_eq!(
-            apply_phrase_corrections("hello", &[pc("  ", "x")]),
-            "hello"
-        );
+        assert_eq!(apply_phrase_corrections("hello", &[pc("  ", "x")]), "hello");
     }
 
     #[test]

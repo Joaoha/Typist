@@ -4,9 +4,18 @@
     "checkUpdates": "Перевірити оновлення...",
     "copyLastTranscript": "Скопіювати останню транскрипцію",
     "unloadModel": "Вивантажити модель",
+    "startMeeting": "Почати запис зустрічі",
+    "stopMeeting": "Зупинити запис зустрічі",
     "model": "Модель",
     "quit": "Вийти",
     "cancel": "Скасувати"
+  },
+  "callPrompt": {
+    "title": "Виявлено дзвінок",
+    "message": "Триває дзвінок у {{app}}. Записати його як зустріч?",
+    "record": "Записати",
+    "dismiss": "Закрити",
+    "autoDismiss": "Закриється через {{seconds}} с"
   },
   "sidebar": {
     "general": "Загальні",
@@ -14,8 +23,34 @@
     "advanced": "Розширені",
     "postProcessing": "Постобробка",
     "history": "Історія",
+    "meetings": "Зустрічі",
     "debug": "Дебаг",
-    "about": "Інфо"
+    "about": "Інфо",
+    "snippets": "Snippets",
+    "home": "Home",
+    "insights": "Insights",
+    "dictionary": "Dictionary",
+    "style": "Style",
+    "settings": "Settings",
+    "navigation": "Main navigation",
+    "transforms": "Transforms",
+    "scratchpad": "Scratchpad",
+    "writing": "Текст",
+    "connection": {
+      "connected": "Підключено",
+      "notConnected": "Не підключено",
+      "open": "Відкрити налаштування {{name}}"
+    }
+  },
+  "brand": {
+    "forHost": "для {{name}}"
+  },
+  "titleBar": {
+    "controls": "Керування вікном",
+    "minimise": "Згорнути",
+    "maximise": "Розгорнути",
+    "restore": "Відновити",
+    "close": "Закрити"
   },
   "onboarding": {
     "subtitle": "Для початку оберіть модель транскрипції",
@@ -96,7 +131,8 @@
     },
     "errors": {
       "loadModels": "Не вдалося завантажити доступні моделі",
-      "downloadModel": "Не вдалося завантажити модель: {{error}}"
+      "downloadModel": "Не вдалося завантажити модель: {{error}}",
+      "selectModel": "Failed to select model. Please try again."
     },
     "permissions": {
       "title": "Потрібні дозволи",
@@ -112,10 +148,14 @@
       "grant": "Надати дозвіл",
       "granted": "Надано",
       "waiting": "Очікування...",
+      "waitingHint": "Already granted it? macOS sometimes needs a restart to detect the change.",
+      "restart": "Restart Typist",
+      "recheck": "Recheck now",
       "allGranted": "Все готово!",
       "errors": {
         "checkFailed": "Не вдалося перевірити дозволи. Будь ласка, спробуйте ще раз.",
-        "requestFailed": "Не вдалося запросити дозвіл. Будь ласка, спробуйте ще раз."
+        "requestFailed": "Не вдалося запросити дозвіл. Будь ласка, спробуйте ще раз.",
+        "restartFailed": "Couldn't restart automatically. Please quit and reopen Typist."
       }
     }
   },
@@ -176,6 +216,26 @@
           "transcribe_with_post_process": {
             "name": "Гаряча клавіша постобробки",
             "description": "Необов'язково: Спеціальна гаряча клавіша, яка завжди застосовує AI-постобробку до вашої транскрипції."
+          },
+          "transform_picker": {
+            "name": "Transform Selection",
+            "description": "Opens the transform picker for the text you have selected."
+          },
+          "command_mode": {
+            "name": "Command Mode",
+            "description": "Hold, speak an instruction, then release to apply it to the selected text."
+          },
+          "scratchpad_toggle": {
+            "name": "Scratchpad",
+            "description": "Shows or hides the floating scratchpad."
+          },
+          "toggle_meeting": {
+            "name": "Meeting Recording Shortcut",
+            "description": "Starts or stops recording a meeting from anywhere."
+          },
+          "meeting_screenshot": {
+            "name": "Meeting Screenshot Shortcut",
+            "description": "Adds a screenshot to the meeting being recorded, at the current point in the transcript."
           }
         },
         "errors": {
@@ -195,6 +255,19 @@
       "pushToTalk": {
         "label": "Утримувати для запису (Push To Talk)",
         "description": "Утримуйте для запису, відпустіть для зупинки"
+      },
+      "appearance": {
+        "title": "Вигляд"
+      },
+      "accentTheme": {
+        "title": "Колірна тема",
+        "description": "Акцентний колір у вікнах Typist.",
+        "options": {
+          "garnet": "Гранат",
+          "lagoon": "Лагуна",
+          "periwinkle": "Барвінок",
+          "mulberry": "Шовковиця"
+        }
       }
     },
     "models": {
@@ -276,7 +349,8 @@
       },
       "autostart": {
         "label": "Запуск при старті системи",
-        "description": "Автоматично запускати Typist при вході в систему"
+        "description": "Автоматично запускати Typist при вході в систему",
+        "managed": "Your administrator requires Typist to start in the system tray when you log in."
       },
       "showTrayIcon": {
         "label": "Показати значок у треї",
@@ -356,6 +430,20 @@
         "add": "Додати",
         "remove": "Видалити {{word}}",
         "duplicate": "\"{{word}}\" вже існує"
+      },
+      "corrections": {
+        "title": "Recorded Corrections",
+        "description": "Teach Typist a fix by example: record yourself saying a word, see exactly what was transcribed, then type what you meant. That exact phrase will be corrected automatically from then on.",
+        "record": "Record a word",
+        "stop": "Stop",
+        "listening": "Listening — say the word, then Stop",
+        "transcribing": "Transcribing…",
+        "heardLabel": "Heard:",
+        "intendedPlaceholder": "What you meant",
+        "save": "Save correction",
+        "cancel": "Cancel",
+        "nothingHeard": "Didn't catch anything — try recording again.",
+        "remove": "Remove correction for {{word}}"
       }
     },
     "postProcessing": {
@@ -383,7 +471,12 @@
         "apiKey": {
           "title": "API-ключ",
           "description": "API-ключ для обраного провайдера",
-          "placeholder": "sk-..."
+          "placeholder": "sk-...",
+          "savedPlaceholder": "Saved in the system credential store. Enter a new key to replace it.",
+          "clear": "Remove key",
+          "boundToOtherEndpoint": "The saved key belongs to a different URL and will not be sent. Enter the key again for this URL.",
+          "migrationPending": "Your existing key could not be moved into the system credential store yet, so it is not being used. Re-enter it to try again.",
+          "storageUnavailable": "The system credential store is unavailable, so API keys cannot be saved or used."
         },
         "model": {
           "title": "Модель",
@@ -416,6 +509,10 @@
         "cancel": "Скасувати",
         "selectToEdit": "Оберіть промпт вище для перегляду та редагування його деталей.",
         "createFirst": "Натисніть «Створити новий промпт» вище, щоб створити ваш перший промпт постобробки."
+      },
+      "managedPolicy": {
+        "offlineOnly": "Your administrator has disabled external AI processing on this device. Only on-device processing is available.",
+        "invalid": "Your administrator's policy could not be read, so external AI processing, model downloads and update checks are disabled."
       }
     },
     "history": {
@@ -431,7 +528,186 @@
       "retranscribe": "Перетранскрибувати",
       "retranscribeError": "Не вдалося перетранскрибувати. Будь ласка, спробуйте ще раз.",
       "transcribing": "Транскрибування...",
-      "transcriptionFailed": "Транскрипція не вдалася. Ви можете перетранскрибувати за допомогою іконки повтору."
+      "transcriptionFailed": "Транскрипція не вдалася. Ви можете перетранскрибувати за допомогою іконки повтору.",
+      "originalLabel": "Original",
+      "cleanedLabel": "Cleaned",
+      "dictionary": {
+        "title": "Fix words / add corrections",
+        "hint": "Tap words from the original to fill \"Heard\", type what you meant, then save an exact correction — or add the correct word to your Custom Words list.",
+        "heardPlaceholder": "Heard (as transcribed)",
+        "correctPlaceholder": "What you meant",
+        "saveCorrection": "Save correction",
+        "addWord": "Add to Custom Words",
+        "added": "Added \"{{word}}\" to Custom Words",
+        "duplicate": "\"{{word}}\" is already in Custom Words",
+        "correctionAdded": "Saved correction: \"{{from}}\" → \"{{to}}\"",
+        "correctionDuplicate": "A correction for \"{{from}}\" already exists"
+      }
+    },
+    "meetings": {
+      "title": "Зустрічі",
+      "untitled": "Untitled meeting",
+      "speaker": {
+        "you": "Ви",
+        "others": "Інші",
+        "numbered": "Мовець {{n}}",
+        "rename": "Назвати мовця",
+        "pickerTitle": "Хто це?",
+        "typeName": "Введіть ім'я",
+        "save": "Зберегти ім'я",
+        "reset": "Використати типове ім'я",
+        "appliesToAll": "Перейменує все, що сказав цей мовець.",
+        "renameError": "Не вдалося перейменувати мовця: {{error}}",
+        "with": "Учасники: {{names}}"
+      },
+      "recorder": {
+        "title": "Meeting recording",
+        "description": "Records your microphone, and optionally your computer's audio, and transcribes it in chunks while the meeting runs.",
+        "idle": "Not recording",
+        "recording": "Recording meeting",
+        "finalising": "Finishing transcription...",
+        "start": "Start recording",
+        "stop": "Stop recording",
+        "micOnly": "Microphone only",
+        "withSystemAudio": "Microphone + system audio",
+        "segmentsCount": "Segments transcribed: {{count}}",
+        "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "startError": "Couldn't start the meeting recording: {{error}}",
+        "stopError": "Couldn't stop the meeting recording: {{error}}"
+      },
+      "systemAudio": {
+        "label": "Include system audio",
+        "description": "Also capture what others say through your speakers or headphones, not just your microphone.",
+        "unsupported": "Capturing system audio isn't supported on this platform yet, so only your microphone will be recorded."
+      },
+      "list": {
+        "title": "Past meetings",
+        "loading": "Loading meetings...",
+        "empty": "No meetings recorded yet.",
+        "hasSummary": "Has a summary"
+      },
+      "detail": {
+        "back": "Back to meetings",
+        "loading": "Loading meeting...",
+        "loadError": "Couldn't load the meeting: {{error}}",
+        "notFound": "This meeting no longer exists.",
+        "rename": "Rename",
+        "titlePlaceholder": "Meeting title",
+        "save": "Save",
+        "cancel": "Cancel",
+        "renameError": "Couldn't rename the meeting: {{error}}",
+        "delete": "Delete meeting",
+        "deleteTitle": "Delete meeting",
+        "deleteConfirm": "Delete \"{{title}}\"? Its transcript and summary will be removed. This can't be undone.",
+        "deleteError": "Couldn't delete the meeting: {{error}}",
+        "summaryTitle": "Summary",
+        "summarise": "Summarise",
+        "resummarise": "Summarise again",
+        "summarising": "Summarising...",
+        "noSummary": "No summary yet.",
+        "summaryNotConfigured": "Summaries use post-processing. Turn on post-processing in Advanced settings and set up a provider to summarise meetings.",
+        "summaryError": "Couldn't summarise the meeting: {{error}}",
+        "summaryErrorHint": "Check your post-processing provider, model and API key in the Post Process section.",
+        "transcriptTitle": "Transcript",
+        "copy": "Copy transcript",
+        "copied": "Copied",
+        "copyError": "Couldn't copy the transcript.",
+        "emptyTranscript": "No speech was transcribed in this meeting."
+      },
+      "errors": {
+        "startFailed": "Couldn't start the meeting recording: {{detail}}",
+        "stopFailed": "Couldn't stop the meeting recording cleanly: {{detail}}",
+        "transcriptionFailed": "Part of the meeting couldn't be transcribed. Check that a model is downloaded and selected. ({{detail}})",
+        "screenshotFailed": "Couldn't take the meeting screenshot: {{detail}}"
+      },
+      "screenshots": {
+        "take": "Screenshot",
+        "takeScreen": "Capture screen",
+        "takeWindow": "Capture window",
+        "captionPlaceholder": "Caption (optional)",
+        "added": "Screenshot added to the meeting",
+        "error": "Couldn't take the screenshot: {{error}}",
+        "alt": "Screenshot at {{time}}",
+        "untitled": "Screenshot",
+        "loadError": "Couldn't load the screenshot.",
+        "cancelCaption": "Cancel",
+        "captionError": "Couldn't save the caption: {{error}}",
+        "delete": "Delete screenshot",
+        "deleteTitle": "Delete screenshot",
+        "deleteConfirm": "Delete the screenshot at {{time}}? This can't be undone.",
+        "deleteError": "Couldn't delete the screenshot: {{error}}",
+        "open": "Open screenshot",
+        "close": "Close",
+        "previous": "Previous screenshot",
+        "next": "Next screenshot",
+        "count": "Screenshots: {{count}}",
+        "takeRegion": "Вибрати область екрана",
+        "annotate": "Додати назву й позначки",
+        "titlePlaceholder": "Назва",
+        "editDetails": "Змінити назву й підпис",
+        "saveDetails": "Зберегти",
+        "titleError": "Не вдалося зберегти назву: {{error}}",
+        "editorError": "Не вдалося відкрити редактор знімків екрана: {{error}}"
+      },
+      "search": {
+        "placeholder": "Search meetings by title or transcript",
+        "clear": "Clear search",
+        "noResults": "No meetings match \"{{query}}\".",
+        "error": "Couldn't search meetings: {{error}}"
+      },
+      "export": {
+        "button": "Export markdown",
+        "exporting": "Exporting...",
+        "chooseFolder": "Choose a folder for the export",
+        "done": "Exported to {{path}}",
+        "error": "Couldn't export the meeting: {{error}}"
+      },
+      "autoRecord": {
+        "title": "Auto-record calls",
+        "description": "Notice when a call starts in a meeting app and record it, then stop a few moments after the call ends.",
+        "mode": {
+          "label": "When a call starts",
+          "description": "Ask shows a prompt with Record and Dismiss. Always starts recording straight away.",
+          "off": "Do nothing",
+          "ask": "Ask",
+          "always": "Always record"
+        },
+        "apps": {
+          "label": "Apps to watch",
+          "description": "Only calls in the apps switched on here are detected.",
+          "teams": "Microsoft Teams",
+          "zoom": "Zoom",
+          "meet": "Google Meet (in a browser)",
+          "webex": "Webex",
+          "slack": "Slack huddles"
+        },
+        "grace": {
+          "label": "Stop after the call ends",
+          "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
+          "value": "{{seconds}} s"
+        },
+        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+      },
+      "screenshotTarget": {
+        "label": "Screenshot shortcut captures",
+        "description": "What the meeting screenshot shortcut captures while a meeting is recording.",
+        "screen": "The whole screen",
+        "activeWindow": "The active window",
+        "region": "Область, яку я виберу"
+      },
+      "notes": {
+        "addError": "Не вдалося додати нотатку: {{error}}",
+        "saveError": "Не вдалося зберегти нотатку: {{error}}",
+        "deleteError": "Не вдалося видалити нотатку: {{error}}",
+        "edit": "Редагувати нотатку",
+        "delete": "Видалити нотатку",
+        "deleteTitle": "Видалити нотатку",
+        "deleteConfirm": "Видалити цю нотатку? Цю дію не можна скасувати."
+      },
+      "screenshotEditor": {
+        "label": "Додавати позначки після знімка екрана",
+        "description": "Після кожного знімка екрана зустрічі відкривати редактор, щоб дати йому назву й малювати на ньому."
+      }
     },
     "debug": {
       "title": "Дебаг",
@@ -571,6 +847,7 @@
     "loading": "Завантаження...",
     "save": "Зберегти",
     "cancel": "Скасувати",
+    "confirm": "Підтвердити",
     "reset": "Скинути",
     "add": "Додати",
     "remove": "Видалити",
@@ -612,7 +889,12 @@
     "modelLoadFailed": "Не вдалося завантажити модель: {{model}}",
     "modelLoadFailedUnknown": "невідома модель",
     "pasteFailedTitle": "Не вдалося вставити текст",
-    "pasteFailed": "Не вдалося вставити текст до активної програми."
+    "pasteFailed": "Не вдалося вставити текст до активної програми.",
+    "appCrashed": "Something went wrong",
+    "anErrorOccurred": "An unexpected error occurred.",
+    "reloadApp": "Reload App",
+    "selectModel": "Failed to select model. Please try again.",
+    "settingNotSaved": "The setting could not be saved"
   },
   "appLanguage": {
     "title": "Мова інтерфейсу",
@@ -620,6 +902,490 @@
   },
   "overlay": {
     "transcribing": "Обробка...",
-    "processing": "Постобробка..."
+    "processing": "Постобробка...",
+    "errors": {
+      "not_configured": "Set up AI post-processing",
+      "request_failed": "AI request failed",
+      "empty_response": "No text returned",
+      "no_selection": "Select text first",
+      "capture_failed": "Could not read selection",
+      "paste_failed": "Could not paste",
+      "busy": "Transform already running",
+      "unknown_transform": "Transform not found",
+      "picker_failed": "Could not open picker",
+      "no_instruction": "No instruction heard",
+      "generic": "Transform failed"
+    }
+  },
+  "dictation": {
+    "snippets": {
+      "title": "Snippets",
+      "description": "Say a cue and Typist pastes the saved text instead. A cue said on its own always expands; cues of two or more words also expand inside a longer dictation.",
+      "cueLabel": "Spoken cue",
+      "cuePlaceholder": "e.g. my calendar link",
+      "expansionLabel": "Expands to",
+      "expansionPlaceholder": "The text to paste",
+      "formattingHint": "Formatting: **bold**, [link text](https://example.com), and lines starting with - or 1. for lists. Pasted as rich text where the app supports it.",
+      "add": "Add snippet",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete",
+      "empty": "No snippets yet.",
+      "duplicate": "A snippet with the cue \"{{cue}}\" already exists",
+      "embeddedHint": "Only cues of two or more words can expand inside a longer dictation.",
+      "embeddedLabel": "Also expand inside a longer dictation",
+      "embeddedDescription": "Off by default, so the cue only expands when it is all you say."
+    },
+    "dictionary": {
+      "title": "Dictionary",
+      "description": "Names, jargon and acronyms Typist should spell exactly. Starred terms get priority with the speech model and post-processing.",
+      "addPlaceholder": "Add a word or name",
+      "add": "Add",
+      "duplicate": "\"{{word}}\" is already in your dictionary",
+      "remove": "Remove {{word}}",
+      "star": "Star {{word}}",
+      "unstar": "Unstar {{word}}",
+      "uses": "{{count}} uses",
+      "sortLabel": "Sort by",
+      "sort": {
+        "starred": "Starred first",
+        "uses": "Most used",
+        "alphabetical": "A to Z"
+      },
+      "empty": "Your dictionary is empty.",
+      "autoAdd": {
+        "label": "Auto-add corrected words",
+        "description": "When you edit a transcript in History, add new names and terms to the dictionary automatically instead of asking."
+      }
+    },
+    "style": {
+      "groups": {
+        "cleanup": "Cleanup",
+        "tones": "Tone by app",
+        "apps": "App categories"
+      },
+      "backtrack": {
+        "label": "Backtrack",
+        "description": "Remove wording you correct out loud: \"scratch that\" drops the previous sentence or clause, and \"actually …\" or \"I mean …\" replaces the phrase just before it."
+      },
+      "cleanupLevel": {
+        "title": "Cleanup level",
+        "description": "Light removes fillers and tidies punctuation on your device. Medium and High also rewrite with your post-processing provider, and behave like Light when none is set up.",
+        "options": {
+          "none": "None",
+          "light": "Light",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "needsPostProcessing": "Post-processing is off, so this level currently runs as Light. Turn on post-processing in Advanced settings, then choose a provider under Post Process."
+      },
+      "tones": {
+        "description": "The tone post-processing uses, chosen by the app you are dictating into.",
+        "categories": {
+          "personal": "Personal messages",
+          "workChat": "Work chat",
+          "email": "Email",
+          "other": "Other apps"
+        },
+        "options": {
+          "neutral": "Neutral",
+          "formal": "Formal",
+          "casual": "Casual",
+          "veryCasual": "Very casual"
+        }
+      },
+      "apps": {
+        "description": "Apps are matched by name, bundle ID or window title, top to bottom. The first match decides the category.",
+        "patternPlaceholder": "App name or window title word",
+        "add": "Add rule",
+        "remove": "Remove rule {{pattern}}",
+        "reset": "Restore defaults",
+        "empty": "No rules: every app uses the Other tone.",
+        "moveUp": "Move rule up",
+        "moveDown": "Move rule down"
+      }
+    },
+    "historyEdit": {
+      "edit": "Edit transcript",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saveError": "The transcript could not be saved",
+      "suggestions": "Add these to your dictionary?",
+      "addWord": "Add {{word}}",
+      "dismiss": "Dismiss",
+      "added": "Added to dictionary: {{words}}"
+    }
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "subtitle": "Everything you've dictated, ready to copy, replay or fix.",
+    "stats": {
+      "totalWords": "total words",
+      "wpm": "wpm",
+      "streak_one": "day streak",
+      "streak_other": "day streak",
+      "seeInsights": "See all insights"
+    },
+    "feed": {
+      "title": "Recent dictations",
+      "searchPlaceholder": "Search dictations",
+      "clearSearch": "Clear search",
+      "loading": "Loading dictations...",
+      "empty": "No dictations yet. Press your shortcut and start talking.",
+      "noResults": "No dictations match \"{{query}}\".",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyError": "Couldn't copy to the clipboard.",
+      "retry": "Re-transcribe",
+      "retryError": "Re-transcribing failed. Please try again.",
+      "transcribing": "Transcribing...",
+      "failed": "Transcription failed. Use re-transcribe to try again.",
+      "showOriginal": "Show original",
+      "showEdited": "Show edited",
+      "originalBadge": "Original",
+      "play": "Play recording",
+      "hidePlayer": "Hide player",
+      "save": "Star",
+      "unsave": "Unstar",
+      "delete": "Delete",
+      "deleteError": "Couldn't delete this dictation.",
+      "inApp": "in {{app}}",
+      "retentionLimit_one": "Only your most recent dictation is kept here.",
+      "retentionLimit_other": "Only your most recent {{count}} dictations are kept here.",
+      "retentionPeriod": "Older dictations are removed after the period in your retention setting.",
+      "retentionInsights": "Insights still counts every dictation.",
+      "retentionAction": "Change retention"
+    },
+    "recordMeeting": "Записати зустріч",
+    "upNext": "Далі"
+  },
+  "meetingsPage": {
+    "subtitle": "Записано на цьому пристрої. Ніщо не залишає його, доки ви не надішлете.",
+    "inProject": "У проєкті {{project}}",
+    "sent": "Надіслано",
+    "export": "Експорт",
+    "noteCount_one": "Нотатки: {{count}}",
+    "noteCount": "Нотатки: {{count}}",
+    "screenshotCount_one": "Знімки екрана: {{count}}",
+    "screenshotCount": "Знімки екрана: {{count}}",
+    "live": {
+      "recording": "Триває запис",
+      "stopAndSave": "Зупинити та зберегти",
+      "transcript": "Транскрипція наживо",
+      "yourNotes": "Ваші нотатки",
+      "notePlaceholder": "Введіть нотатку й натисніть Enter",
+      "noteHint": "Нотатки та знімки екрана позначаються часом, тому стоять у транскрипції там, де були зроблені."
+    },
+    "timeline": {
+      "title": "Хронологія",
+      "all": "Усе",
+      "transcript": "Транскрипція",
+      "mine": "Нотатки та знімки екрана",
+      "addNote": "Додайте нотатку й натисніть Enter",
+      "emptyMine": "Поки немає нотаток чи знімків екрана."
+    }
+  },
+  "screenshotEditor": {
+    "titleLabel": "Назва",
+    "titlePlaceholder": "Що показано на цьому знімку екрана?",
+    "titleHint": "Назва зберігається разом зі знімком екрана на часовій шкалі, в експорті та в тому, що надсилається агентам.",
+    "takenAt": "Зроблено на {{time}} зустрічі",
+    "tools": {
+      "label": "Інструменти для позначок",
+      "select": "Вибір і переміщення",
+      "pen": "Перо",
+      "arrow": "Стрілка",
+      "box": "Прямокутник",
+      "highlighter": "Маркер",
+      "text": "Текст"
+    },
+    "colourOption": "Колір {{number}}",
+    "undo": "Скасувати",
+    "redo": "Повторити",
+    "deleteSelected": "Видалити вибрану позначку",
+    "clear": "Очистити все",
+    "textPlaceholder": "Введіть текст і натисніть Enter",
+    "canvasLabel": "Знімок екрана. Малюйте на ньому вибраним інструментом.",
+    "save": "Зберегти",
+    "saving": "Збереження...",
+    "discard": "Видалити знімок екрана",
+    "discardConfirm": "Видалити цей знімок екрана?",
+    "discardYes": "Видалити",
+    "discardNo": "Залишити",
+    "empty": "Немає знімка екрана для редагування.",
+    "loadError": "Не вдалося завантажити знімок екрана: {{error}}",
+    "saveError": "Не вдалося зберегти знімок екрана: {{error}}",
+    "deleteError": "Не вдалося видалити знімок екрана: {{error}}",
+    "annotationCount_one": "{{count}} позначка",
+    "annotationCount": "{{count}} позначок"
+  },
+  "snip": {
+    "hint": "Перетягніть, щоб вибрати область",
+    "keys": "Enter — знімок усього екрана · Esc — скасувати",
+    "error": "Не вдалося зберегти знімок екрана: {{error}}"
+  },
+  "insights": {
+    "title": "Insights",
+    "subtitle": "Calculated on this device from every dictation, including ones whose transcripts have been removed by retention.",
+    "loading": "Crunching your numbers...",
+    "error": "Couldn't load insights.",
+    "empty": "Dictate a few times and your stats will appear here.",
+    "cards": {
+      "totalWords": "Total words",
+      "averageWpm": "Average speed",
+      "wpmUnit": "wpm",
+      "wordsCleanedUp": "Words cleaned up",
+      "replacements": "Replacements",
+      "dictations": "Dictations",
+      "timeDictating": "Time dictating",
+      "currentStreak": "Current streak",
+      "longestStreak": "Longest streak",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "minutes": "{{count}} min",
+      "hours": "{{hours}} h {{minutes}} min"
+    },
+    "hints": {
+      "averageWpm": "Spoken words divided by recording time.",
+      "wordsCleanedUp": "Words removed or changed by post-processing.",
+      "replacements": "Dictionary corrections applied to your dictations."
+    },
+    "heatmap": {
+      "title": "Activity",
+      "activeDays_one": "{{count}} active day in the last year",
+      "activeDays_other": "{{count}} active days in the last year",
+      "cell_one": "{{count}} word on {{date}}",
+      "cell_other": "{{count}} words on {{date}}",
+      "less": "Less",
+      "more": "More"
+    },
+    "topApps": {
+      "title": "Top apps",
+      "empty": "App names are recorded for new dictations from now on.",
+      "dictations_one": "{{count}} dictation",
+      "dictations_other": "{{count}} dictations"
+    },
+    "hours": {
+      "title": "Most active hours",
+      "peak": "You dictate most around {{hour}}.",
+      "none": "No activity yet.",
+      "bar_one": "{{hour}}: {{count}} dictation",
+      "bar_other": "{{hour}}: {{count}} dictations"
+    }
+  },
+  "dictionaryPage": {
+    "title": "Dictionary",
+    "description": "Teach Typist the names, jargon and spellings you use so they come out right every time."
+  },
+  "settingsShell": {
+    "title": "Settings",
+    "tabsLabel": "Settings sections"
+  },
+  "transforms": {
+    "title": "Transforms",
+    "howTo": "Select text in any app, then press the Transform Selection shortcut and choose a transform. A transform with its own shortcut runs straight away.",
+    "setupNeeded": "Transforms and Command Mode use your AI post-processing provider. Turn on post-processing and choose a provider and model first.",
+    "shortcutGroup": "Shortcut",
+    "listGroup": "Transforms",
+    "builtInBadge": "Built-in",
+    "builtIn": {
+      "polish": {
+        "name": "Polish",
+        "description": "Fixes grammar, spelling and flow without changing the meaning."
+      },
+      "prompt_engineer": {
+        "name": "Prompt Engineer",
+        "description": "Turns rough notes into a clear, structured prompt for an AI assistant."
+      }
+    },
+    "addShortcut": "Add shortcut",
+    "removeShortcut": "Remove shortcut",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmDelete": "Confirm delete",
+    "create": "New transform",
+    "save": "Save",
+    "cancel": "Cancel",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Make it shorter",
+    "promptLabel": "Instructions",
+    "promptPlaceholder": "Describe how the selected text should be rewritten",
+    "afterDictation": {
+      "title": "Transform every dictation",
+      "description": "Runs the chosen transform on each dictation before it is pasted.",
+      "none": "Off"
+    },
+    "commandMode": {
+      "groupTitle": "Command Mode",
+      "toggleLabel": "Command Mode",
+      "toggleDescription": "Hold the Command Mode shortcut and speak an instruction. With text selected it edits the selection; with nothing selected it writes new text at the cursor."
+    },
+    "picker": {
+      "title": "Transform selection",
+      "hint": "Press 1-9 or Enter to choose, Esc to cancel",
+      "empty": "No transforms yet"
+    },
+    "errors": {
+      "not_configured": "Transforms need AI post-processing: {{detail}}",
+      "request_failed": "The AI provider request failed: {{detail}}",
+      "empty_response": "The AI provider returned no text.",
+      "no_selection": "Select some text first, then press the shortcut again.",
+      "capture_failed": "Could not read the selected text: {{detail}}",
+      "paste_failed": "Could not paste the result: {{detail}}",
+      "busy": "A transform is already running.",
+      "unknown_transform": "That transform no longer exists.",
+      "picker_failed": "Could not open the transform picker: {{detail}}",
+      "no_instruction": "No instruction was heard. Hold the shortcut and speak.",
+      "generic": "The transform did not complete.",
+      "saveFailed": "Could not save the transform: {{error}}",
+      "shortcutFailed": "Could not change the shortcut: {{error}}"
+    }
+  },
+  "scratchpad": {
+    "title": "Scratchpad",
+    "settingsDescription": "A floating notepad that stays on top of other windows. Dictation goes straight into it while it is focused, and each note keeps a version history.",
+    "open": "Open scratchpad",
+    "openDescription": "Shows the scratchpad window.",
+    "openButton": "Open",
+    "untitled": "Untitled",
+    "newNote": "New note",
+    "deleteNote": "Delete note",
+    "confirmDelete": "Delete this note?",
+    "confirm": "Delete",
+    "cancel": "Cancel",
+    "renameHint": "Double-click to rename",
+    "placeholder": "Start typing, or dictate while this window is focused",
+    "history": "History",
+    "hideHistory": "Close history",
+    "noVersions": "A version is saved each time you pause typing.",
+    "restore": "Restore",
+    "current": "Current",
+    "saving": "Saving",
+    "saved": "Saved",
+    "errors": {
+      "load": "Could not load the scratchpad: {{error}}",
+      "save": "Could not save the note: {{error}}"
+    }
+  },
+  "agentSystem": {
+    "sidebar": "Agent System",
+    "defaultServerName": "Agent System",
+    "settings": {
+      "title": "Agent System",
+      "description": "Send meeting and dictation transcripts to a project in {{name}}.",
+      "server": "Server: {{url}}",
+      "notConfigured": "No server is set. Enter your Agent System server address in Advanced settings.",
+      "blockedByPolicy": "Your administrator has turned off sending data from this device."
+    },
+    "pairing": {
+      "title": "Connection",
+      "intro": "Connect this device to your {{name}} account. You will approve the connection in your browser.",
+      "connect": "Connect to {{name}}",
+      "starting": "Starting...",
+      "codeLabel": "Your code",
+      "codeHint": "Enter or approve this code in {{name}}. It expires in {{minutes}} min.",
+      "openBrowser": "Open {{name}}",
+      "copyCode": "Copy code",
+      "codeCopied": "Code copied",
+      "waiting": "Waiting for approval...",
+      "cancel": "Cancel",
+      "expired": "The code expired before it was approved. Start again to get a new code.",
+      "denied": "The connection was denied in {{name}}.",
+      "tryAgain": "Start again",
+      "connected": "Connected to {{name}}"
+    },
+    "account": {
+      "connectedAs": "Connected as {{name}}",
+      "device": "Device: {{name}}",
+      "pairedAt": "Connected on {{date}}",
+      "refresh": "Refresh",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect",
+      "disconnectConfirm": "Disconnect this device from {{name}}? Sent transcripts stay in Agent System, and you can connect again at any time.",
+      "disconnected": "Disconnected"
+    },
+    "serverUrl": {
+      "groupTitle": "Agent System",
+      "title": "Server address",
+      "description": "API address of your Agent System deployment. Leave it empty to use the default for this build.",
+      "placeholder": "https://agent.example.com",
+      "save": "Save",
+      "useDefault": "Use default",
+      "saved": "Agent System server updated",
+      "lockedWhilePaired": "Disconnect from Agent System before changing the server."
+    },
+    "send": {
+      "button": "Send to project",
+      "sendAgain": "Send again",
+      "selectProject": "Select a project",
+      "loadingProjects": "Loading projects...",
+      "noProjects": "No projects available",
+      "reloadProjects": "Reload projects",
+      "knowledge": "{{name}} (Project Knowledge)",
+      "send": "Send",
+      "sending": "Sending...",
+      "sentTo": "Sent to {{project}}",
+      "updatedNote": "Sending again updates the same transcript.",
+      "open": "Open",
+      "addedToKnowledge": "Added to Project Knowledge",
+      "storedAsTranscript": "Stored as a transcript",
+      "ingestFailed": "Saved, but not added to Project Knowledge",
+      "failed": "Send failed: {{error}}",
+      "retry": "Retry",
+      "close": "Close",
+      "notConnected": "Connect Agent System in its settings page to send transcripts."
+    },
+    "errors": {
+      "not_configured": "No Agent System server is set.",
+      "invalid_server_url": "That server address is not allowed. Use an https:// address.",
+      "unpair_first": "Disconnect before changing the server.",
+      "not_paired": "This device is not connected to Agent System.",
+      "device_revoked": "This device was disconnected in Agent System. Connect again to continue.",
+      "unauthorized": "Agent System refused this request.",
+      "no_pairing_in_progress": "No connection is in progress. Start again.",
+      "blocked_by_policy": "Your administrator has turned off sending data from this device.",
+      "credential_store_unavailable": "The system credential store is unavailable.",
+      "network": "Could not reach Agent System.",
+      "timeout": "Agent System did not respond in time.",
+      "rate_limited": "Too many requests. Wait a moment and try again.",
+      "payload_too_large": "This recording is too large to send.",
+      "rejected": "Agent System rejected the request.",
+      "server_error": "Agent System had a problem. Try again later.",
+      "invalid_response": "Agent System sent an unexpected response.",
+      "item_not_found": "This recording no longer exists.",
+      "empty_transcript": "There is no transcript to send yet.",
+      "internal": "Something went wrong.",
+      "invalid_transcript": "Agent System could not accept this transcript.",
+      "project_not_found": "That project no longer exists. Choose another project.",
+      "invalid_signature": "Agent System rejected the request signature. Check that this computer's clock is correct, then try again.",
+      "image_store_failed": "Agent System could not store the screenshots, so nothing was saved. Try again."
+    },
+    "prompt": {
+      "title": "Надіслати цю зустріч до {{name}}?",
+      "description": "{{title}} · {{duration}}. Її буде додано до вибраного проєкту, де нею зможуть користуватися ваші агенти.",
+      "findProject": "Знайти проєкт",
+      "projects": "Проєкти",
+      "lastUsed": "Останній використаний",
+      "knowledge": "Project Knowledge",
+      "noMatch": "Немає проєктів, що відповідають «{{query}}».",
+      "dontAskAgain": "Більше не питати",
+      "notNow": "Не зараз",
+      "sendTo": "Надіслати до {{name}}",
+      "openIn": "Відкрити в {{name}}",
+      "done": "Готово"
+    },
+    "afterMeeting": {
+      "title": "Після зустрічі",
+      "description": "Що відбувається, коли запис зупиняється.",
+      "ask": "Питати, куди надіслати",
+      "never": "Не питати"
+    }
   }
 }

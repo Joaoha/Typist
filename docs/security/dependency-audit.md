@@ -1,0 +1,60 @@
+# Dependency audit (26 October 2026)
+
+Tool: `osv-scanner` 2.7.0 (`scan source --lockfile=src-tauri/Cargo.lock --lockfile=bun.lock`).
+Counts are OSV matches, which include maintenance notices and duplicates
+(one advisory under both a GHSA and a RUSTSEC id); they are not a count of
+exploitable vulnerabilities.
+
+|                             | Affected package-versions | OSV matches |
+| --------------------------- | ------------------------- | ----------- |
+| Before (`c2352a9`)          | 52 (32 crates, 20 npm)    | 118         |
+| After (`894e9df` and later) | 11                        | 14          |
+
+## Priority items
+
+| Item                                                                                                                                                                                                       | Before                                                         | After                                                            | Notes                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tauri origin confusion / IPC on Windows, GHSA-7gmj-67g7-phm9 (`tauri <= 2.11.0`)                                                                                                                           | tauri 2.10.2 (+ cjpais runtime patch)                          | **tauri 2.12.5**, tauri-runtime 2.12.2, tauri-runtime-wry 2.12.3 | The `cjpais/tauri` `handy-2.10.2` patch was removed: its only runtime change (macOS work-area y offset) is upstream in tauri-runtime-wry 2.12 (`crates/tauri-runtime-wry/src/monitor/macos.rs`), and its AppImage change is in the bundler (CLI), not these crates. The app also adds its own navigation allow-list (`security::webview`). |
+| rustls / rustls-webpki certificate and TLS advisories (CRL, name constraints, downgrade, distrusted intermediates, debug secrets)                                                                          | rustls 0.23.36, rustls-webpki 0.103.9, webpki-root-certs 1.0.6 | rustls 0.23.46, rustls-webpki 0.103.16                           | All matches cleared.                                                                                                                                                                                                                                                                                                                       |
+| tar extraction advisories (PAX desync, chmod via symlink)                                                                                                                                                  | tar 0.4.44                                                     | **tar 0.4.46**                                                   | Model archives are also SHA-256 verified before extraction, so only pinned archives are ever unpacked.                                                                                                                                                                                                                                     |
+| rust-openssl memory-safety advisories                                                                                                                                                                      | openssl 0.10.75                                                | 0.10.81                                                          | Cleared.                                                                                                                                                                                                                                                                                                                                   |
+| h2, tokio, quick-xml, memmap2, anyhow, event-listener, rkyv, serde_with, rand                                                                                                                              | various                                                        | refreshed within semver                                          | Cleared.                                                                                                                                                                                                                                                                                                                                   |
+| npm build tooling (vite, rollup, postcss, picomatch, minimatch, brace-expansion, nanoid, lodash, js-yaml, flatted, browserslist, source-map-js, @babel/core, ajv, @humanfs/node, baseline-browser-mapping) | 20 packages                                                    | cleared                                                          | vite 6.4.5 and transitive refresh. These are build/dev-time tools, not shipped in the app bundle.                                                                                                                                                                                                                                          |
+| zod GHSA-mrhx-c7xc-m3w5                                                                                                                                                                                    | zod 3.25.76                                                    | **removed**                                                      | zod (and `@tauri-apps/plugin-sql`) were unused dependencies.                                                                                                                                                                                                                                                                               |
+
+Built-in model downloads keep HTTPS URLs and pinned SHA-256 hashes, verified
+before any file is moved into place or extracted (unchanged, and now guarded
+by a unit test).
+
+Compatibility: on Linux x86_64 the upgraded Rust graph builds and all **144**
+unit tests pass (`cargo test`, CI mock transcription engine, local `vad-rs`
+stub). `cargo check --lib --tests` passes for `x86_64-pc-windows-gnu` (it
+found the Tauri 2.12 HWND incompatibility, fixed in `069fc0a`) and for
+`aarch64-apple-darwin`. These cross-target checks are type-checks only:
+nothing was linked or run on Windows or macOS, the MSVC target used by
+releases was not built, and no real speech inference ran. Commands,
+toolchain and stubs are listed in
+[remediation-2026-10.md](remediation-2026-10.md#verification-performed-and-its-limits).
+The repository's GitHub CI would build all platforms natively, but it does
+not run for the Azure DevOps copy.
+
+## Remaining matches (triaged)
+
+| Package                                          | Advisory                                                                                           | Path                                                        | Assessment                                                                                                                                                                                                                                           |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| zip 4.6.1                                        | RUSTSEC-2026-0367 / 0368 / 0369 (extraction: SUID bits, symlink targets, permissions via symlinks) | tauri-plugin-updater 2.14.0 (latest)                        | Used only by the self-updater to unpack update bundles, which are minisign-verified first. Managed deployments disable the updater (`DisableUpdateChecks`; the plugin is then not loaded). Needs an upstream tauri-plugin-updater release; track it. |
+| glib 0.18.5                                      | GHSA-wrw7-89jp-8q8g / RUSTSEC-2024-0429 (unsound iterator)                                         | GTK3 stack (Linux only)                                     | Not reachable from app code (no `VariantStrIter` use). Fixed only in glib 0.20 (gtk4-rs), which Tauri's GTK3 stack does not use. Linux only.                                                                                                         |
+| gtk-layer-shell 0.8.2, gtk-layer-shell-sys 0.7.2 | unmaintained                                                                                       | Linux overlay                                               | Maintenance notice; Linux only.                                                                                                                                                                                                                      |
+| bincode 2.0.1                                    | unmaintained                                                                                       | ferrous-opencc (Chinese variant conversion)                 | Maintenance notice; parses bundled data only.                                                                                                                                                                                                        |
+| paste 1.0.15, proc-macro-error 1.0.4             | unmaintained                                                                                       | specta / glib-macros (build-time macros)                    | Maintenance notice; compile-time only.                                                                                                                                                                                                               |
+| zbus_names, zvariant, zvariant_derive            | unmaintained                                                                                       | zbus via keyring's Secret Service store (Linux)             | Maintenance notice; Linux only.                                                                                                                                                                                                                      |
+| yaml 1.10.2                                      | GHSA-48c2-rrv3-qjmp (stack overflow on deep nesting)                                               | react-select > @emotion > babel-plugin-macros > cosmiconfig | Build-time config loader; parses no untrusted YAML.                                                                                                                                                                                                  |
+
+## Reproduce
+
+```sh
+osv-scanner scan source --lockfile=src-tauri/Cargo.lock --lockfile=bun.lock
+```
+
+Re-run before each release. `cargo update` will also move git dependencies;
+keep `rdev` and `tauri-nspanel` on reviewed commits (`cargo update -p ... --precise <rev>`).

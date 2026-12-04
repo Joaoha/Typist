@@ -1,4 +1,6 @@
 mod actions;
+mod active_app;
+mod agent_system;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod apple_intelligence;
 mod audio_feedback;
@@ -8,17 +10,24 @@ mod clipboard;
 mod commands;
 mod helpers;
 mod input;
+mod insights;
 mod llm_client;
 mod managers;
 mod overlay;
 pub mod portable;
+mod scratchpad;
+mod security;
 mod settings;
 mod shortcut;
 mod signal_handle;
 mod transcription_coordinator;
+mod transforms;
 mod tray;
 mod tray_i18n;
 mod utils;
+// Wispr-parity dictation tools (snippets, dictionary, backtrack, style).
+mod frontmost_app;
+mod text_pipeline;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -28,6 +37,7 @@ use tauri_specta::{collect_commands, collect_events, Builder};
 use env_filter::Builder as EnvFilterBuilder;
 use managers::audio::AudioRecordingManager;
 use managers::history::HistoryManager;
+use managers::meeting::MeetingManager;
 use managers::model::ModelManager;
 use managers::transcription::TranscriptionManager;
 #[cfg(unix)]
@@ -48,7 +58,7 @@ use crate::settings::get_settings;
 
 // Global atomic to store the file log level filter
 // We use u8 to store the log::LevelFilter as a number
-pub static FILE_LOG_LEVEL: AtomicU8 = AtomicU8::new(log::LevelFilter::Debug as u8);
+pub static FILE_LOG_LEVEL: AtomicU8 = AtomicU8::new(log::LevelFilter::Info as u8);
 
 /// When `true`, log records are also forwarded to the webview via the
 /// `log://log` event for the debug panel's live log viewer. Gated on debug
@@ -163,6 +173,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     );
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
+    let meeting_manager = Arc::new(MeetingManager::new(app_handle));
 
     // Apply accelerator preferences before any model loads
     managers::transcription::apply_accelerator_settings(app_handle);
@@ -172,6 +183,35 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(model_manager.clone());
     app_handle.manage(transcription_manager.clone());
     app_handle.manage(history_manager.clone());
+    app_handle.manage(meeting_manager);
+
+    // Retention runs at startup and then periodically, independent of user
+    // activity (it also retries deletions that failed earlier).
+    history_manager.start_retention_worker();
+
+    // Meeting auto-record: watches for calls while the setting is on.
+    managers::call_detect::start_call_detector(app_handle);
+
+    // The webview may load recordings for playback, and nothing else: the
+    // static asset/fs scopes cover the default data directory, and the exact
+    // recordings directory is added here so portable installs work too
+    // (non-recursive, so sub-directories are not exposed).
+    let recordings_dir = history_manager.recordings_dir().to_path_buf();
+    if let Err(e) = app_handle
+        .asset_protocol_scope()
+        .allow_directory(&recordings_dir, false)
+    {
+        log::warn!("Failed to scope asset protocol to recordings: {}", e);
+    }
+    {
+        use tauri_plugin_fs::FsExt;
+        if let Err(e) = app_handle
+            .fs_scope()
+            .allow_directory(&recordings_dir, false)
+        {
+            log::warn!("Failed to scope fs plugin to recordings: {}", e);
+        }
+    }
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -189,7 +229,9 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     #[cfg(target_os = "macos")]
     {
         let settings = settings::get_settings(app_handle);
-        if settings.start_hidden && settings.show_tray_icon {
+        // Login launches pass --start-hidden, so honour the CLI flag too.
+        let cli = app_handle.state::<CliArgs>();
+        if (settings.start_hidden || cli.start_hidden) && settings.show_tray_icon && !cli.no_tray {
             let _ = app_handle.set_activation_policy(tauri::ActivationPolicy::Accessory);
         }
     }
@@ -218,13 +260,18 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             "check_updates" => {
                 let settings = settings::get_settings(app);
-                if settings.update_checks_enabled {
+                if security::managed_policy::current()
+                    .update_checks_allowed(settings.update_checks_enabled)
+                {
                     show_main_window(app);
                     let _ = app.emit("check-for-updates", ());
                 }
             }
             "copy_last_transcript" => {
                 tray::copy_last_transcript(app);
+            }
+            "toggle_meeting" => {
+                managers::meeting::toggle_meeting(app, "tray");
             }
             "unload_model" => {
                 let transcription_manager = app.state::<Arc<TranscriptionManager>>();
@@ -290,8 +337,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     let autostart_manager = app_handle.autolaunch();
     let settings = settings::get_settings(&app_handle);
 
-    if settings.autostart_enabled {
-        // Enable autostart if user has opted in
+    if security::managed_policy::current().effective_autostart(settings.autostart_enabled) {
+        // Enable autostart if the user opted in or policy requires it.
+        // enable() rewrites the login entry, so older entries pick up the
+        // current launch arguments.
         let _ = autostart_manager.enable();
     } else {
         // Disable autostart if user has opted out
@@ -306,7 +355,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 #[specta::specta]
 fn trigger_update_check(app: AppHandle) -> Result<(), String> {
     let settings = settings::get_settings(&app);
-    if !settings.update_checks_enabled {
+    if !security::managed_policy::current().update_checks_allowed(settings.update_checks_enabled) {
         return Ok(());
     }
     app.emit("check-for-updates", ())
@@ -480,6 +529,32 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     0
 }
 
+/// One-time (and retried on every start until it succeeds) move of legacy
+/// plaintext API keys from `settings_store.json` into the OS credential store.
+fn migrate_legacy_api_keys(app: &AppHandle, settings: &mut settings::AppSettings) {
+    use security::secret_store::{migrate_legacy_keys, KeyringBackend};
+    let providers = settings.post_process_providers.clone();
+    let origin_for = |id: &str| {
+        providers
+            .iter()
+            .find(|p| p.id == id)
+            .and_then(|p| security::url_policy::parse_provider_base_url(&p.base_url).ok())
+            .map(|ep| ep.origin().to_string())
+    };
+    let mut legacy: std::collections::HashMap<String, String> = settings
+        .post_process_api_keys
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let report = migrate_legacy_keys(&KeyringBackend, &mut legacy, origin_for);
+    if report.changed() {
+        for (k, v) in legacy {
+            settings.post_process_api_keys.insert(k, v);
+        }
+        settings::write_settings(app, settings.clone());
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run(cli_args: CliArgs) {
     // Detect portable mode before anything else
@@ -520,6 +595,8 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_post_process_model_setting,
             shortcut::set_post_process_provider,
             shortcut::fetch_post_process_models,
+            shortcut::get_post_process_api_key_status,
+            shortcut::get_managed_policy,
             shortcut::add_post_process_prompt,
             shortcut::update_post_process_prompt,
             shortcut::delete_post_process_prompt,
@@ -532,6 +609,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::change_append_trailing_space_setting,
             shortcut::change_lazy_stream_close_setting,
             shortcut::change_app_language_setting,
+            shortcut::change_accent_theme_setting,
             shortcut::change_update_checks_setting,
             shortcut::change_keyboard_implementation_setting,
             shortcut::get_keyboard_implementation,
@@ -597,6 +675,86 @@ pub fn run(cli_args: CliArgs) {
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
             helpers::clamshell::is_laptop,
+            commands::meeting::start_meeting,
+            commands::meeting::stop_meeting,
+            commands::meeting::get_meeting_status,
+            commands::meeting::list_meetings,
+            commands::meeting::get_meeting,
+            commands::meeting::delete_meeting,
+            commands::meeting::rename_meeting,
+            commands::meeting::get_meeting_people,
+            commands::meeting::rename_meeting_speaker,
+            commands::meeting::summarise_meeting,
+            commands::meeting::is_system_audio_capture_supported,
+            commands::history::search_history_entries,
+            commands::history::get_insights,
+            commands::dictation_tools::update_snippets,
+            commands::dictation_tools::update_starred_words,
+            commands::dictation_tools::change_dictionary_auto_add_setting,
+            commands::dictation_tools::change_backtrack_enabled_setting,
+            commands::dictation_tools::change_cleanup_level_setting,
+            commands::dictation_tools::update_style_tones,
+            commands::dictation_tools::update_app_category_rules,
+            commands::dictation_tools::edit_history_entry_text,
+            transforms::commands::get_transforms,
+            transforms::commands::add_custom_transform,
+            transforms::commands::update_custom_transform,
+            transforms::commands::delete_custom_transform,
+            transforms::commands::set_transform_shortcut,
+            transforms::commands::set_transform_after_dictation,
+            transforms::commands::change_command_mode_enabled_setting,
+            transforms::pick_transform,
+            transforms::cancel_transform_picker,
+            scratchpad::toggle_scratchpad_window,
+            scratchpad::get_scratchpad,
+            scratchpad::create_scratchpad_note,
+            scratchpad::update_scratchpad_note,
+            scratchpad::rename_scratchpad_note,
+            scratchpad::delete_scratchpad_note,
+            scratchpad::set_active_scratchpad_note,
+            scratchpad::snapshot_scratchpad_note,
+            scratchpad::restore_scratchpad_version,
+            commands::meeting::capture_meeting_screenshot,
+            commands::meeting::list_meeting_assets,
+            commands::meeting::read_meeting_asset,
+            commands::meeting::read_meeting_asset_thumbnail,
+            commands::meeting::update_meeting_asset_caption,
+            commands::meeting::delete_meeting_asset,
+            commands::meeting::search_meetings,
+            commands::meeting::export_meeting_markdown,
+            commands::meeting::change_meeting_auto_record_setting,
+            commands::meeting::change_meeting_auto_record_apps_setting,
+            commands::meeting::change_meeting_auto_stop_grace_setting,
+            commands::meeting::change_meeting_screenshot_target_setting,
+            agent_system::commands::agent_system_get_status,
+            agent_system::commands::agent_system_set_server_url,
+            agent_system::commands::agent_system_start_pairing,
+            agent_system::commands::agent_system_poll_pairing,
+            agent_system::commands::agent_system_cancel_pairing,
+            agent_system::commands::agent_system_refresh,
+            agent_system::commands::agent_system_unpair,
+            agent_system::commands::agent_system_list_projects,
+            agent_system::commands::agent_system_get_sent_items,
+            agent_system::commands::agent_system_send,
+            agent_system::commands::agent_system_calendar_upcoming,
+            commands::meeting::add_meeting_note,
+            commands::meeting::list_meeting_notes,
+            commands::meeting::update_meeting_note,
+            commands::meeting::delete_meeting_note,
+            agent_system::commands::agent_system_get_send_prompt,
+            agent_system::commands::agent_system_dismiss_send_prompt,
+            agent_system::commands::change_agent_system_after_meeting_setting,
+            commands::meeting::get_snip_frame,
+            commands::meeting::finish_snip,
+            commands::meeting::cancel_snip,
+            commands::meeting::open_screenshot_editor,
+            commands::meeting::get_screenshot_editor,
+            commands::meeting::save_screenshot_edit,
+            commands::meeting::close_screenshot_editor,
+            commands::meeting::update_meeting_asset_title,
+            commands::meeting::change_meeting_screenshot_editor_setting,
+            managers::call_detect::prompt::get_call_prompt,
+            managers::call_detect::prompt::answer_call_prompt,
         ])
         .events(collect_events![managers::history::HistoryUpdatePayload,]);
 
@@ -681,6 +839,8 @@ pub fn run(cli_args: CliArgs) {
                 signal_handle::send_transcription_input(app, "transcribe", "CLI");
             } else if args.iter().any(|a| a == "--toggle-post-process") {
                 signal_handle::send_transcription_input(app, "transcribe_with_post_process", "CLI");
+            } else if args.iter().any(|a| a == "--toggle-meeting") {
+                managers::meeting::toggle_meeting(app, "CLI");
             } else if args.iter().any(|a| a == "--cancel") {
                 crate::utils::cancel_current_operation(app);
             } else {
@@ -689,10 +849,16 @@ pub fn run(cli_args: CliArgs) {
         }));
     }
 
+    // Managed deployments update through their own channel (e.g. Intune), so
+    // the self-updater is not even registered when policy disables it; the
+    // webview then cannot reach it.
+    if !security::managed_policy::current().disable_update_checks {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+
     builder
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_macos_permissions::init())
@@ -701,7 +867,10 @@ pub fn run(cli_args: CliArgs) {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            Some(vec![]),
+            // A login launch goes straight to the tray: the shortcut works
+            // without a settings window appearing on every sign-in. If the
+            // tray is disabled, startup still shows the window.
+            Some(vec!["--start-hidden"]),
         ))
         .manage(cli_args.clone())
         .setup(move |app| {
@@ -754,11 +923,42 @@ pub fn run(cli_args: CliArgs) {
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
                     .title("Typist")
-                    .inner_size(680.0, 570.0)
-                    .min_inner_size(680.0, 570.0)
+                    .inner_size(1120.0, 760.0)
+                    .min_inner_size(820.0, 600.0)
                     .resizable(true)
-                    .maximizable(false)
-                    .visible(false);
+                    .maximizable(true)
+                    .visible(false)
+                    // Only the bundled frontend may load in a window with IPC.
+                    .on_navigation(|url| {
+                        let allowed =
+                            security::webview::is_allowed_navigation(url, cfg!(debug_assertions));
+                        if !allowed {
+                            log::warn!("Blocked webview navigation to a non-app origin");
+                        }
+                        allowed
+                    });
+
+            // The app draws its own title bar (src/components/shell/TitleBar.tsx)
+            // so the top of the window follows the colourway. The extra height
+            // is that bar, so the page keeps the room it had.
+            // Windows: no native decorations. The shadow keeps the system
+            // border, the rounded corners and resizing from the edges.
+            #[cfg(target_os = "windows")]
+            {
+                win_builder = win_builder
+                    .decorations(false)
+                    .shadow(true)
+                    .inner_size(1120.0, 792.0);
+            }
+            // macOS: the traffic lights stay and the page runs under them.
+            #[cfg(target_os = "macos")]
+            {
+                win_builder = win_builder
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .hidden_title(true)
+                    .inner_size(1120.0, 788.0);
+            }
+            // Linux keeps its native decorations.
 
             if let Some(data_dir) = portable::data_dir() {
                 win_builder = win_builder.data_directory(data_dir.join("webview"));
@@ -768,11 +968,14 @@ pub fn run(cli_args: CliArgs) {
 
             let mut settings = get_settings(&app.handle());
 
-            // CLI --debug flag overrides debug_mode and log level (runtime-only, not persisted)
-            if cli_args.debug {
-                settings.debug_mode = true;
-                settings.log_level = settings::LogLevel::Trace;
-            }
+            // Move any legacy plaintext API keys into the OS credential store.
+            migrate_legacy_api_keys(app.handle(), &mut settings);
+
+            // Precedence: managed policy > CLI flags > user settings. CLI
+            // --debug is runtime-only (not persisted) and cannot exceed policy.
+            let policy = security::managed_policy::current();
+            settings.log_level = policy.effective_log_level(settings.log_level, cli_args.debug);
+            settings.debug_mode = policy.effective_debug_mode(settings.debug_mode, cli_args.debug);
 
             let tauri_log_level: tauri_plugin_log::LogLevel = settings.log_level.into();
             let file_log_level: log::Level = tauri_log_level.into();
@@ -782,6 +985,18 @@ pub fn run(cli_args: CliArgs) {
             // viewer is the sole consumer and only exists in debug mode). This also
             // honors the runtime `--debug` override applied to `settings` above.
             WEBVIEW_LOG_STREAMING.store(settings.debug_mode, Ordering::Relaxed);
+            // The policy is first read before the log plugin is running, so
+            // record its state here, where it reaches the log file.
+            if policy.is_managed() {
+                log::info!(
+                    "Managed policy active (source: {:?}, offline-only: {}, invalid: {})",
+                    policy.source,
+                    policy.disable_external_processing,
+                    policy.invalid_reason.is_some()
+                );
+            } else {
+                log::info!("No managed policy configured");
+            }
             let app_handle = app.handle().clone();
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
 
@@ -829,6 +1044,21 @@ pub fn run(cli_args: CliArgs) {
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
+                // Closing the auto-record prompt answers it with Dismiss.
+                if managers::call_detect::prompt::handle_close_requested(
+                    window.app_handle(),
+                    window.label(),
+                ) {
+                    return;
+                }
+                // The snip overlay drops its snip, and the screenshot editor
+                // saves before it hides: neither is simply hidden.
+                if managers::meeting::screenshot::handle_close_requested(
+                    window.app_handle(),
+                    window.label(),
+                ) {
+                    return;
+                }
                 let _res = window.hide();
 
                 #[cfg(target_os = "macos")]
