@@ -41,7 +41,7 @@ impl CallApp {
 /// can disappear while the call goes on), so it gets a longer grace period.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Evidence {
-    /// The app holds an active microphone capture session (Windows).
+    /// The app holds an active microphone capture session (Windows, macOS).
     Capture,
     /// A process that only runs during a call is running.
     Process,
@@ -90,7 +90,7 @@ impl WindowInfo {
     }
 }
 
-/// A process with an active microphone capture session (Windows), with its
+/// A process with an active microphone capture session (Windows, macOS), with its
 /// parent so a browser's audio helper process can be traced back to the
 /// browser process that owns the tabs.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -289,7 +289,7 @@ fn in_call_process(name: &str) -> Option<CallApp> {
 /// capturing the microphone: the capturing browser process itself and, when
 /// the capture runs in a helper of the same browser (Chromium's audio
 /// service), the helper's parent.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
 pub fn meet_window_owners(capturing: &[CaptureProcess]) -> Vec<u32> {
     let mut pids = Vec::new();
     for p in capturing.iter().filter(|p| is_browser(&p.name)) {
@@ -304,10 +304,11 @@ pub fn meet_window_owners(capturing: &[CaptureProcess]) -> Vec<u32> {
 }
 
 /// Detect a call from the processes that are capturing the microphone
-/// (Windows: active WASAPI capture sessions). A browser capturing the
+/// (Windows: active WASAPI capture sessions; macOS: Core Audio process
+/// objects running input). A browser capturing the
 /// microphone counts as Google Meet only while a window of that same
 /// browser process shows a Meet meeting-code title.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
 pub fn detect_from_capture(
     capturing: &[CaptureProcess],
     windows: &[WindowInfo],
@@ -335,7 +336,7 @@ pub fn detect_from_capture(
 /// Whether the capture sessions still show the call `app` in progress, even
 /// if nothing would start a call now: for Meet, a browser still holding the
 /// microphone after the user switched to another tab.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
 pub fn capture_keeps_alive(app: CallApp, capturing: &[CaptureProcess]) -> bool {
     capturing.iter().any(|p| match app {
         CallApp::Meet => is_browser(&p.name),
@@ -359,8 +360,9 @@ pub fn wants_title(app_name: &str, apps: &MeetingAutoRecordApps) -> bool {
     native_app_for_process(app_name).is_some_and(|app| app != CallApp::Meet && app.is_enabled(apps))
 }
 
-/// Detect a call from running processes and window titles (macOS, Linux),
-/// where the apps using the microphone are not available. Google Meet is
+/// Detect a call from running processes and window titles (Linux, and
+/// macOS as a fallback), where the apps using the microphone are not
+/// available. Google Meet is
 /// not detected here: a browser tab title alone cannot tell a call from a
 /// tab left open, and switching tabs would end the call.
 #[cfg_attr(target_os = "windows", allow(dead_code))]

@@ -1,4 +1,5 @@
-//! System audio on macOS through a Core Audio process tap (macOS 14.4+).
+//! System audio on macOS through a Core Audio process tap (macOS 14.4+),
+//! and which processes are using a microphone (for call detection).
 //!
 //! A global tap mixes everything the computer plays (except Typist itself)
 //! down to stereo. Taps cannot be read directly, so the tap is placed in a
@@ -30,15 +31,16 @@ use objc2_core_audio::{
     kAudioAggregateDeviceIsPrivateKey, kAudioAggregateDeviceNameKey,
     kAudioAggregateDeviceTapAutoStartKey, kAudioAggregateDeviceTapListKey,
     kAudioAggregateDeviceUIDKey, kAudioDevicePropertyNominalSampleRate,
-    kAudioHardwarePropertyTranslatePIDToProcessObject, kAudioObjectPropertyElementMain,
-    kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject, kAudioObjectUnknown,
+    kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyTranslatePIDToProcessObject,
+    kAudioObjectPropertyElementMain, kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject,
+    kAudioObjectUnknown, kAudioProcessPropertyIsRunningInput, kAudioProcessPropertyPID,
     kAudioSubTapDriftCompensationKey, kAudioSubTapUIDKey, kAudioTapPropertyFormat,
     AudioDeviceCreateIOProcIDWithBlock, AudioDeviceDestroyIOProcID, AudioDeviceIOProcID,
     AudioDeviceStart, AudioDeviceStop, AudioHardwareCreateAggregateDevice,
     AudioHardwareCreateProcessTap, AudioHardwareDestroyAggregateDevice,
-    AudioHardwareDestroyProcessTap, AudioObjectGetPropertyData, AudioObjectID,
-    AudioObjectPropertyAddress, AudioObjectPropertySelector, AudioObjectSetPropertyData,
-    CATapDescription, CATapMuteBehavior,
+    AudioHardwareDestroyProcessTap, AudioObjectGetPropertyData, AudioObjectGetPropertyDataSize,
+    AudioObjectID, AudioObjectPropertyAddress, AudioObjectPropertySelector,
+    AudioObjectSetPropertyData, CATapDescription, CATapMuteBehavior,
 };
 use objc2_core_audio_types::{
     kAudioFormatFlagIsFloat, kAudioFormatLinearPCM, AudioBuffer, AudioBufferList,
@@ -367,6 +369,63 @@ fn own_process_object() -> Option<AudioObjectID> {
     )
     .ok()?;
     (id != kAudioObjectUnknown).then_some(id)
+}
+
+/// PIDs of the processes recording from any input device right now, or
+/// `None` before macOS 14.4 (no audio process objects to ask).
+pub fn microphone_pids() -> Option<Vec<u32>> {
+    if !is_supported() {
+        return None;
+    }
+    let system = kAudioObjectSystemObject as AudioObjectID;
+    let list_address = address(kAudioHardwarePropertyProcessObjectList);
+    let mut size: u32 = 0;
+    // SAFETY: valid address and out pointer.
+    let status = unsafe {
+        AudioObjectGetPropertyDataSize(
+            system,
+            NonNull::from(&list_address),
+            0,
+            std::ptr::null(),
+            NonNull::from(&mut size),
+        )
+    };
+    if status != 0 {
+        log::debug!("Could not size the audio process list (OSStatus {status})");
+        return None;
+    }
+    let mut processes = vec![kAudioObjectUnknown; size as usize / size_of::<AudioObjectID>()];
+    if processes.is_empty() {
+        return Some(Vec::new());
+    }
+    // SAFETY: `processes` has room for `size` bytes.
+    let status = unsafe {
+        AudioObjectGetPropertyData(
+            system,
+            NonNull::from(&list_address),
+            0,
+            std::ptr::null(),
+            NonNull::from(&mut size),
+            NonNull::new_unchecked(processes.as_mut_ptr().cast::<c_void>()),
+        )
+    };
+    if status != 0 {
+        log::debug!("Could not read the audio process list (OSStatus {status})");
+        return None;
+    }
+    // The list may have shrunk between the two calls.
+    processes.truncate(size as usize / size_of::<AudioObjectID>());
+    Some(
+        processes
+            .into_iter()
+            .filter(|&process| {
+                get_property::<u32>(process, kAudioProcessPropertyIsRunningInput, None)
+                    .is_ok_and(|running| running != 0)
+            })
+            .filter_map(|process| get_property::<i32>(process, kAudioProcessPropertyPID, None).ok())
+            .filter_map(|pid| u32::try_from(pid).ok())
+            .collect(),
+    )
 }
 
 fn cf_key(key: &CStr) -> Retained<NSString> {
