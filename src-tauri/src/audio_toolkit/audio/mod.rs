@@ -1,6 +1,8 @@
 // Re-export all audio components
 pub mod capture;
 mod device;
+#[cfg(target_os = "macos")]
+mod macos_tap;
 mod recorder;
 mod resampler;
 mod utils;

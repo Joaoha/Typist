@@ -8,5 +8,9 @@
   <true/>
   <key>NSMicrophoneUsageDescription</key>
   <string>Request microphone access to transcribe audio locally</string>
+  <!-- Meeting mode records what the computer plays (the other people on a
+       call) through a Core Audio tap; macOS asks for this once. -->
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>Record the other people on your calls so meetings can be transcribed locally</string>
 </dict>
 </plist>

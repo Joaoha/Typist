@@ -13,7 +13,8 @@
 //!   PulseAudio/PipeWire monitor exposed through ALSA), otherwise `parec`
 //!   recording the default sink's monitor (`@DEFAULT_MONITOR@`), which works
 //!   on both PulseAudio and PipeWire (pipewire-pulse).
-//! - macOS: not supported yet (needs ScreenCaptureKit).
+//! - macOS 14.4+: a Core Audio process tap of every other process, read
+//!   through a private aggregate device (see [`super::macos_tap`]).
 
 use std::sync::mpsc;
 use std::thread::JoinHandle;
@@ -33,6 +34,8 @@ pub struct CaptureStream {
     thread: Option<JoinHandle<()>>,
     #[cfg(target_os = "linux")]
     child: Option<std::process::Child>,
+    #[cfg(target_os = "macos")]
+    tap: Option<super::macos_tap::SystemTap>,
     sample_rate: u32,
     description: String,
 }
@@ -55,6 +58,10 @@ impl CaptureStream {
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
             let _ = child.wait();
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(mut tap) = self.tap.take() {
+            tap.stop();
         }
         if let Some(handle) = self.thread.take() {
             let _ = handle.join();
@@ -95,7 +102,11 @@ pub fn is_system_audio_capture_supported() -> bool {
     {
         find_in_path("parec").is_some() || find_alsa_monitor_device().is_some()
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(target_os = "macos")]
+    {
+        super::macos_tap::is_supported()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
     {
         false
     }
@@ -132,7 +143,18 @@ pub fn open_system_capture(sink: SampleSink) -> Result<CaptureStream, String> {
                 .to_string(),
         )
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(target_os = "macos")]
+    {
+        let tap = super::macos_tap::start(sink)?;
+        Ok(CaptureStream {
+            stop_tx: None,
+            thread: None,
+            sample_rate: tap.sample_rate(),
+            description: tap.description(),
+            tap: Some(tap),
+        })
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
     {
         let _ = sink;
         Err("System audio capture is not supported on this platform yet".to_string())
@@ -192,6 +214,8 @@ fn spawn_cpal_capture(
             thread: Some(thread),
             #[cfg(target_os = "linux")]
             child: None,
+            #[cfg(target_os = "macos")]
+            tap: None,
             sample_rate,
             description,
         }),
@@ -239,6 +263,31 @@ where
             None,
         )
         .map_err(|e| format!("Failed to build input stream: {e}"))
+}
+
+/// Average the channels of each frame into `out` (cleared first). `planes`
+/// are the buffers of one callback with their channel counts: a single
+/// interleaved buffer, or one buffer per channel. Frames past the shortest
+/// buffer are dropped.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(super) fn mix_down(planes: &[(&[f32], usize)], out: &mut Vec<f32>) {
+    out.clear();
+    let planes: Vec<(&[f32], usize)> = planes
+        .iter()
+        .copied()
+        .filter(|(_, channels)| *channels > 0)
+        .collect();
+    let total: usize = planes.iter().map(|(_, channels)| channels).sum();
+    let Some(frames) = planes.iter().map(|(data, ch)| data.len() / ch).min() else {
+        return;
+    };
+    out.extend((0..frames).map(|frame| {
+        let sum: f32 = planes
+            .iter()
+            .map(|(data, ch)| data[frame * ch..(frame + 1) * ch].iter().sum::<f32>())
+            .sum();
+        sum / total as f32
+    }));
 }
 
 #[cfg(target_os = "linux")]
@@ -354,4 +403,33 @@ fn spawn_parec_capture(
         sample_rate: PAREC_RATE,
         description: "parec @DEFAULT_MONITOR@".to_string(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mix_down;
+
+    #[test]
+    fn mix_down_averages_interleaved_frames() {
+        let mut out = vec![9.0];
+        mix_down(&[(&[1.0, 0.0, 0.5, 0.5, 0.2], 2)], &mut out);
+        // The odd trailing sample is not a whole frame.
+        assert_eq!(out, vec![0.5, 0.5]);
+    }
+
+    #[test]
+    fn mix_down_averages_one_buffer_per_channel() {
+        let mut out = Vec::new();
+        mix_down(&[(&[1.0, -1.0, 0.0], 1), (&[0.0, -1.0], 1)], &mut out);
+        assert_eq!(out, vec![0.5, -1.0]);
+    }
+
+    #[test]
+    fn mix_down_with_no_audio_is_empty() {
+        let mut out = vec![1.0];
+        mix_down(&[], &mut out);
+        assert!(out.is_empty());
+        mix_down(&[(&[1.0], 0)], &mut out);
+        assert!(out.is_empty());
+    }
 }
