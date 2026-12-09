@@ -17,10 +17,7 @@
 //! told (`meeting-captions-status`) so it can suggest turning captions on.
 //!
 //! Caption text is never stored or logged, and neither are names.
-#![cfg_attr(
-    not(any(target_os = "windows", target_os = "macos")),
-    allow(dead_code)
-)]
+#![cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
 
 #[cfg(target_os = "macos")]
 mod ax;

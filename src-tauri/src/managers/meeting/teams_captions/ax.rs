@@ -278,10 +278,7 @@ fn teams_windows() -> Vec<CFRetained<AXUIElement>> {
         // SAFETY: a "Copy" function's result, owned here.
         let value: CFRetained<CFType> = unsafe { CFRetained::from_raw(value) };
         if let Some(list) = as_array(Some(&value)) {
-            windows.extend(
-                list.iter()
-                    .filter_map(|w| w.downcast::<AXUIElement>().ok()),
-            );
+            windows.extend(list.iter().filter_map(|w| w.downcast::<AXUIElement>().ok()));
         }
     }
     windows
@@ -334,6 +331,8 @@ mod tests {
         assert!(!is_teams_app(
             "/Applications/Microsoft Teams.app/Contents/Helpers/Microsoft Teams WebView.app/Contents/MacOS/Microsoft Teams WebView"
         ));
-        assert!(!is_teams_app("/Applications/zoom.us.app/Contents/MacOS/zoom.us"));
+        assert!(!is_teams_app(
+            "/Applications/zoom.us.app/Contents/MacOS/zoom.us"
+        ));
     }
 }
