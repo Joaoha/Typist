@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Włącz napisy na żywo w Teams, aby nazwać mówców",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -686,7 +687,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+        "platformNote": "On Linux, calls are recognised from in-call processes and window titles, and Google Meet calls are not detected."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
@@ -707,6 +708,29 @@
       "screenshotEditor": {
         "label": "Dodawaj adnotacje po zrzucie ekranu",
         "description": "Po każdym zrzucie ekranu ze spotkania otwieraj edytor, aby nadać mu tytuł i po nim rysować."
+      },
+      "voices": {
+        "title": "Głosy",
+        "toggle": {
+          "label": "Rozróżniaj głosy w rozmowach",
+          "description": "Rozpoznaje na tym urządzeniu, kto mówi w dźwięku rozmowy. Po włączeniu jednorazowo pobierany jest model głosu o rozmiarze 28 MB."
+        },
+        "downloading": "Pobieranie modelu głosu… {{percent}}%",
+        "verifying": "Sprawdzanie modelu głosu…",
+        "downloadError": "Nie udało się pobrać modelu głosu: {{error}}",
+        "remembered": {
+          "title": "Zapamiętane głosy",
+          "description": "Gdy nazwiesz rozmówcę na spotkaniu, jego głos zostanie zapamiętany, aby kolejne rozmowy nazywały go za Ciebie. Głosy nigdy nie opuszczają tego urządzenia.",
+          "empty": "Brak zapamiętanych głosów. Nazwij rozmówcę na spotkaniu, aby zapamiętać jego głos.",
+          "meetingCount_one": "Spotkania: {{count}}",
+          "meetingCount": "Spotkania: {{count}}",
+          "forget": "Zapomnij głos: {{name}}",
+          "forgetError": "Nie udało się zapomnieć głosu: {{error}}"
+        }
+      },
+      "teamsCaptions": {
+        "label": "Używaj napisów z Teams do nazywania mówców",
+        "description": "Podczas rozmowy w Microsoft Teams odczytuj z napisów na żywo w Teams, kto mówi, i dodawaj imiona do transkrypcji. Napisy służą tylko do imion i nigdy nie są zapisywane."
       }
     },
     "debug": {

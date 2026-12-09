@@ -140,6 +140,19 @@ fn run(app: AppHandle) {
     }
 }
 
+/// Initialise COM for a thread that reads audio sessions or UI Automation,
+/// for as long as the returned guard lives (Windows).
+#[cfg(target_os = "windows")]
+pub(crate) use platform::init_thread as init_com_thread;
+
+/// Whether Microsoft Teams holds the microphone, so a Teams call is going
+/// on (Windows, macOS 14.4+; from the same capture sessions as call
+/// detection). On Windows COM must be initialised on the calling thread.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+pub(crate) fn teams_in_call() -> bool {
+    platform::teams_in_call()
+}
+
 fn meeting_manager(app: &AppHandle) -> Option<Arc<MeetingManager>> {
     app.try_state::<Arc<MeetingManager>>()
         .map(|m| m.inner().clone())
@@ -313,8 +326,73 @@ mod platform {
         }
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "windows")]
+    pub fn teams_in_call() -> bool {
+        win::capture_processes().is_ok_and(|processes| {
+            processes
+                .iter()
+                .any(|p| rules::native_app_for_process(&p.name) == Some(CallApp::Teams))
+        })
+    }
+
+    /// macOS 14.4+: the apps using the microphone, as on Windows, with the
+    /// process and title heuristics below as a fallback (older macOS, and
+    /// calls whose audio runs outside the app, such as Safari's WebKit
+    /// helper).
+    #[cfg(target_os = "macos")]
+    pub fn observe(apps: &MeetingAutoRecordApps, current: Option<CallApp>) -> Observed {
+        let Some(capturing) = mac::capture_processes() else {
+            return observe_heuristics(apps);
+        };
+        let keep_alive = current.is_some_and(|app| rules::capture_keeps_alive(app, &capturing));
+        // Meet tab titles only start a call, and only those of the browser
+        // processes holding the microphone are read.
+        let windows = if current.is_none() && apps.meet {
+            let owners = rules::meet_window_owners(&capturing);
+            if owners.is_empty() {
+                Vec::new()
+            } else {
+                meet_windows(&owners)
+            }
+        } else {
+            Vec::new()
+        };
+        let detected = rules::detect_from_capture(&capturing, &windows, apps)
+            .or_else(|| observe_heuristics(apps).detected);
+        Observed {
+            detected,
+            keep_alive,
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn teams_in_call() -> bool {
+        mac::capture_processes().is_some_and(|processes| {
+            processes
+                .iter()
+                .any(|p| rules::native_app_for_process(&p.name) == Some(CallApp::Teams))
+        })
+    }
+
+    /// Windows of the browser processes `owners` (macOS).
+    #[cfg(target_os = "macos")]
+    fn meet_windows(owners: &[u32]) -> Vec<rules::WindowInfo> {
+        if !mac::can_read_titles() {
+            return Vec::new();
+        }
+        mac::windows(|_| true)
+            .into_iter()
+            .filter(|w| owners.contains(&w.pid))
+            .collect()
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     pub fn observe(apps: &MeetingAutoRecordApps, _current: Option<CallApp>) -> Observed {
+        observe_heuristics(apps)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    fn observe_heuristics(apps: &MeetingAutoRecordApps) -> Observed {
         let processes = process_names();
         // Window titles are only read while an enabled desktop meeting app
         // is running.
@@ -430,7 +508,8 @@ mod platform {
     /// every call, which is too costly for a 5-second poll.
     #[cfg(target_os = "macos")]
     mod mac {
-        use super::super::rules::WindowInfo;
+        use super::super::rules::{CaptureProcess, WindowInfo};
+        use super::app_name_from_path;
         use std::ffi::{c_char, c_void, CStr};
 
         type CFTypeRef = *const c_void;
@@ -441,12 +520,14 @@ mod platform {
         const EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
         const NULL_WINDOW_ID: u32 = 0;
         const UTF8: u32 = 0x0800_0100;
+        const SINT32: CFIndex = 3;
 
         #[link(name = "CoreGraphics", kind = "framework")]
         unsafe extern "C" {
             fn CGWindowListCopyWindowInfo(option: u32, relative_to_window: u32) -> CFTypeRef;
             fn CGPreflightScreenCaptureAccess() -> bool;
             static kCGWindowOwnerName: CFTypeRef;
+            static kCGWindowOwnerPID: CFTypeRef;
             static kCGWindowName: CFTypeRef;
         }
 
@@ -457,6 +538,8 @@ mod platform {
             fn CFDictionaryGetValue(dict: CFTypeRef, key: CFTypeRef) -> CFTypeRef;
             fn CFGetTypeID(cf: CFTypeRef) -> CFTypeID;
             fn CFStringGetTypeID() -> CFTypeID;
+            fn CFNumberGetTypeID() -> CFTypeID;
+            fn CFNumberGetValue(number: CFTypeRef, the_type: CFIndex, value: *mut c_void) -> u8;
             fn CFStringGetLength(string: CFTypeRef) -> CFIndex;
             fn CFStringGetMaximumSizeForEncoding(length: CFIndex, encoding: u32) -> CFIndex;
             fn CFStringGetCString(
@@ -494,6 +577,25 @@ mod platform {
             }
         }
 
+        /// A CFNumber value as a `u32`; `None` for anything else.
+        ///
+        /// # Safety
+        /// `value` must be null or a valid CoreFoundation object.
+        unsafe fn cf_u32(value: CFTypeRef) -> Option<u32> {
+            // SAFETY: guaranteed by the caller; the number is read into an
+            // `i32`, matching `SINT32`.
+            unsafe {
+                if value.is_null() || CFGetTypeID(value) != CFNumberGetTypeID() {
+                    return None;
+                }
+                let mut n: i32 = 0;
+                if CFNumberGetValue(value, SINT32, (&mut n as *mut i32).cast()) == 0 {
+                    return None;
+                }
+                u32::try_from(n).ok()
+            }
+        }
+
         /// On-screen windows from one window-list snapshot, with titles read
         /// only for owners accepted by `wants_title`.
         pub fn windows(wants_title: impl Fn(&str) -> bool) -> Vec<WindowInfo> {
@@ -525,7 +627,7 @@ mod platform {
                         continue;
                     };
                     found.push(WindowInfo {
-                        pid: 0,
+                        pid: cf_u32(CFDictionaryGetValue(dict, kCGWindowOwnerPID)).unwrap_or(0),
                         app_name: owner,
                         title,
                     });
@@ -533,6 +635,98 @@ mod platform {
                 CFRelease(list);
             }
             found
+        }
+
+        /// Processes using a microphone, named after the app bundle they
+        /// belong to (a Chrome helper is "Google Chrome"), with their
+        /// parents. `None` before macOS 14.4.
+        pub fn capture_processes() -> Option<Vec<CaptureProcess>> {
+            let pids = crate::audio_toolkit::audio::microphone_pids()?;
+            Some(
+                pids.into_iter()
+                    .map(|pid| {
+                        let process = CaptureProcess::new(pid, &app_name(pid));
+                        match parent_pid(pid) {
+                            Some(parent) if parent > 1 => {
+                                process.with_parent(parent, &app_name(parent))
+                            }
+                            _ => process,
+                        }
+                    })
+                    .collect(),
+            )
+        }
+
+        /// The outermost `.app` bundle in the process's executable path,
+        /// else the executable's file name.
+        fn app_name(pid: u32) -> String {
+            let mut buf = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+            // SAFETY: `buf` has room for the declared size.
+            let len = unsafe {
+                libc::proc_pidpath(pid as i32, buf.as_mut_ptr().cast(), buf.len() as u32)
+            };
+            let Ok(len) = usize::try_from(len) else {
+                return String::new();
+            };
+            if len == 0 {
+                return String::new();
+            }
+            app_name_from_path(&String::from_utf8_lossy(&buf[..len]))
+        }
+
+        fn parent_pid(pid: u32) -> Option<u32> {
+            let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
+            let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
+            // SAFETY: `info` has room for `size` bytes.
+            let written = unsafe {
+                libc::proc_pidinfo(
+                    pid as i32,
+                    libc::PROC_PIDTBSDINFO,
+                    0,
+                    info.as_mut_ptr().cast(),
+                    size,
+                )
+            };
+            // SAFETY: the whole struct was filled in, and it is plain data.
+            (written == size).then(|| unsafe { info.assume_init() }.pbi_ppid)
+        }
+    }
+
+    /// `/Applications/Google Chrome.app/Contents/Frameworks/.../Google
+    /// Chrome Helper.app/Contents/MacOS/Google Chrome Helper` -> `Google
+    /// Chrome`; a path with no bundle gives its file name.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(super) fn app_name_from_path(path: &str) -> String {
+        path.split('/')
+            .find_map(|part| part.strip_suffix(".app"))
+            .filter(|name| !name.is_empty())
+            .or_else(|| path.rsplit('/').next())
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::app_name_from_path;
+
+        #[test]
+        fn helper_processes_are_named_after_their_app() {
+            assert_eq!(
+                app_name_from_path(
+                    "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/1/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper"
+                ),
+                "Google Chrome"
+            );
+            assert_eq!(
+                app_name_from_path("/Applications/zoom.us.app/Contents/MacOS/zoom.us"),
+                "zoom.us"
+            );
+        }
+
+        #[test]
+        fn processes_outside_a_bundle_keep_their_file_name() {
+            assert_eq!(app_name_from_path("/usr/libexec/coreaudiod"), "coreaudiod");
+            assert_eq!(app_name_from_path(""), "");
         }
     }
 

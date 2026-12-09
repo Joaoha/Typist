@@ -6,13 +6,14 @@ use crate::managers::call_detect::{
     clamp_auto_stop_grace_secs, MeetingAutoRecordApps, MeetingAutoRecordMode,
 };
 use crate::managers::history::HistoryManager;
+use crate::managers::meeting::teams_captions::{self, MeetingCaptionsStatus};
 use crate::managers::meeting::types::{
     MeetingAsset, MeetingAssetData, MeetingNote, MeetingPeople, MeetingScreenshotTarget,
-    ScreenshotEditorData, SnipFrame, SnipSelection,
+    RememberedVoice, ScreenshotEditorData, SnipFrame, SnipSelection, SpeakerSource,
 };
 use crate::managers::meeting::{
-    assets, editor, notes, screenshot, snip, speakers, store, MeetingDetail, MeetingManager,
-    MeetingStatus, MeetingSummary,
+    assets, editor, notes, screenshot, snip, speakers, store, voices, MeetingDetail,
+    MeetingManager, MeetingStatus, MeetingSummary,
 };
 use crate::security::external_gate::{
     authorize_external_request, check_processing_allowed, Purpose,
@@ -144,8 +145,10 @@ pub async fn get_meeting_people(
 
 /// Name a speaker; every segment it said shows the new name. `name` of
 /// `null` (or blank) resets it to its default label ("You", "Others").
-/// `email` is set when the name was picked from the attendees. Returns the
-/// meeting's people, also announced as a `meeting-people-changed` event.
+/// `email` is set when the name was picked from the attendees. A speaker
+/// whose voice was told apart has its voice remembered under the name, so
+/// later meetings name it automatically. Returns the meeting's people, also
+/// announced as a `meeting-people-changed` event.
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_meeting_speaker(
@@ -161,6 +164,17 @@ pub async fn rename_meeting_speaker(
         let speaker =
             speakers::rename_speaker(&conn, speaker_id, name.as_deref(), email.as_deref())
                 .map_err(|e| e.to_string())?;
+        // Only a name the user gave is remembered (a reset only unlinks).
+        let user_named = speaker.source == SpeakerSource::User;
+        if let Err(e) = voices::remember_voice(
+            &conn,
+            speaker_id,
+            speaker.display_name.as_deref().filter(|_| user_named),
+            speaker.email.as_deref(),
+            chrono::Utc::now().timestamp(),
+        ) {
+            log::warn!("Could not remember the voice of speaker {speaker_id}: {e}");
+        }
         speakers::people(&conn, speaker.meeting_id).map_err(|e| e.to_string())
     })
     .await?;
@@ -829,6 +843,24 @@ pub fn change_meeting_screenshot_target_setting(
     Ok(())
 }
 
+/// Whether Teams live captions name the people on a Teams call (Windows).
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_teams_captions_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_teams_captions = enabled;
+    write_settings(&app, settings);
+    Ok(())
+}
+
+/// Whether the meeting being recorded is a Teams call and its live captions
+/// pane is open. Changes arrive as `meeting-captions-status` events.
+#[tauri::command]
+#[specta::specta]
+pub fn get_meeting_captions_status() -> MeetingCaptionsStatus {
+    teams_captions::current_status()
+}
+
 /// Whether the screenshot editor opens after each meeting screenshot.
 #[tauri::command]
 #[specta::specta]
@@ -840,4 +872,51 @@ pub fn change_meeting_screenshot_editor_setting(
     settings.meeting_screenshot_editor = enabled;
     write_settings(&app, settings);
     Ok(())
+}
+
+// ---- Voices -------------------------------------------------------------
+
+/// Turn "Tell voices apart on calls" on or off. Takes effect from the next
+/// meeting. The voice model (`voice-campplus-en`) is downloaded separately
+/// with `download_model`, by the settings page, the first time it is turned
+/// on.
+#[tauri::command]
+#[specta::specta]
+pub fn change_meeting_voice_speakers_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.meeting_voice_speakers = enabled;
+    write_settings(&app, settings);
+    Ok(())
+}
+
+/// Voices the user named, remembered for later meetings. Their voiceprints
+/// stay on this device; only the names are returned.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_remembered_voices(
+    history_manager: State<'_, Arc<HistoryManager>>,
+) -> Result<Vec<RememberedVoice>, String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let conn = hm.open_connection().map_err(|e| e.to_string())?;
+        voices::list_remembered(&conn).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Forget a remembered voice. Speakers already named after it keep their
+/// names.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_remembered_voice(
+    history_manager: State<'_, Arc<HistoryManager>>,
+    id: i64,
+) -> Result<(), String> {
+    let hm = history_manager.inner().clone();
+    blocking(move || {
+        let mut conn = hm.open_connection().map_err(|e| e.to_string())?;
+        voices::delete_remembered(&mut conn, id).map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
 }

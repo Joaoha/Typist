@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Ative as legendas ao vivo no Teams para identificar quem fala",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -686,7 +687,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+        "platformNote": "On Linux, calls are recognised from in-call processes and window titles, and Google Meet calls are not detected."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
@@ -707,6 +708,29 @@
       "screenshotEditor": {
         "label": "Anotar após uma captura de tela",
         "description": "Após cada captura de tela da reunião, abre o editor para dar um título a ela e desenhar sobre ela."
+      },
+      "voices": {
+        "title": "Vozes",
+        "toggle": {
+          "label": "Distinguir vozes nas chamadas",
+          "description": "Identifica quem está a falar no áudio da chamada, neste dispositivo. Ao ativar, é transferido uma única vez um modelo de voz de 28 MB."
+        },
+        "downloading": "A transferir o modelo de voz… {{percent}}%",
+        "verifying": "A verificar o modelo de voz…",
+        "downloadError": "Não foi possível transferir o modelo de voz: {{error}}",
+        "remembered": {
+          "title": "Vozes memorizadas",
+          "description": "Quando dá nome a um orador numa reunião, a sua voz fica memorizada para que as chamadas seguintes o identifiquem por si. As vozes nunca saem deste dispositivo.",
+          "empty": "Ainda não há vozes memorizadas. Dê nome a um orador numa reunião para memorizar a sua voz.",
+          "meetingCount_one": "Reuniões: {{count}}",
+          "meetingCount": "Reuniões: {{count}}",
+          "forget": "Esquecer a voz de {{name}}",
+          "forgetError": "Não foi possível esquecer a voz: {{error}}"
+        }
+      },
+      "teamsCaptions": {
+        "label": "Usar as legendas do Teams para identificar quem fala",
+        "description": "Durante uma chamada do Microsoft Teams, lê quem está falando nas legendas ao vivo do Teams e coloca os nomes na transcrição. As legendas são usadas só para os nomes e nunca são salvas."
       }
     },
     "debug": {

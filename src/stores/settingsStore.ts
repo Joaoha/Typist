@@ -207,6 +207,10 @@ const settingUpdaters: {
     ),
   meeting_screenshot_editor: (value) =>
     commands.changeMeetingScreenshotEditorSetting(value as boolean),
+  meeting_voice_speakers: (value) =>
+    commands.changeMeetingVoiceSpeakersSetting(value as boolean),
+  meeting_teams_captions: (value) =>
+    commands.changeMeetingTeamsCaptionsSetting(value as boolean),
   agent_system_after_meeting: (value) =>
     commands.changeAgentSystemAfterMeetingSetting(
       value as AgentSystemAfterMeeting,

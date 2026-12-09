@@ -238,6 +238,8 @@ mod tests {
             .expect("migrate segment speakers");
         conn.execute_batch(crate::managers::meeting::speakers::MEETING_SPEAKERS_MIGRATION)
             .expect("migrate speakers");
+        conn.execute_batch(crate::managers::meeting::voices::MEETING_VOICES_MIGRATION)
+            .expect("migrate voices");
         conn
     }
 

@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import type {
   MeetingAsset,
+  MeetingCaptionsStatus,
   MeetingNote,
   MeetingPeople,
   MeetingSegment,
@@ -22,6 +23,80 @@ export const listenMeetingSegment = (cb: (segment: MeetingSegment) => void) =>
 /** A meeting's speakers, attendees or matched calendar event changed. */
 export const listenMeetingPeople = (cb: (people: MeetingPeople) => void) =>
   listen<MeetingPeople>(MEETING_PEOPLE_EVENT, (event) => cb(event.payload));
+
+// A stored segment moved to another speaker: telling voices apart works a
+// moment behind the transcript.
+export const MEETING_SEGMENT_SPEAKER_EVENT = "meeting-segment-speaker";
+
+export type SegmentSpeakerChange = {
+  meeting_id: number;
+  segment_id: number;
+  speaker_id: number;
+};
+
+export const listenMeetingSegmentSpeaker = (
+  cb: (change: SegmentSpeakerChange) => void,
+) =>
+  listen<SegmentSpeakerChange>(MEETING_SEGMENT_SPEAKER_EVENT, (event) =>
+    cb(event.payload),
+  );
+
+/** Point a shown segment at its new speaker (unchanged when not shown). */
+export const applySegmentSpeaker = (
+  segments: MeetingSegment[],
+  change: SegmentSpeakerChange,
+): MeetingSegment[] =>
+  segments.some(
+    (s) => s.id === change.segment_id && s.speaker_id !== change.speaker_id,
+  )
+    ? segments.map((s) =>
+        s.id === change.segment_id
+          ? { ...s, speaker_id: change.speaker_id }
+          : s,
+      )
+    : segments;
+// Teams live captions (Windows): whether the meeting being recorded is a
+// Teams call with its captions pane open, and segments they named.
+export const MEETING_CAPTIONS_STATUS_EVENT = "meeting-captions-status";
+export const MEETING_SEGMENT_SPEAKERS_EVENT =
+  "meeting-segment-speakers-changed";
+
+export const listenMeetingCaptionsStatus = (
+  cb: (status: MeetingCaptionsStatus) => void,
+) =>
+  listen<MeetingCaptionsStatus>(MEETING_CAPTIONS_STATUS_EVENT, (event) =>
+    cb(event.payload),
+  );
+
+/** Segments of a meeting that now belong to another speaker. */
+export interface SegmentSpeakersChanged {
+  meeting_id: number;
+  changes: { segment_id: number; speaker_id: number }[];
+}
+
+export const listenSegmentSpeakers = (
+  cb: (changed: SegmentSpeakersChanged) => void,
+) =>
+  listen<SegmentSpeakersChanged>(MEETING_SEGMENT_SPEAKERS_EVENT, (event) =>
+    cb(event.payload),
+  );
+
+/** Move the segments in `changed` to their new speakers. */
+export const applySegmentSpeakers = (
+  segments: MeetingSegment[],
+  changed: SegmentSpeakersChanged,
+): MeetingSegment[] => {
+  const moved = new Map(
+    changed.changes.map((c) => [c.segment_id, c.speaker_id] as const),
+  );
+  if (!segments.some((s) => moved.has(s.id))) return segments;
+  return segments.map((s) => {
+    const speakerId = moved.get(s.id);
+    return speakerId === undefined || s.meeting_id !== changed.meeting_id
+      ? s
+      : { ...s, speaker_id: speakerId };
+  });
+};
 
 /**
  * Insert a segment keeping time order and ignoring duplicates (same start

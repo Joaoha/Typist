@@ -175,6 +175,22 @@ pub struct MeetingPeople {
     pub attendees: Vec<MeetingAttendee>,
 }
 
+/// A voice the user named, remembered so later meetings can name it
+/// automatically. Its voiceprint (the voice's embedding centroid) stays in
+/// the local database and is never sent or exported.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct RememberedVoice {
+    pub id: i64,
+    pub name: String,
+    pub email: Option<String>,
+    /// Unix seconds.
+    pub created_at: i64,
+    /// Unix seconds.
+    pub updated_at: i64,
+    /// Meetings whose voices are linked to it.
+    pub meeting_count: u32,
+}
+
 /// The English label of a speaker key with no name: `You`, `Others`, the
 /// caption name, or `Speaker n`. `None` for an unknown key.
 pub fn default_speaker_label(key: &str) -> Option<String> {

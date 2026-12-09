@@ -1563,6 +1563,62 @@ async changeMeetingScreenshotEditorSetting(enabled: boolean) : Promise<Result<nu
 }
 },
 /**
+ * Turn "Tell voices apart on calls" on or off. Takes effect from the next
+ * meeting. The voice model (`voice-campplus-en`) is downloaded separately
+ * with `download_model`, by the settings page, the first time it is turned
+ * on.
+ */
+async changeMeetingVoiceSpeakersSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_voice_speakers_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Voices the user named, remembered for later meetings. Their voiceprints
+ * stay on this device; only the names are returned.
+ */
+async listRememberedVoices() : Promise<Result<RememberedVoice[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_remembered_voices") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Forget a remembered voice. Speakers already named after it keep their
+ * names.
+ */
+async deleteRememberedVoice(id: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_remembered_voice", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether Teams live captions name the people on a Teams call (Windows).
+ */
+async changeMeetingTeamsCaptionsSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_meeting_teams_captions_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether the meeting being recorded is a Teams call and its live captions
+ * pane is open. Changes arrive as `meeting-captions-status` events.
+ */
+async getMeetingCaptionsStatus() : Promise<MeetingCaptionsStatus> {
+    return await TAURI_INVOKE("get_meeting_captions_status");
+},
+/**
  * The prompt the call prompt window should show, or `null` when nothing is
  * waiting for an answer.
  */
@@ -1648,7 +1704,7 @@ transcription_corrections?: PhraseCorrection[]; model_unload_timeout?: ModelUnlo
 /**
  * Bumped by one-time default migrations (see `migrate_defaults`).
  */
-defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; accent_theme?: AccentTheme; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget; meeting_screenshot_editor?: boolean; agent_system_after_meeting?: AgentSystemAfterMeeting }
+defaults_version?: number; snippets?: Snippet[]; starred_words?: string[]; word_use_counts?: Partial<{ [key in string]: number }>; dictionary_auto_add?: boolean; backtrack_enabled?: boolean; cleanup_level?: CleanupLevel; style_tones?: StyleTones; app_category_rules?: AppCategoryRule[]; custom_transforms?: Transform[]; transform_after_dictation_id?: string | null; command_mode_enabled?: boolean; accent_theme?: AccentTheme; meeting_auto_record?: MeetingAutoRecordMode; meeting_auto_record_apps?: MeetingAutoRecordApps; meeting_auto_stop_grace_secs?: number; meeting_screenshot_target?: MeetingScreenshotTarget; meeting_screenshot_editor?: boolean; meeting_voice_speakers?: boolean; meeting_teams_captions?: boolean; agent_system_after_meeting?: AgentSystemAfterMeeting }
 export type AppUsage = { name: string; dictations: number; words: number }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
@@ -1678,7 +1734,13 @@ export type DayActivity = {
  * Local calendar day, `YYYY-MM-DD`.
  */
 date: string; dictations: number; words: number }
-export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
+export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere" |
+/**
+ * Not a transcription model: the speaker embedding model meetings use
+ * to tell voices apart. Downloaded on demand like the others, but never
+ * listed, selected or loaded for transcription.
+ */
+"SpeakerEmbedding"
 export type GpuDeviceOption = { id: number; name: string; total_vram_mb: number }
 export type HistoryEditResult = { entry: HistoryEntry; suggested_words: string[]; added_words: string[] }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
@@ -1804,6 +1866,27 @@ response: string | null;
  * This is the user (matched on the paired account's email).
  */
 is_self: boolean }
+/**
+ * What the captions reader sees in the meeting being recorded.
+ */
+export type MeetingCaptionsStatus = { 
+/**
+ * The meeting being recorded, while captions are being watched for it.
+ */
+meeting_id: number | null; 
+/**
+ * Microsoft Teams is in a call.
+ */
+teams_call: boolean; 
+/**
+ * Its live captions pane is open.
+ */
+captions_found: boolean; 
+/**
+ * Suggest turning on live captions in Teams (in a call without a
+ * captions pane for a few seconds).
+ */
+show_hint: boolean }
 export type MeetingDetail = { id: number; title: string; started_at: number; duration_secs: number; system_audio: boolean; segments: MeetingSegment[]; summary: string | null;
 /**
  * Title of the matched calendar event, when one was matched.
@@ -2008,6 +2091,24 @@ type __EventObj__<T> = {
 		: (payload: T) => ReturnType<typeof TAURI_API_EVENT.emit>;
 };
 
+/**
+ * A voice the user named, remembered so later meetings can name it
+ * automatically. Its voiceprint (the voice's embedding centroid) stays in
+ * the local database and is never sent or exported.
+ */
+export type RememberedVoice = { id: number; name: string; email: string | null;
+/**
+ * Unix seconds.
+ */
+created_at: number;
+/**
+ * Unix seconds.
+ */
+updated_at: number;
+/**
+ * Meetings whose voices are linked to it.
+ */
+meeting_count: number }
 export type Result<T, E> =
 	| { status: "ok"; data: T }
 	| { status: "error"; error: E };

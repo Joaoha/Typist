@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Увімкніть живі субтитри в Teams, щоб підписати мовців",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -686,7 +687,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+        "platformNote": "On Linux, calls are recognised from in-call processes and window titles, and Google Meet calls are not detected."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
@@ -707,6 +708,29 @@
       "screenshotEditor": {
         "label": "Додавати позначки після знімка екрана",
         "description": "Після кожного знімка екрана зустрічі відкривати редактор, щоб дати йому назву й малювати на ньому."
+      },
+      "voices": {
+        "title": "Голоси",
+        "toggle": {
+          "label": "Розрізняти голоси у дзвінках",
+          "description": "Визначає, хто говорить у звуці дзвінка, просто на цьому пристрої. Після ввімкнення один раз завантажується голосова модель розміром 28 МБ."
+        },
+        "downloading": "Завантаження голосової моделі… {{percent}}%",
+        "verifying": "Перевірка голосової моделі…",
+        "downloadError": "Не вдалося завантажити голосову модель: {{error}}",
+        "remembered": {
+          "title": "Запам'ятовані голоси",
+          "description": "Коли ви називаєте мовця на зустрічі, його голос запам'ятовується, і наступні дзвінки називатимуть його автоматично. Голоси ніколи не залишають цей пристрій.",
+          "empty": "Запам'ятованих голосів ще немає. Назвіть мовця на зустрічі, щоб запам'ятати його голос.",
+          "meetingCount_one": "Зустрічі: {{count}}",
+          "meetingCount": "Зустрічі: {{count}}",
+          "forget": "Забути голос {{name}}",
+          "forgetError": "Не вдалося забути голос: {{error}}"
+        }
+      },
+      "teamsCaptions": {
+        "label": "Підписувати мовців за субтитрами Teams",
+        "description": "Під час дзвінка в Microsoft Teams визначати, хто говорить, за живими субтитрами Teams і підписувати імена в розшифровці. Субтитри використовуються лише для імен і ніколи не зберігаються."
       }
     },
     "debug": {

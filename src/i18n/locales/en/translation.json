@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "Turn on live captions in Teams to name speakers",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -686,7 +687,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+        "platformNote": "On Linux, calls are recognised from in-call processes and window titles, and Google Meet calls are not detected."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
@@ -707,6 +708,29 @@
       "screenshotEditor": {
         "label": "Annotate after a screenshot",
         "description": "After each meeting screenshot, open the editor to give it a title and draw on it."
+      },
+      "voices": {
+        "title": "Voices",
+        "toggle": {
+          "label": "Tell voices apart on calls",
+          "description": "Works out who is speaking in the call audio, on this device. Turning it on downloads a 28 MB voice model once."
+        },
+        "downloading": "Downloading the voice model… {{percent}}%",
+        "verifying": "Checking the voice model…",
+        "downloadError": "Couldn't download the voice model: {{error}}",
+        "remembered": {
+          "title": "Remembered voices",
+          "description": "When you name a speaker in a meeting, their voice is remembered so later calls name them for you. Voices never leave this device.",
+          "empty": "No voices remembered yet. Name a speaker in a meeting to remember their voice.",
+          "meetingCount_one": "Heard in {{count}} meeting",
+          "meetingCount": "Heard in {{count}} meetings",
+          "forget": "Forget {{name}}'s voice",
+          "forgetError": "Couldn't forget the voice: {{error}}"
+        }
+      },
+      "teamsCaptions": {
+        "label": "Use Teams captions to name speakers",
+        "description": "During a Microsoft Teams call, read who is talking from Teams live captions and put their names on the transcript. Captions are only used for names and are never saved."
       }
     },
     "debug": {

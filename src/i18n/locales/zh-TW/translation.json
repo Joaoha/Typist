@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "在 Teams 中開啟即時字幕即可標示發言者",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -686,7 +687,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+        "platformNote": "On Linux, calls are recognised from in-call processes and window titles, and Google Meet calls are not detected."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
@@ -707,6 +708,29 @@
       "screenshotEditor": {
         "label": "截圖後加上註解",
         "description": "每次會議截圖後開啟編輯器，為截圖加上標題並在上面繪圖。"
+      },
+      "voices": {
+        "title": "聲音",
+        "toggle": {
+          "label": "在通話中區分不同的聲音",
+          "description": "在這部裝置上辨識通話音訊中是誰在說話。開啟後會一次性下載一個 28 MB 的聲音模型。"
+        },
+        "downloading": "正在下載聲音模型… {{percent}}%",
+        "verifying": "正在檢查聲音模型…",
+        "downloadError": "無法下載聲音模型：{{error}}",
+        "remembered": {
+          "title": "已記住的聲音",
+          "description": "在會議中為說話者命名後，其聲音會被記住，之後的通話會自動為你標示姓名。聲音資料不會離開這部裝置。",
+          "empty": "還沒有記住的聲音。在會議中為說話者命名即可記住其聲音。",
+          "meetingCount_one": "會議：{{count}}",
+          "meetingCount": "會議：{{count}}",
+          "forget": "忘記 {{name}} 的聲音",
+          "forgetError": "無法忘記該聲音：{{error}}"
+        }
+      },
+      "teamsCaptions": {
+        "label": "使用 Teams 字幕標示發言者",
+        "description": "在 Microsoft Teams 通話期間，從 Teams 即時字幕辨識誰在發言，並在逐字稿中標示姓名。字幕僅用於姓名，絕不會被儲存。"
       }
     },
     "debug": {

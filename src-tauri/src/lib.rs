@@ -191,6 +191,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Meeting auto-record: watches for calls while the setting is on.
     managers::call_detect::start_call_detector(app_handle);
+    // Teams live captions name the people on a recorded Teams call.
+    managers::meeting::teams_captions::start_caption_namer(app_handle);
 
     // The webview may load recordings for playback, and nothing else: the
     // static asset/fs scopes cover the default data directory, and the exact
@@ -753,6 +755,11 @@ pub fn run(cli_args: CliArgs) {
             commands::meeting::close_screenshot_editor,
             commands::meeting::update_meeting_asset_title,
             commands::meeting::change_meeting_screenshot_editor_setting,
+            commands::meeting::change_meeting_voice_speakers_setting,
+            commands::meeting::list_remembered_voices,
+            commands::meeting::delete_remembered_voice,
+            commands::meeting::change_meeting_teams_captions_setting,
+            commands::meeting::get_meeting_captions_status,
             managers::call_detect::prompt::get_call_prompt,
             managers::call_detect::prompt::answer_call_prompt,
         ])

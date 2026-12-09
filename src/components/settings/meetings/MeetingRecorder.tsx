@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AppWindow, Crop, Loader2, Monitor, Square } from "lucide-react";
+import {
+  AppWindow,
+  Captions,
+  Crop,
+  Loader2,
+  Monitor,
+  Square,
+} from "lucide-react";
 import type {
   MeetingAsset,
   MeetingAttendee,
@@ -30,6 +37,8 @@ interface MeetingRecorderProps {
   speakers: MeetingSpeaker[];
   attendees: MeetingAttendee[];
   onRenameSpeaker: SpeakerRenameHandler;
+  /** Teams is in a call but shows no live captions to name speakers by. */
+  captionsHint?: boolean;
   assets: MeetingAsset[];
   notes: MeetingNote[];
   busy: boolean;
@@ -55,6 +64,7 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
   speakers,
   attendees,
   onRenameSpeaker,
+  captionsHint = false,
   assets,
   notes,
   busy,
@@ -186,6 +196,15 @@ export const MeetingRecorder: React.FC<MeetingRecorderProps> = ({
           <h2 className="ty-eyebrow mb-1">
             {t("meetingsPage.live.transcript")}
           </h2>
+          {captionsHint && (
+            <p
+              data-testid="captions-hint"
+              className="mb-2 flex items-center gap-1.5 text-[12.5px] text-muted"
+            >
+              <Captions size={14} aria-hidden="true" className="shrink-0" />
+              {t("settings.meetings.recorder.captionsHint")}
+            </p>
+          )}
           <div
             ref={scrollRef}
             data-testid="live-transcript"

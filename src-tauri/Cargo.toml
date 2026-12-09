@@ -74,6 +74,9 @@ url = "2"
 # Secret Service). The default `v1` feature selects the platform store.
 keyring = "4"
 transcribe-rs = { version = "0.3.8", features = ["whisper-cpp", "onnx"] }
+# Speaker embeddings for meeting voices. The same ONNX Runtime binding (and
+# version) transcribe-rs and vad-rs already link; not a second runtime.
+ort = "=2.0.0-rc.12"
 handy-keys = "0.2.4"
 ferrous-opencc = "0.2.3"
 clap = { version = "4", features = ["derive"] }
@@ -106,6 +109,8 @@ windows = { version = "0.61.3", features = [
   "Win32_System_Diagnostics_ToolHelp",
   # Frontmost app process image (per-app style, insights).
   "Win32_System_Threading",
+  # Teams live captions for naming meeting speakers.
+  "Win32_UI_Accessibility",
 ] }
 winreg = "0.55"
 
@@ -122,6 +127,48 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSWorkspace",
 ] }
 transcribe-rs = { version = "0.3.3", features = ["whisper-metal"] }
+# Meeting system audio: a Core Audio process tap (audio_toolkit/audio/macos_tap.rs).
+objc2 = "0.6"
+block2 = "0.6"
+objc2-core-audio = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "AudioHardware",
+  "block2",
+  "dispatch2",
+  "objc2",
+  "objc2-core-audio-types",
+  "objc2-foundation",
+] }
+objc2-core-audio-types = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "CoreAudioBaseTypes",
+  "objc2",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "CFArray",
+  "CFDictionary",
+  "CFNumber",
+  "CFString",
+] }
+# Teams live captions on macOS (managers/meeting/teams_captions/ax.rs).
+objc2-application-services = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "libc",
+  "HIServices",
+  "AXError",
+  "AXUIElement",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSArray",
+  "NSDictionary",
+  "NSObject",
+  "NSProcessInfo",
+  "NSString",
+  "NSUUID",
+  "NSValue",
+] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk-layer-shell = { version = "0.8", features = ["v0_6"] }

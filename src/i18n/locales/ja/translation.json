@@ -572,6 +572,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "話者に名前を付けるには、Teams でライブキャプションをオンにしてください",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -686,7 +687,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+        "platformNote": "On Linux, calls are recognised from in-call processes and window titles, and Google Meet calls are not detected."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
@@ -707,6 +708,29 @@
       "screenshotEditor": {
         "label": "スクリーンショットの後に注釈を付ける",
         "description": "会議のスクリーンショットを撮るたびにエディターを開き、タイトルを付けたり書き込んだりできるようにします。"
+      },
+      "voices": {
+        "title": "声",
+        "toggle": {
+          "label": "通話の声を聞き分ける",
+          "description": "通話の音声で誰が話しているかを、このデバイス上で判別します。オンにすると、28 MB の音声モデルを一度だけダウンロードします。"
+        },
+        "downloading": "音声モデルをダウンロード中… {{percent}}%",
+        "verifying": "音声モデルを確認中…",
+        "downloadError": "音声モデルをダウンロードできませんでした: {{error}}",
+        "remembered": {
+          "title": "記憶した声",
+          "description": "会議で話者に名前を付けると、その声が記憶され、以降の通話では自動で名前が付きます。声のデータがこのデバイスから出ることはありません。",
+          "empty": "記憶した声はまだありません。会議で話者に名前を付けると、その声が記憶されます。",
+          "meetingCount_one": "会議 {{count}} 件",
+          "meetingCount": "会議 {{count}} 件",
+          "forget": "{{name}} の声を削除",
+          "forgetError": "声を削除できませんでした: {{error}}"
+        }
+      },
+      "teamsCaptions": {
+        "label": "Teams の字幕で話者に名前を付ける",
+        "description": "Microsoft Teams の通話中、Teams のライブキャプションから話している人を読み取り、文字起こしに名前を付けます。字幕は名前にのみ使われ、保存されることはありません。"
       }
     },
     "debug": {

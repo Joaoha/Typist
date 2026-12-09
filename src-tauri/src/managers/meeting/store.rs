@@ -414,6 +414,8 @@ mod tests {
             .expect("migrate segment speakers");
         conn.execute_batch(speakers::MEETING_SPEAKERS_MIGRATION)
             .expect("migrate speakers");
+        conn.execute_batch(super::super::voices::MEETING_VOICES_MIGRATION)
+            .expect("migrate voices");
         conn
     }
 

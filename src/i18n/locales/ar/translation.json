@@ -550,6 +550,7 @@
         "withSystemAudio": "Microphone + system audio",
         "segmentsCount": "Segments transcribed: {{count}}",
         "waitingForSegments": "The transcript appears here in chunks as the meeting goes on.",
+        "captionsHint": "شغّل الترجمة المباشرة في Teams لتسمية المتحدثين",
         "startError": "Couldn't start the meeting recording: {{error}}",
         "stopError": "Couldn't stop the meeting recording: {{error}}"
       },
@@ -664,7 +665,7 @@
           "description": "How long a call must be over before the recording stops, so a short drop does not end it.",
           "value": "{{seconds}} s"
         },
-        "platformNote": "On macOS and Linux calls are recognised from in-call processes and window titles, which may need screen recording permission. Google Meet calls are only detected on Windows."
+        "platformNote": "On Linux, calls are recognised from in-call processes and window titles, and Google Meet calls are not detected."
       },
       "screenshotTarget": {
         "label": "Screenshot shortcut captures",
@@ -685,6 +686,29 @@
       "screenshotEditor": {
         "label": "إضافة تعليقات توضيحية بعد لقطة الشاشة",
         "description": "بعد كل لقطة شاشة في الاجتماع، يُفتح المحرر لإعطائها عنوانًا والرسم عليها."
+      },
+      "voices": {
+        "title": "الأصوات",
+        "toggle": {
+          "label": "التمييز بين الأصوات في المكالمات",
+          "description": "يتعرّف على من يتحدث في صوت المكالمة، على هذا الجهاز. عند تفعيله يُنزَّل نموذج صوتي بحجم 28 ميغابايت مرة واحدة."
+        },
+        "downloading": "جارٍ تنزيل النموذج الصوتي… {{percent}}%",
+        "verifying": "جارٍ التحقق من النموذج الصوتي…",
+        "downloadError": "تعذّر تنزيل النموذج الصوتي: {{error}}",
+        "remembered": {
+          "title": "الأصوات المحفوظة",
+          "description": "عندما تسمّي متحدثًا في اجتماع، يُحفَظ صوته لتسمّيه المكالمات اللاحقة نيابةً عنك. لا تغادر الأصوات هذا الجهاز أبدًا.",
+          "empty": "لا توجد أصوات محفوظة بعد. سمِّ متحدثًا في اجتماع لحفظ صوته.",
+          "meetingCount_one": "الاجتماعات: {{count}}",
+          "meetingCount": "الاجتماعات: {{count}}",
+          "forget": "نسيان صوت {{name}}",
+          "forgetError": "تعذّر نسيان الصوت: {{error}}"
+        }
+      },
+      "teamsCaptions": {
+        "label": "استخدام ترجمة Teams لتسمية المتحدثين",
+        "description": "أثناء مكالمة Microsoft Teams، يُقرأ اسم المتحدث من الترجمة المباشرة في Teams ويُضاف إلى النص. تُستخدم الترجمة للأسماء فقط ولا تُحفظ أبدًا."
       }
     },
     "debug": {

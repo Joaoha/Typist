@@ -65,6 +65,14 @@ export type MockSendPrompt = {
   screenshot_count: number;
 };
 
+/** A remembered voice (as `list_remembered_voices` returns it). */
+export type MockRememberedVoice = {
+  id: number;
+  name: string;
+  email?: string | null;
+  meeting_count?: number;
+};
+
 /** One recorded IPC call. */
 export type MockCall = { cmd: string; args: Record<string, unknown> };
 
@@ -98,8 +106,16 @@ export type TauriMockOptions = {
   snipFrame?: MockSnipFrame | null;
   /** The screenshot the editor window shows (for the editor window). */
   editor?: MockEditor | null;
+  /** "Tell voices apart on calls" is on. */
+  voiceSpeakers?: boolean;
+  /** The voice model is already downloaded. */
+  voiceModelDownloaded?: boolean;
+  /** Voices remembered from speakers the user named. */
+  rememberedVoices?: MockRememberedVoice[];
   /** Extra or replacement command responses, keyed by command name. */
   responses?: Record<string, unknown>;
+  /** The operating system the app reports (default Windows). */
+  os?: "windows" | "macos" | "linux";
 };
 
 export const installTauriMock = async (
@@ -118,7 +134,18 @@ export const installTauriMock = async (
       agent_system_after_meeting: "ask",
       meeting_screenshot_target: "region",
       meeting_screenshot_editor: true,
+      meeting_voice_speakers: opts.voiceSpeakers ?? false,
+      meeting_teams_captions: true,
     };
+    let voiceModelDownloaded = opts.voiceModelDownloaded ?? false;
+    let rememberedVoices = (opts.rememberedVoices ?? []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      email: v.email ?? null,
+      created_at: 1_764_000_000,
+      updated_at: 1_764_000_000,
+      meeting_count: v.meeting_count ?? 1,
+    }));
     const server = opts.brandName ? "https://agent.example.com" : null;
     const agentSystemStatus = {
       brand_name: opts.brandName ?? null,
@@ -412,6 +439,51 @@ export const installTauriMock = async (
         settings.meeting_screenshot_editor = enabled;
         return null;
       },
+      // Telling voices apart: the setting, the voice model and the
+      // remembered voices.
+      change_meeting_voice_speakers_setting: ({ enabled }) => {
+        settings.meeting_voice_speakers = enabled;
+        return null;
+      },
+      get_model_info: ({ modelId }) =>
+        modelId === "voice-campplus-en"
+          ? {
+              id: modelId,
+              name: "Voice recognition (CAM++)",
+              is_downloaded: voiceModelDownloaded,
+              is_downloading: false,
+              engine_type: "SpeakerEmbedding",
+            }
+          : null,
+      download_model: async ({ modelId }) => {
+        const total = 29_596_979;
+        emit("model-download-progress", {
+          model_id: modelId,
+          downloaded: total / 2,
+          total,
+          percentage: 50,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (modelId === "voice-campplus-en") voiceModelDownloaded = true;
+        emit("model-download-complete", modelId);
+        return null;
+      },
+      list_remembered_voices: () => rememberedVoices,
+      delete_remembered_voice: ({ id }) => {
+        rememberedVoices = rememberedVoices.filter((v) => v.id !== id);
+        return null;
+      },
+      change_meeting_teams_captions_setting: ({ enabled }) => {
+        settings.meeting_teams_captions = enabled;
+        return null;
+      },
+      // No Teams call until a test emits `meeting-captions-status`.
+      get_meeting_captions_status: () => ({
+        meeting_id: null,
+        teams_call: false,
+        captions_found: false,
+        show_hint: false,
+      }),
       // The snip overlay window.
       get_snip_frame: () =>
         snipFrame ? { ...snipFrame, data_base64: PIXEL } : null,
@@ -595,15 +667,27 @@ export const installTauriMock = async (
     target.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
       unregisterListener: () => {},
     };
-    target.__TAURI_OS_PLUGIN_INTERNALS__ = {
-      platform: "windows",
-      os_type: "windows",
-      family: "windows",
-      arch: "x86_64",
-      version: "10.0.0",
-      eol: "\r\n",
-      exe_extension: "exe",
-    };
+    const os = opts.os ?? "windows";
+    target.__TAURI_OS_PLUGIN_INTERNALS__ =
+      os === "windows"
+        ? {
+            platform: "windows",
+            os_type: "windows",
+            family: "windows",
+            arch: "x86_64",
+            version: "10.0.0",
+            eol: "\r\n",
+            exe_extension: "exe",
+          }
+        : {
+            platform: os,
+            os_type: os,
+            family: "unix",
+            arch: os === "macos" ? "aarch64" : "x86_64",
+            version: os === "macos" ? "15.0.0" : "6.8.0",
+            eol: "\n",
+            exe_extension: "",
+          };
     // For the tests: what the app asked the backend, and a way to make the
     // backend speak first.
     target.__TAURI_MOCK__ = {
