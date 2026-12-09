@@ -514,7 +514,7 @@ pub struct AppSettings {
     // embeddings; downloads the voice model when first turned on).
     #[serde(default)]
     pub meeting_voice_speakers: bool,
-    // Name the people on a Teams call from its live captions (Windows).
+    // Name the people on a Teams call from its live captions (Windows, macOS).
     #[serde(default = "default_meeting_teams_captions")]
     pub meeting_teams_captions: bool,
     // Agent System: offer to send a meeting when its recording stops.

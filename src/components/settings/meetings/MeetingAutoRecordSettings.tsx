@@ -47,7 +47,7 @@ export const MeetingAutoRecordSettings: React.FC = () => {
   // Google Meet is only detected on Windows, from the browser's microphone
   // session; elsewhere a tab title alone is not trusted.
   const appKeys =
-    osType === "windows" ? APP_KEYS : APP_KEYS.filter((key) => key !== "meet");
+    osType === "linux" ? APP_KEYS.filter((key) => key !== "meet") : APP_KEYS;
 
   const graceOptions = (
     GRACE_OPTIONS.includes(grace) ? GRACE_OPTIONS : [...GRACE_OPTIONS, grace]
@@ -122,7 +122,7 @@ export const MeetingAutoRecordSettings: React.FC = () => {
         />
       </SettingContainer>
 
-      {osType !== "windows" && !off && (
+      {osType === "linux" && !off && (
         <p className="px-4 py-2 text-xs text-mid-gray">
           {t("settings.meetings.autoRecord.platformNote")}
         </p>
@@ -172,8 +172,9 @@ export const MeetingAutoRecordSettings: React.FC = () => {
         isUpdating={isUpdating("meeting_screenshot_editor")}
       />
 
-      {/* Teams captions are read through Windows UI Automation. */}
-      {osType === "windows" && (
+      {/* Teams captions are read through UI Automation (Windows) or the
+          Accessibility API (macOS). */}
+      {osType !== "linux" && (
         <ToggleSwitch
           label={t("settings.meetings.teamsCaptions.label")}
           description={t("settings.meetings.teamsCaptions.description")}

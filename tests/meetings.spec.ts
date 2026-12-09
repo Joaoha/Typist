@@ -579,6 +579,29 @@ test.describe("Speaker labels", () => {
     );
     expect(call.args).toEqual({ enabled: false });
   });
+
+  const captionsToggle = (page: Page) =>
+    page.getByRole("checkbox", { name: "Use Teams captions to name speakers" });
+  const meetToggle = (page: Page) =>
+    page.getByRole("checkbox", { name: "Google Meet (in a browser)" });
+
+  test("macOS offers Teams captions and Google Meet", async ({ page }) => {
+    await openMeetings(page, { meetings: [CALL], os: "macos" });
+    await expect(captionsToggle(page)).toBeVisible();
+    await expect(meetToggle(page)).toHaveCount(1);
+  });
+
+  test("Linux offers neither Teams captions nor Google Meet", async ({
+    page,
+  }) => {
+    await openMeetings(page, { meetings: [CALL], os: "linux" });
+    // The page has rendered its auto-record list before checking absences.
+    await expect(
+      page.getByRole("checkbox", { name: "Zoom", exact: false }).first(),
+    ).toHaveCount(1);
+    await expect(captionsToggle(page)).toHaveCount(0);
+    await expect(meetToggle(page)).toHaveCount(0);
+  });
 });
 
 test.describe("Telling voices apart", () => {

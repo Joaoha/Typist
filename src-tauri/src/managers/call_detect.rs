@@ -146,9 +146,9 @@ fn run(app: AppHandle) {
 pub(crate) use platform::init_thread as init_com_thread;
 
 /// Whether Microsoft Teams holds the microphone, so a Teams call is going
-/// on (Windows; from the same capture sessions as call detection). COM must
-/// be initialised on the calling thread.
-#[cfg(target_os = "windows")]
+/// on (Windows, macOS 14.4+; from the same capture sessions as call
+/// detection). On Windows COM must be initialised on the calling thread.
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(crate) fn teams_in_call() -> bool {
     platform::teams_in_call()
 }
@@ -363,6 +363,15 @@ mod platform {
             detected,
             keep_alive,
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn teams_in_call() -> bool {
+        mac::capture_processes().is_some_and(|processes| {
+            processes
+                .iter()
+                .any(|p| rules::native_app_for_process(&p.name) == Some(CallApp::Teams))
+        })
     }
 
     /// Windows of the browser processes `owners` (macOS).

@@ -1,11 +1,12 @@
 //! Name the people on a Teams call from its live captions, while a meeting
-//! is recording (Windows only; a no-op elsewhere).
+//! is recording (Windows and macOS; a no-op on Linux).
 //!
 //! A background thread wakes about once a second. While a meeting with
 //! system audio is recording, the `meeting_teams_captions` setting is on
 //! and Microsoft Teams holds the microphone (as in
 //! [`crate::managers::call_detect`]), it reads the Teams captions pane over
-//! UI Automation ([`uia`]), tracks the caption lines, and moves settled
+//! UI Automation on Windows or the Accessibility API on macOS (`uia`,
+//! `ax`), tracks the caption lines, and moves settled
 //! "others" segments to a `caption:<name>` speaker when one caption speaker
 //! clearly said them (see [`super::captions`]). Every change is announced:
 //! `meeting-segment-speakers-changed` for the moved segments and
@@ -16,8 +17,13 @@
 //! told (`meeting-captions-status`) so it can suggest turning captions on.
 //!
 //! Caption text is never stored or logged, and neither are names.
-#![cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#![cfg_attr(
+    not(any(target_os = "windows", target_os = "macos")),
+    allow(dead_code)
+)]
 
+#[cfg(target_os = "macos")]
+mod ax;
 #[cfg(target_os = "windows")]
 mod uia;
 
@@ -82,9 +88,9 @@ fn publish_status(app: &AppHandle, next: MeetingCaptionsStatus) {
     }
 }
 
-/// Start the captions thread (Windows). Does nothing elsewhere.
+/// Start the captions thread (Windows, macOS). Does nothing elsewhere.
 pub fn start_caption_namer(app: &AppHandle) {
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
     {
         let app = app.clone();
         let spawned = std::thread::Builder::new()
@@ -94,15 +100,18 @@ pub fn start_caption_namer(app: &AppHandle) {
             log::error!("Failed to start the Teams captions reader: {}", e);
         }
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let _ = app;
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 mod run {
     use super::super::captions::{self, CaptionHint, CaptionTracker, KEEP_ENTRIES_MS, SETTLE_MS};
     use super::super::types::SPEAKER_YOU;
     use super::super::{emit_people, speakers, MeetingManager};
+    #[cfg(target_os = "macos")]
+    use super::ax::TeamsCaptionsReader;
+    #[cfg(target_os = "windows")]
     use super::uia::TeamsCaptionsReader;
     use super::{
         publish_status, MeetingCaptionsStatus, SegmentSpeakersChanged, SEGMENT_SPEAKERS_EVENT,
@@ -143,6 +152,7 @@ mod run {
     pub fn run(app: AppHandle) {
         // COM for this thread's lifetime (UI Automation and the audio
         // sessions read by the call check).
+        #[cfg(target_os = "windows")]
         let _com = call_detect::init_com_thread();
         let mut reader: Option<TeamsCaptionsReader> = None;
         let mut live: Option<Live> = None;
@@ -206,7 +216,10 @@ mod run {
             if reader.is_none() {
                 reader = TeamsCaptionsReader::new();
                 if reader.is_none() {
-                    debug!("UI Automation is unavailable; Teams captions are not read");
+                    debug!(
+                        "The accessibility reader is unavailable (UI Automation on Windows, \
+                         Accessibility permission on macOS); Teams captions are not read"
+                    );
                 }
             }
             let read = reader.as_mut().map(|r| r.read()).unwrap_or_default();

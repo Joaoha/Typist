@@ -114,6 +114,8 @@ export type TauriMockOptions = {
   rememberedVoices?: MockRememberedVoice[];
   /** Extra or replacement command responses, keyed by command name. */
   responses?: Record<string, unknown>;
+  /** The operating system the app reports (default Windows). */
+  os?: "windows" | "macos" | "linux";
 };
 
 export const installTauriMock = async (
@@ -665,15 +667,27 @@ export const installTauriMock = async (
     target.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
       unregisterListener: () => {},
     };
-    target.__TAURI_OS_PLUGIN_INTERNALS__ = {
-      platform: "windows",
-      os_type: "windows",
-      family: "windows",
-      arch: "x86_64",
-      version: "10.0.0",
-      eol: "\r\n",
-      exe_extension: "exe",
-    };
+    const os = opts.os ?? "windows";
+    target.__TAURI_OS_PLUGIN_INTERNALS__ =
+      os === "windows"
+        ? {
+            platform: "windows",
+            os_type: "windows",
+            family: "windows",
+            arch: "x86_64",
+            version: "10.0.0",
+            eol: "\r\n",
+            exe_extension: "exe",
+          }
+        : {
+            platform: os,
+            os_type: os,
+            family: "unix",
+            arch: os === "macos" ? "aarch64" : "x86_64",
+            version: os === "macos" ? "15.0.0" : "6.8.0",
+            eol: "\n",
+            exe_extension: "",
+          };
     // For the tests: what the app asked the backend, and a way to make the
     // backend speak first.
     target.__TAURI_MOCK__ = {
